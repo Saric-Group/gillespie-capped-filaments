@@ -1,0 +1,5 @@
+*.png
+
+# Python runtime
+**/__pycache__/
+*.pyc
