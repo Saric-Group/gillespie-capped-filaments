@@ -1,5 +1,11 @@
+# Visualisations
 *.png
+*.pdf
 
 # Python runtime
 **/__pycache__/
 *.pyc
+**egg-info**
+
+# GUI
+settings.json

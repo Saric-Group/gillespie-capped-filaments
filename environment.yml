@@ -1,0 +1,7 @@
+name: capped_filaments
+channels:
+  - conda-forge
+dependencies:
+  - matplotlib
+  - numpy
+  - python
