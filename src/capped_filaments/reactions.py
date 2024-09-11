@@ -13,8 +13,18 @@ class Nucleation(BaseReaction):
     def __call__(self, solver: GillespieSolver) -> None:
         solver.state.append([0])
         return 1
+    
+class TimedNucleation(Nucleation):
+    def __call__(self, solver: GillespieSolver) -> None:
+        super().__call__(solver)
+        solver.creation_times.append([solver.t])
+        return 1
 
 class Denucleation(BaseReaction):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.target_state: int = None
+
     def __call__(self, solver: GillespieSolver) -> None:
         if not len(solver.state):
             return 0
@@ -23,11 +33,21 @@ class Denucleation(BaseReaction):
         if not len(possible_states):
             return 0
         
-        target_state = solver.rng.choice(possible_states)
-        solver.state.pop(target_state)
+        self.target_state = solver.rng.choice(possible_states)
+        solver.state.pop(self.target_state)
+        return 1
+
+class TimedDenucleation(Denucleation):
+    def __call__(self, solver: GillespieSolver) -> None:
+        super().__call__(solver)
+        solver.survival_times.append(solver.t - solver.creation_times.pop(self.target_state)[0])
         return 1
 
 class EndGrowth(BaseReaction):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.target_state: int = None
+
     def __call__(self, solver: GillespieSolver) -> None:
         if not len(solver.state):
             return 0
@@ -37,11 +57,21 @@ class EndGrowth(BaseReaction):
             print("No states found in EndGrowth")
             return 0
 
-        target_state = solver.rng.choice(possible_states)
-        solver.state[target_state].append(0)
+        self.target_state = solver.rng.choice(possible_states)
+        solver.state[self.target_state].append(0)
+        return 1
+
+class TimedEndGrowth(EndGrowth):
+    def __call__(self, solver: GillespieSolver) -> None:
+        super().__call__(solver)
+        solver.creation_times[self.target_state].append(solver.t)
         return 1
 
 class StartShrinkage(BaseReaction):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.target_state: int = None
+
     def __call__(self, solver: GillespieSolver) -> None:
         if not len(solver.state):
             return 0
@@ -51,11 +81,17 @@ class StartShrinkage(BaseReaction):
             print("No states found in StartShrinkage")
             return 0
         
-        target_state = solver.rng.choice(possible_states)
-        solver.state[target_state].pop(0)
+        self.target_state = solver.rng.choice(possible_states)
+        solver.state[self.target_state].pop(0)
         return 1
 
-class Hydrolisis(BaseReaction):
+class TimedStartShrinkage(StartShrinkage):
+    def __call__(self, solver: GillespieSolver) -> None:
+        super().__call__(solver)
+        solver.survival_times.append(solver.t - solver.creation_times[self.target_state].pop(0))
+        return 1
+
+class Hydrolysis(BaseReaction):
     def __call__(self, solver: GillespieSolver) -> None:
         if not len(solver.state):
             return 0
@@ -74,6 +110,10 @@ class Hydrolisis(BaseReaction):
         return 1
 
 class EndCapping(BaseReaction):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.target_state: int = None
+
     def __call__(self, solver: GillespieSolver) -> None:
         if not len(solver.state):
             return 0
@@ -82,6 +122,12 @@ class EndCapping(BaseReaction):
         if not len(possible_states):
             return 0
 
-        target_state = solver.rng.choice(possible_states)
-        solver.state[target_state].append(2)
+        self.target_state = solver.rng.choice(possible_states)
+        solver.state[self.target_state].append(2)
+        return 1
+    
+class TimedEndCapping(EndCapping):
+    def __call__(self, solver: GillespieSolver) -> None:
+        super().__call__(solver)
+        solver.creation_times[self.target_state].append(solver.t)
         return 1

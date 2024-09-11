@@ -52,7 +52,7 @@ class MonomerDependentRate(BaseRateCalculator):
         n_target = np.sum([1 for polymer in solver.state for monomer in polymer if monomer == self.target_type])
         return self.rate * n_target
     
-class HydrolisisRate(BaseRateCalculator):
+class HydrolysisRate(BaseRateCalculator):
     def __init__(self, rate: float):
         self.rate = rate
 

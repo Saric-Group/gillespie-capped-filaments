@@ -1,6 +1,7 @@
-# Visualisations
+# Visualisations and Binaries
 *.png
 *.pdf
+*.pkl
 
 # Python runtime
 **/__pycache__/

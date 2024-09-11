@@ -11,6 +11,10 @@ class GillespieSolver:
         self.reactions: list[Callable[[Self], None]] = []
         self.rate_calculators: list[Callable[[Self], float]] = []
 
+        # time logging for monomers
+        self.creation_times: list[list[float]] = []
+        self.survival_times: list[float] = []
+
         self.t = 0
         self.history = []
 
