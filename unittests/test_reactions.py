@@ -1,4 +1,3 @@
-# TODO: this expects a type of history that does not exist anymore, fix
 import unittest
 
 import numpy as np
