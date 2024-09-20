@@ -6,17 +6,9 @@
 # include "reactions.h"
 # include "gillespie_states.h"
 
-GillespieSolver::GillespieSolver(/* args */)
-{
-}
-
-GillespieSolver::~GillespieSolver()
-{
-}
-
-void GillespieSolver::add_reaction(BaseReaction *reaction)
-{
+void GillespieSolver::add_reaction(BaseReaction *reaction, BaseRateCalulator *rate_calculator) {
     this->reactions.push_back(*reaction);
+    this->rate_calculators.push_back(*rate_calculator);
 }
 
 int GillespieSolver::step() {
@@ -56,10 +48,12 @@ int GillespieSolver::step() {
         return 0;
     }
     this->time += dt;
+    return 1;
 }
 
 int GillespieSolver::run(float t_max) {
     while (this->time < t_max) {
         this->step();
     }
+    return 1;
 }

@@ -1,3 +1,5 @@
+# pragma once
+
 # include <vector>
 # include <set>
 
@@ -7,10 +9,11 @@ struct VPolymer
     int n_gtp {0};
     int n_gdp {0};
     std::vector<int> monomers;
-    VPolymer(/* args */);
-    ~VPolymer();
+    VPolymer(/* args */){};
+    ~VPolymer(){};
     int size();
     int operator[](int index);
+
 };
 
 struct GillespieState
@@ -22,6 +25,6 @@ public:
     int n_gdp {0};
     int n_cappers {0};
     std::vector<VPolymer> polymers;
-    GillespieState(/* args */);
-    ~GillespieState();
+    GillespieState(/* args */){};
+    ~GillespieState(){};
 };

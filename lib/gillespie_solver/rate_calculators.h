@@ -1,43 +1,57 @@
+# pragma once
+
 # include "gillespie_states.h"
 
 class BaseRateCalulator {
     public:
-        double rate;
-        BaseRateCalulator(double);
-        ~BaseRateCalulator();
-        virtual int calculate_rate(GillespieState*, double*) = 0;
+        float rate;
+        BaseRateCalulator(float);
+        ~BaseRateCalulator(){};
+        virtual int calculate_rate(GillespieState*, float*) = 0;
 };
 
 class ConstantRateCalculator : public BaseRateCalulator {
     public:
-        int calculate_rate(GillespieState*, double*) override;
+        using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(GillespieState*, float*) override;
 };
 
 class MonomerDependentRate : public BaseRateCalulator {
     public:
-        int calculate_rate(GillespieState*, double*) override;
+        using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(GillespieState*, float*) override;
 
 };
 
 class PolymerDependentRate : public BaseRateCalulator {
     public:
-        int calculate_rate(GillespieState*, double*) override;
+        using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(GillespieState*, float*) override;
 
 };
 
 class UncappedEndRate : public BaseRateCalulator {
     public:
-        int calculate_rate(GillespieState*, double*) override;
+        using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(GillespieState*, float*) override;
 };
 
 class CappedEndRate : public BaseRateCalulator {
     public:
-        int calculate_rate(GillespieState*, double*) override;
+        using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(GillespieState*, float*) override;
 };
 
 class HydrolisedStartRate : public BaseRateCalulator {
     public:
+        using BaseRateCalulator::BaseRateCalulator;
         int n_gdp_start {0};
         int p_index {0};
-        int calculate_rate(GillespieState*, double*) override;
+        int calculate_rate(GillespieState*, float*) override;
+};
+
+class HydrolysisRate : public BaseRateCalulator {
+    public:
+        using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(GillespieState*, float*) override;
 };

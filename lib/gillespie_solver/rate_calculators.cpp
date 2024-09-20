@@ -1,34 +1,36 @@
 # include "gillespie_states.h"
 # include "rate_calculators.h"
 
-BaseRateCalulator::BaseRateCalulator(double rate){
+BaseRateCalulator::BaseRateCalulator(float rate){
     this->rate = rate;
 }
 
-int ConstantRateCalculator::calculate_rate(GillespieState* gillespie_state, double* out_rate) {
+int ConstantRateCalculator::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
     *out_rate = this->rate;
-    return 0;
+    return 1;
 }
 
-int MonomerDependentRate::calculate_rate(GillespieState* gillespie_state, double* out_rate) {
+int MonomerDependentRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
     *out_rate = this->rate*(gillespie_state->n_gdp+gillespie_state->n_gtp+gillespie_state->n_cappers);
-    return 0;
+    return 1;
 }
 
-int PolymerDependentRate::calculate_rate(GillespieState* gillespie_state, double* out_rate) {
+int PolymerDependentRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
     *out_rate = this->rate*gillespie_state->polymers.size();
-    return 0;
+    return 1;
 }
 
-int UncappedEndRate::calculate_rate(GillespieState* gillespie_state, double* out_rate) {
+int UncappedEndRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
     *out_rate = this->rate*(gillespie_state->polymers.size()-gillespie_state->n_cappers);
+    return 1;
 }
 
-int CappedEndRate::calculate_rate(GillespieState* gillespie_state, double* out_rate) {
+int CappedEndRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
     *out_rate = this->rate*gillespie_state->n_cappers;
+    return 1;
 }
 
-int HydrolisedStartRate::calculate_rate(GillespieState* gillespie_state, double* out_rate) {
+int HydrolisedStartRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
     this->n_gdp_start = 0;
 
     // find available sites
@@ -42,4 +44,10 @@ int HydrolisedStartRate::calculate_rate(GillespieState* gillespie_state, double*
     }
     
     *out_rate = this->n_gdp_start*this->rate;
+    return 1;
+}
+
+int HydrolysisRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
+    *out_rate = this->rate*gillespie_state->n_gtp;
+    return 1;
 }
