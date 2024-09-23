@@ -10,3 +10,7 @@
 
 # GUI
 settings.json
+
+# CMake
+**/CMakeFiles/
+*.cmake
