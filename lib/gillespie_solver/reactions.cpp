@@ -1,9 +1,9 @@
 # include "rate_calculators.h"
 # include "reactions.h"
 
-BaseReaction::BaseReaction(BaseRateCalulator* rate_calculator)
+BaseReaction::BaseReaction(std::unique_ptr<BaseRateCalulator> rate_calculator)
 {
-    this->rate_calculator = rate_calculator;
+    this->rate_calculator = std::move(rate_calculator);
 }
 
 // TODO: this would all be faster if they had pointers to the polymers
@@ -25,7 +25,7 @@ int Hydrolysis::react(GillespieState *gillespie_state, float *randnum)
                 gillespie_state->n_gdp++;
                 gillespie_state->polymers[p_index].n_gtp--;
                 gillespie_state->polymers[p_index].n_gdp++;
-                return 0;
+                return 1;
             }
         }
 
@@ -35,7 +35,7 @@ int Hydrolysis::react(GillespieState *gillespie_state, float *randnum)
             this->p_index++;
         }
     }
-    return 1;
+    return 0;
 }
 
 int EndCapping::react(GillespieState* gillespie_state, float* randnum) {

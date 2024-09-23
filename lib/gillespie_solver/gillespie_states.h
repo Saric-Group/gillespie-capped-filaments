@@ -11,8 +11,8 @@ struct VPolymer
     std::vector<int> monomers;
     VPolymer(/* args */){};
     ~VPolymer(){};
-    int size();
-    int operator[](int index);
+    int size(){return this->monomers.size();};
+    int operator[](int index){return this->monomers[index];};
 
 };
 

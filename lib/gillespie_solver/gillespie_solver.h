@@ -11,7 +11,6 @@
 class GillespieSolver
 {
 private:
-    std::vector<std::unique_ptr<BaseRateCalulator>> rate_calculators;
     std::vector<float> rates;
     std::vector<std::unique_ptr<BaseReaction>> reactions;
 
@@ -39,7 +38,7 @@ public:
         this->generator = new std::mt19937(seed);
         this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);
     };
-    void add_reaction(BaseReaction *reaction);
+    void add_reaction(std::unique_ptr<BaseReaction>);
     int step();
     int run(float t_max);
 };

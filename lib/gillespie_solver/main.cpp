@@ -2,21 +2,30 @@
 # include "gillespie_states.h"
 # include "reactions.h"
 # include "rate_calculators.h"
+# include <memory>
 
 int main() {
     GillespieSolver solver;
     
     GillespieState state;
     VPolymer polymer;
-    polymer.monomers.push_back((0, 0, 0, 0, 0));
+    for (int i=0; i<100; i++) {
+        polymer.monomers.push_back(0);
+    };
+    polymer.n_gtp = 100;
 
     state.polymers.push_back(polymer);
+    state.n_gtp = 100;
     solver.state = &state;
 
-    HydrolysisRate hydrolysis_rate(0.1F);
-    Hydrolysis hydrolysis(&hydrolysis_rate);
-    solver.add_reaction(&hydrolysis);
+    std::unique_ptr<HydrolysisRate> hydrolysis_rate = std::make_unique<HydrolysisRate>(0.1F);
+    std::unique_ptr<Hydrolysis> hydrolysis = std::make_unique<Hydrolysis>(std::move(hydrolysis_rate));
+    solver.add_reaction(std::move(hydrolysis));
 
     solver.initialize_rng();
     solver.run(100);
+    printf("Ran simulation\n");
+    printf("GTP: %d\n", state.n_gtp);
+    printf("GDP: %d\n", state.n_gdp);
+    return 0;
 }

@@ -6,21 +6,25 @@
 # include "reactions.h"
 # include "gillespie_states.h"
 
-void GillespieSolver::add_reaction(BaseReaction *reaction, BaseRateCalulator *rate_calculator) {
-    this->reactions.push_back(*reaction);
-    this->rate_calculators.push_back(*rate_calculator);
+void GillespieSolver::add_reaction(std::unique_ptr<BaseReaction> reaction) {
+    this->reactions.emplace_back(std::move(reaction));
+    this->rates.push_back(0);
 }
 
 int GillespieSolver::step() {
     // Calculate total reaction rate
     this->step_rate = 0;
     for (int i = 0; i < this->reactions.size(); i++) {
-        if (! this->rate_calculators[i].calculate_rate(this->state, &(this->rates[i])));
+        if (! this->reactions[i]->rate_calculator->calculate_rate(this->state, &(this->rates[i]))) {
             printf("Rate calculation failed at index %d\n", i);
             return 0;
+        }
         this->step_rate += rates[i];
     }
-
+    if (this->step_rate == 0.F) {
+        std::printf("No reactions possible\n");
+        return 0;
+    }
     // Generate time step
     this->dt = -std::log(this->uniform_dist->operator()(*this->generator)) / this->step_rate;
     
@@ -38,7 +42,7 @@ int GillespieSolver::step() {
 
     // Perform reaction
     this->react_random_number = this->uniform_dist->operator()(*this->generator);
-    if (! this->reactions[reaction_index].react(this->state, &this->react_random_number)) {
+    if (! this->reactions[reaction_index]->react(this->state, &this->react_random_number)) {
         std::printf("Reaction failed\nReaction rates\n");
         for (int i = 0; i < this->reactions.size(); i++) {
             std::printf("%f\n", this->rates[i]);
@@ -53,7 +57,10 @@ int GillespieSolver::step() {
 
 int GillespieSolver::run(float t_max) {
     while (this->time < t_max) {
-        this->step();
+        if (! this->step()) {
+            std::printf("Step failed for time %f\n", this->time);
+            return 0;
+        }
     }
     return 1;
 }
