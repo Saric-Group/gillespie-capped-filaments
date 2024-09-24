@@ -1,5 +1,7 @@
 # pragma once
 
+# include <memory>
+
 # include "gillespie_states.h"
 # include "rate_calculators.h"
 

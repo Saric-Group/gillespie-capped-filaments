@@ -1,6 +1,7 @@
 # pragma once
 
 # include "gillespie_states.h"
+# include <cstdio>
 
 class BaseRateCalulator {
     public:

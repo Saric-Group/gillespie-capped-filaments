@@ -12,6 +12,13 @@ set(CMAKE_CXX_STANDARD 14)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 
 # Specify additional compiler flags
-target_compile_options(cgcfilaments PRIVATE -Wall -Wextra -Wpedantic -std=c++14 -stdlib=libc++)
+if (APPLE)
+    target_compile_options(cgcfilaments PRIVATE -Wall -Wextra -Wpedantic -std=c++14 -stdlib=libc++)
+elseif (UNIX)
+    target_compile_options(cgcfilaments PRIVATE -Wall -Wextra -Wpedantic -std=c++14)
+else ()
+    message("Unsupported platform, compilation might fail.")
+    target_compile_options(cgcfilaments PRIVATE -Wall -Wextra -Wpedantic -std=c++14) # -stdlib=libc++)
+endif ()
 
 target_include_directories(cgcfilaments PUBLIC "${PROJECT_BINARY_DIR}")
