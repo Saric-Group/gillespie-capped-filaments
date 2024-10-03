@@ -6,6 +6,15 @@
 # include "reactions.h"
 # include "gillespie_states.h"
 
+GillespieSolver::~GillespieSolver(){
+    if (this->generator != nullptr) {
+        delete this->generator;
+    }
+    if (this->uniform_dist != nullptr) {
+        delete this->uniform_dist;
+    }
+};
+
 void GillespieSolver::add_reaction(std::unique_ptr<BaseReaction> reaction) {
     this->reactions.emplace_back(std::move(reaction));
     this->rates.push_back(0);

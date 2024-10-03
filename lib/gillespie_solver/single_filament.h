@@ -1,0 +1,44 @@
+# pragma once
+# include <memory>
+
+# include "gillespie_solver.h"
+# include "gillespie_states.h"
+# include "rate_calculators.h"
+# include "reactions.h"
+
+class ResetRate : public BaseRateCalulator
+{
+public:
+    using BaseRateCalulator::BaseRateCalulator;
+    int calculate_rate(GillespieState*state, float*out_rate) override {
+        if (state->polymers.size() == 1 && state->polymers[0].monomers.size() == 1 && state->polymers[0].monomers[0] == 2) {
+            *out_rate = 1;
+        } else {
+            *out_rate = 0;
+        };
+        return 1;
+    };
+};
+
+class ResetState : public BaseReaction
+{
+public:
+    using BaseReaction::BaseReaction;
+    int react(GillespieState*state, float*randnum) override {
+        state->polymers[0].monomers[0] = 0;
+        state->polymers[0].monomers.push_back(0);
+        state->n_gtp = 2;
+        state->n_cappers = 0;
+        state->n_gdp = 0;
+        state->polymers[0].n_gtp = 2;
+        state->polymers[0].n_gdp = 0;
+        return 1;
+    };
+};
+
+class SingleFilamentGillespie : public GillespieSolver 
+{
+public:
+    SingleFilamentGillespie(float, float, float, float, float);
+    ~SingleFilamentGillespie();
+};

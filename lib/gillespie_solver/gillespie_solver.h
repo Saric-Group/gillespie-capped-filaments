@@ -29,7 +29,7 @@ private:
 public:
     GillespieState *state;
     GillespieSolver(){};
-    ~GillespieSolver(){};
+    ~GillespieSolver();
     void initialize_rng(){
         std::random_device rd; this->generator = new std::mt19937(rd());
         this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);
