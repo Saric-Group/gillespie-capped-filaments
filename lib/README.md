@@ -23,6 +23,7 @@ cd lib/debug
 cmake -DCMAKE_BUILD_TYPE=Debug ../cmake
 ```
 
+### Linux
 In VSCode, create a `launch.json`
 ```json
 {
@@ -39,4 +40,27 @@ In VSCode, create a `launch.json`
     ]
 }
 ```
-which may enable debugging if gdb is installed.
+which enables debugging if gdb is installed.
+
+### MacOS
+In VSCode, create a `launch.json`
+```JSON
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "(lldb) Launch",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/lib/debug/cgcfilaments",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "lldb"
+        }
+    ]
+}
+which enables debugging if lldb is installed.
+```
