@@ -39,6 +39,6 @@ public:
 class SingleFilamentGillespie : public GillespieSolver 
 {
 public:
-    SingleFilamentGillespie(float, float, float, float, float);
+    SingleFilamentGillespie(float hydrolysis_rate, float dissociation_rate, float addition_rate, float capping_rate=0.F, float reset_rate=0.F);
     ~SingleFilamentGillespie();
 };
