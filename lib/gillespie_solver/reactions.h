@@ -9,7 +9,7 @@ class BaseReaction {
     public:
         std::unique_ptr<BaseRateCalulator> rate_calculator;
         BaseReaction(std::unique_ptr<BaseRateCalulator>);
-        virtual ~BaseReaction(){printf("BaseReaction destroyed\n");};
+        virtual ~BaseReaction(){};
         virtual int react(GillespieState*, float*) = 0;
 };
 

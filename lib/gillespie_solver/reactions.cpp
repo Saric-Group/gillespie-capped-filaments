@@ -51,12 +51,12 @@ int EndCapping::react(GillespieState* gillespie_state, float* randnum) {
             if (*randnum < this->uncapped_counter) {
                 gillespie_state->polymers[this->p_index].monomers.push_back(2);
                 gillespie_state->n_cappers++;
-                return 0;
+                return 1;
             }
         }
         this->p_index++;
     }
-    return 1;
+    return 0;
 }
 
 int StartShrinkage::react(GillespieState* gillespie_state, float* randnum) {
@@ -88,12 +88,12 @@ int StartShrinkage::react(GillespieState* gillespie_state, float* randnum) {
                 );
                 gillespie_state->n_gdp--;
                 gillespie_state->polymers[p_index].n_gdp--;
-                return 0;
+                return 1;
             }
         }
         p_index++;
     }
-    return 1;
+    return 0;
 }
 
 int EndGrowth::react(GillespieState* gillespie_state, float* randnum) {
@@ -109,11 +109,10 @@ int EndGrowth::react(GillespieState* gillespie_state, float* randnum) {
                 gillespie_state->polymers[this->p_index].monomers.push_back(0);
                 gillespie_state->n_gtp++;
                 gillespie_state->polymers[this->p_index].n_gtp++;
-                return 0;
+                return 1;
             }
         }
         this->p_index++;
     }
-    return 1;
-
+    return 0;
 }

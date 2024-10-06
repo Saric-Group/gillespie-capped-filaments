@@ -7,7 +7,7 @@ class BaseRateCalulator {
     public:
         float rate;
         BaseRateCalulator(float);
-        virtual ~BaseRateCalulator(){printf("BaseRateCalulator destroyed\n");};
+        virtual ~BaseRateCalulator(){};
         virtual int calculate_rate(GillespieState*, float*) = 0;
 };
 

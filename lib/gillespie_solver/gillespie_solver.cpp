@@ -1,6 +1,7 @@
 # include <vector>
 # include <random>
 # include <iostream>
+# include <fstream>
 
 # include "gillespie_solver.h"
 # include "reactions.h"
@@ -23,7 +24,7 @@ void GillespieSolver::add_reaction(std::unique_ptr<BaseReaction> reaction) {
 int GillespieSolver::step() {
     // Calculate total reaction rate
     this->step_rate = 0;
-    for (int i = 0; i < this->reactions.size(); i++) {
+    for (unsigned int i = 0; i < this->reactions.size(); i++) {
         if (! this->reactions[i]->rate_calculator->calculate_rate(this->state, &(this->rates[i]))) {
             printf("Rate calculation failed at index %d\n", i);
             return 0;
@@ -41,7 +42,7 @@ int GillespieSolver::step() {
     this->reaction_index = 0;
     this->rate_sum = 0;
     this->r2 = this->uniform_dist->operator()(*this->generator)*this->step_rate;
-    for (int i = 0; i < this->reactions.size(); i++) {
+    for (unsigned int i = 0; i < this->reactions.size(); i++) {
         rate_sum += this->rates[i];
         if (r2<rate_sum) {
             reaction_index = i;
@@ -53,7 +54,7 @@ int GillespieSolver::step() {
     this->react_random_number = this->uniform_dist->operator()(*this->generator);
     if (! this->reactions[reaction_index]->react(this->state, &this->react_random_number)) {
         std::printf("Reaction failed\nReaction rates\n");
-        for (int i = 0; i < this->reactions.size(); i++) {
+        for (unsigned int i = 0; i < this->reactions.size(); i++) {
             std::printf("%f\n", this->rates[i]);
         }
         std::printf("Rate sum: %f\n", rate_sum);
@@ -65,11 +66,28 @@ int GillespieSolver::step() {
 }
 
 int GillespieSolver::run(float t_max) {
+    std::ofstream times_file("gillespie_times.bin", std::ios::binary);
+    std::ofstream lengths_file("gillespie_lengths.bin", std::ios::binary);
+    std::ofstream process_file("gillespie_process.bin", std::ios::binary);
+    long unsigned int length_buffer{0};
+
     while (this->time < t_max) {
         if (! this->step()) {
             std::printf("Step failed for time %f\n", this->time);
             return 0;
         }
+
+        times_file.write(reinterpret_cast<char*>(&this->time), sizeof this->time);
+        length_buffer = this->state->polymers.size();
+        lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
+        for(auto & polymer: this->state->polymers) {
+            length_buffer = polymer.monomers.size();
+            lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
+            // std::cout << length_buffer << " ";
+        }
+        // std::cout << std::endl;
+        process_file.write(reinterpret_cast<char *>(&this->reaction_index), sizeof this->reaction_index);
+        // std::cout << this->time << " " << this->reaction_index << " " << this->state->polymers[0].monomers.size() << "\n";
     }
     return 1;
 }
