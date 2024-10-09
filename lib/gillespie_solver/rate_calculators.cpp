@@ -51,3 +51,83 @@ int HydrolysisRate::calculate_rate(GillespieState* gillespie_state, float* out_r
     *out_rate = this->rate*gillespie_state->n_gtp;
     return 1;
 }
+
+// methods for reservoir classes
+int BaseReservoirCalculator::multiply_gtp_reservoir_rate(ReservoirState* reservoir_state, float* out_rate) {
+    *out_rate = (float)(reservoir_state->gtp_reservoir-reservoir_state->n_gtp)/(float)reservoir_state->gtp_reservoir;
+    return 1;
+}
+
+int BaseReservoirCalculator::multiply_monomer_reservoir_rate(ReservoirState* reservoir_state, float* out_rate) {
+    *out_rate = (float)(reservoir_state->monomer_reservoir-(reservoir_state->n_gdp+reservoir_state->n_gtp))/(float)reservoir_state->monomer_reservoir;
+    return 1;
+}
+
+int BaseReservoirCalculator::multiply_capper_reservoir_rate(ReservoirState* reservoir_state, float* out_rate) {
+    *out_rate = (float)(reservoir_state->capper_reservoir-reservoir_state->n_cappers)/(float)reservoir_state->capper_reservoir;
+    return 1;
+}
+
+int GTPReservoir::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_gtp_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate;
+    return 1;
+}
+
+int MonomerReservoir::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_monomer_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate;
+    return 1;
+}
+
+int CapperReservoir::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_capper_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate;
+    return 1;
+}
+
+int MonomerGTPReservoir::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_monomer_reservoir_rate(reservoir_state, out_rate);
+    this->multiply_gtp_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate;
+    return 1;
+}
+
+int CapperGTPReservoir::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_capper_reservoir_rate(reservoir_state, out_rate);
+    this->multiply_gtp_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate;
+    return 1;
+}
+
+int MonomerGTPReservoirUncapped::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_monomer_reservoir_rate(reservoir_state, out_rate);
+    this->multiply_gtp_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate*(reservoir_state->monomer_reservoir-reservoir_state->n_cappers);
+    return 1;
+}
+
+int CapperGTPReservoirUncapped::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_capper_reservoir_rate(reservoir_state, out_rate);
+    this->multiply_gtp_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate*(reservoir_state->capper_reservoir-reservoir_state->n_cappers);
+    return 1;
+}
+
+int MonomerReservoirUncapped::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_monomer_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate*(reservoir_state->monomer_reservoir-reservoir_state->n_cappers);
+    return 1;
+}
+
+int CapperReservoirUncapped::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_capper_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate*(reservoir_state->capper_reservoir-reservoir_state->n_cappers);
+    return 1;
+}
+
+int GTPReservoirUncapped::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->multiply_gtp_reservoir_rate(reservoir_state, out_rate);
+    *out_rate *= this->rate*(reservoir_state->gtp_reservoir-reservoir_state->n_cappers);
+    return 1;
+}

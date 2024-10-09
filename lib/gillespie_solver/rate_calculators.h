@@ -56,3 +56,74 @@ class HydrolysisRate : public BaseRateCalulator {
         using BaseRateCalulator::BaseRateCalulator;
         int calculate_rate(GillespieState*, float*) override;
 };
+
+// classes for reservoir state
+class BaseReservoirCalculator : public BaseRateCalulator {
+    public:
+        // Base class exposes a few handy functions that are used in reservoir calculators
+        using BaseRateCalulator::BaseRateCalulator;
+        virtual int calculate_rate(ReservoirState*, float*) = 0;
+        int multiply_gtp_reservoir_rate(ReservoirState*, float*);
+        int multiply_monomer_reservoir_rate(ReservoirState*, float*);
+        int multiply_capper_reservoir_rate(ReservoirState*, float*);
+};
+
+class GTPReservoir : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class MonomerReservoir : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class CapperReservoir : BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class MonomerGTPReservoir : BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class CapperGTPReservoir : BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class MonomerReservoirUncapped : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class CapperReservoirUncapped : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class MonomerGTPReservoirUncapped : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class CapperGTPReservoirUncapped : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class GTPReservoirUncapped : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
