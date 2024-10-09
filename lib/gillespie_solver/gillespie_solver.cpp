@@ -52,6 +52,12 @@ int GillespieSolver::step() {
 
     // Perform reaction
     this->react_random_number = this->uniform_dist->operator()(*this->generator);
+    if (this->react_random_number == 1.F) {
+        // set to 0.F if random number is accidentally endpoint
+        // Apparently in most compilers there is a rare chance that the random number is 1
+        // https://en.cppreference.com/w/cpp/numeric/random/uniform_real_distribution
+        this->react_random_number = 0.F;
+    }
     if (! this->reactions[reaction_index]->react(this->state, &this->react_random_number)) {
         std::printf("Reaction failed\nReaction rates\n");
         for (unsigned int i = 0; i < this->reactions.size(); i++) {

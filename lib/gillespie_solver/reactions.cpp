@@ -65,7 +65,7 @@ int StartShrinkage::react(GillespieState* gillespie_state, float* randnum) {
     this->n_gdp_start = 0;
 
     // find available sites
-    for (int i=0;i<gillespie_state->polymers.size();i++) {
+    for (unsigned int i=0;i<gillespie_state->polymers.size();i++) {
         if (
             (gillespie_state->polymers[p_index].size() > 1) &&
             (gillespie_state->polymers[i].monomers.front() == 1)

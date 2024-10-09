@@ -15,9 +15,9 @@ class BaseReaction {
 
 class Hydrolysis : public BaseReaction {
     protected:
-        int gtp_counter {0};
-        int p_index {0};
-        int m_index {0};
+        unsigned int gtp_counter {0};
+        unsigned int p_index {0};
+        unsigned int m_index {0};
     public:
         using BaseReaction::BaseReaction;
         int react(GillespieState*, float*) override;
@@ -25,8 +25,8 @@ class Hydrolysis : public BaseReaction {
 
 class EndCapping : public BaseReaction {
     protected:
-        int p_index {0};
-        int uncapped_counter {0};
+        unsigned int p_index {0};
+        unsigned int uncapped_counter {0};
     public:
         using BaseReaction::BaseReaction;
         int react(GillespieState*, float*) override;
@@ -34,9 +34,9 @@ class EndCapping : public BaseReaction {
 
 class StartShrinkage : public BaseReaction {
     protected:
-        int p_index {0};
-        int gdp_start_counter {0};
-        int n_gdp_start {0};
+        unsigned int p_index {0};
+        unsigned int gdp_start_counter {0};
+        unsigned int n_gdp_start {0};
     public:
         using BaseReaction::BaseReaction;
         int react(GillespieState*, float*) override;
@@ -44,8 +44,8 @@ class StartShrinkage : public BaseReaction {
 
 class EndGrowth : public BaseReaction {
     protected:
-        int p_index {0};
-        int uncapped_counter {0};
+        unsigned int p_index {0};
+        unsigned int uncapped_counter {0};
     public:
         using BaseReaction::BaseReaction;
         int react(GillespieState*, float*) override;

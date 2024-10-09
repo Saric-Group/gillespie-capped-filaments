@@ -46,8 +46,8 @@ class CappedEndRate : public BaseRateCalulator {
 class HydrolisedStartRate : public BaseRateCalulator {
     public:
         using BaseRateCalulator::BaseRateCalulator;
-        int n_gdp_start {0};
-        int p_index {0};
+        unsigned int n_gdp_start {0};
+        unsigned int p_index {0};
         int calculate_rate(GillespieState*, float*) override;
 };
 
