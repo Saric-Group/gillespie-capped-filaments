@@ -5,39 +5,39 @@ BaseRateCalulator::BaseRateCalulator(float rate){
     this->rate = rate;
 }
 
-int ConstantRateCalculator::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
+int ConstantRateCalculator::calculate_rate(GillespieState& gillespie_state, float* out_rate) {
     *out_rate = this->rate;
     return 1;
 }
 
-int MonomerDependentRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
-    *out_rate = this->rate*(gillespie_state->n_gdp+gillespie_state->n_gtp+gillespie_state->n_cappers);
+int MonomerDependentRate::calculate_rate(GillespieState& gillespie_state, float* out_rate) {
+    *out_rate = this->rate*(gillespie_state.n_gdp+gillespie_state.n_gtp+gillespie_state.n_cappers);
     return 1;
 }
 
-int PolymerDependentRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
-    *out_rate = this->rate*gillespie_state->polymers.size();
+int PolymerDependentRate::calculate_rate(GillespieState& gillespie_state, float* out_rate) {
+    *out_rate = this->rate*gillespie_state.polymers.size();
     return 1;
 }
 
-int UncappedEndRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
-    *out_rate = this->rate*(gillespie_state->polymers.size()-gillespie_state->n_cappers);
+int UncappedEndRate::calculate_rate(GillespieState& gillespie_state, float* out_rate) {
+    *out_rate = this->rate*(gillespie_state.polymers.size()-gillespie_state.n_cappers);
     return 1;
 }
 
-int CappedEndRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
-    *out_rate = this->rate*gillespie_state->n_cappers;
+int CappedEndRate::calculate_rate(GillespieState& gillespie_state, float* out_rate) {
+    *out_rate = this->rate*gillespie_state.n_cappers;
     return 1;
 }
 
-int HydrolisedStartRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
+int HydrolisedStartRate::calculate_rate(GillespieState& gillespie_state, float* out_rate) {
     this->n_gdp_start = 0;
 
     // find available sites
-    for (unsigned int i=0;i<gillespie_state->polymers.size();i++) {
+    for (unsigned int i=0;i<gillespie_state.polymers.size();i++) {
         if (
-            (gillespie_state->polymers[p_index].size() > 1) &&
-            (gillespie_state->polymers[i].monomers.front() == 1)
+            (gillespie_state.polymers[p_index].size() > 1) &&
+            (gillespie_state.polymers[i].monomers.front() == 1)
         ) {
             this->n_gdp_start++;
         }
@@ -47,14 +47,14 @@ int HydrolisedStartRate::calculate_rate(GillespieState* gillespie_state, float* 
     return 1;
 }
 
-int HydrolysisRate::calculate_rate(GillespieState* gillespie_state, float* out_rate) {
-    *out_rate = this->rate*gillespie_state->n_gtp;
+int HydrolysisRate::calculate_rate(GillespieState& gillespie_state, float* out_rate) {
+    *out_rate = this->rate*gillespie_state.n_gtp;
     return 1;
 }
 
 // methods for reservoir classes
 int BaseReservoirCalculator::multiply_gtp_reservoir_rate(ReservoirState* reservoir_state, float* out_rate) {
-    *out_rate = (float)(reservoir_state->gtp_reservoir-reservoir_state->n_gtp)/(float)reservoir_state->gtp_reservoir;
+    *out_rate = (float)(reservoir_state->gtp_reservoir-(reservoir_state->n_gtp+reservoir_state->dehydrolysed_gtp))/(float)reservoir_state->gtp_reservoir;
     return 1;
 }
 
@@ -129,5 +129,23 @@ int CapperReservoirUncapped::calculate_rate(ReservoirState* reservoir_state, flo
 int GTPReservoirUncapped::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
     this->multiply_gtp_reservoir_rate(reservoir_state, out_rate);
     *out_rate *= this->rate*(reservoir_state->gtp_reservoir-reservoir_state->n_cappers);
+    return 1;
+}
+
+int DenucleationRate::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    this->lenone_polymer_counter = 0;
+
+    // find all possible sites for denucleation
+    for (unsigned int i=0;i<reservoir_state->polymers.size();i++) {
+        if (reservoir_state->polymers[i].size() == 1) {
+            this->lenone_polymer_counter++;
+        }
+    }
+    *out_rate *= this->rate*this->lenone_polymer_counter;
+    return 1;
+}
+
+int GTPRecoveryRate::calculate_rate(ReservoirState* reservoir_state, float* out_rate) {
+    *out_rate = this->rate*reservoir_state->dehydrolysed_gtp;
     return 1;
 }

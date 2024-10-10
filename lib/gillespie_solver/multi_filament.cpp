@@ -7,7 +7,7 @@ MultiFilament::MultiFilament(
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
     unsigned int gtp_reservoir
 ) : GillespieSolver() {
-    this -> state = new ReservoirState(monomer_reservoir, capper_reservoir, gtp_reservoir);
+    this->get_state() = ReservoirState(monomer_reservoir, capper_reservoir, gtp_reservoir);
 
     if (nucleation_rate < 0.F) {nucleation_rate = addition_rate;};
     if (denucleation_rate < 0.F) {denucleation_rate = dissociation_rate;};
@@ -27,7 +27,7 @@ MultiFilament::MultiFilament(
     this->add_reaction(std::move(nucleation));
 
     // add denucleation
-    std::unique_ptr<ConstantRateCalculator> denucleation_rate_calculator = std::make_unique<ConstantRateCalculator>(denucleation_rate);
+    std::unique_ptr<DenucleationRate> denucleation_rate_calculator = std::make_unique<DenucleationRate>(denucleation_rate);
     std::unique_ptr<Denucleation> denucleation = std::make_unique<Denucleation>(std::move(denucleation_rate_calculator));
     this->add_reaction(std::move(denucleation));
 
@@ -52,7 +52,13 @@ MultiFilament::MultiFilament(
 
     // add dissociation like in single_filament
     std::unique_ptr<HydrolisedStartRate> hydrolised_start_rate = std::make_unique<HydrolisedStartRate>(dissociation_rate);
-    std::unique_ptr<StartShrinkage> start_shrinkage = std::make_unique<StartShrinkage>(std::move(hydrolised_start_rate));
+    std::unique_ptr<StartShrinkage> start_shrinkage;
+    if (gtp_reservoir) {
+        // needs to removed gdp to pool for recovery
+        auto start_shrinkage = std::make_unique<GTPReservoirStartShrinkage>(std::move(hydrolised_start_rate));
+    } else {
+        auto start_shrinkage = std::make_unique<StartShrinkage>(std::move(hydrolised_start_rate));
+    }
     this->add_reaction(std::move(start_shrinkage));
 
     // add capping if required
@@ -70,8 +76,13 @@ MultiFilament::MultiFilament(
     }
     std::unique_ptr<EndCapping> capping = std::make_unique<EndCapping>(std::move(capping_rate_calculator));
     this->add_reaction(std::move(capping));
+
+    if (gtp_reservoir) {
+        std::unique_ptr<GTPRecoveryRate> gtp_recovery_rate_calculator = std::make_unique<GTPRecoveryRate>(state->gtp_recovery_rate);
+        std::unique_ptr<RecoverGTP> gtp_recovery = std::make_unique<RecoverGTP>(std::move(gtp_recovery_rate_calculator));
+        this->add_reaction(std::move(gtp_recovery));
+    }
 }
 
 MultiFilament::~MultiFilament() {
-    delete this->state;
 };

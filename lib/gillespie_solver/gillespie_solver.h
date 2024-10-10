@@ -11,6 +11,7 @@
 class GillespieSolver
 {
 private:
+    GillespieState gillespie_state;
     std::vector<float> rates;
     std::vector<std::unique_ptr<BaseReaction>> reactions;
 
@@ -27,7 +28,6 @@ private:
 
     float time {0};
 public:
-    GillespieState *state;
     GillespieSolver(){};
     ~GillespieSolver();
     void initialize_rng(){
@@ -39,6 +39,7 @@ public:
         this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);
     };
     void add_reaction(std::unique_ptr<BaseReaction>);
+    GillespieState& state(){return gillespie_state;};
     int step();
     int run(float t_max);
 };

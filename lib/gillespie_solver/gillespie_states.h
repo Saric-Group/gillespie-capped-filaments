@@ -35,7 +35,7 @@ public:
     unsigned int capper_reservoir;
     unsigned int gtp_reservoir;
     float gtp_recovery_rate;
-    unsigned int dehydrolysed_gtp {0};
+    unsigned int dehydrolysed_gtp {0}; // TODO: is this necessary
     ReservoirState(unsigned int monomer_reservoir, unsigned int capper_reservoir, unsigned int gtp_reservoir, float gtp_recovery_rate=0.F)
     {
         this->monomer_reservoir = monomer_reservoir;

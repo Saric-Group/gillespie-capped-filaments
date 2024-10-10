@@ -25,7 +25,7 @@ int GillespieSolver::step() {
     // Calculate total reaction rate
     this->step_rate = 0;
     for (unsigned int i = 0; i < this->reactions.size(); i++) {
-        if (! this->reactions[i]->rate_calculator->calculate_rate(this->state, &(this->rates[i]))) {
+        if (! this->reactions[i]->rate_calculator->calculate_rate(this->state(), &(this->rates[i]))) {
             printf("Rate calculation failed at index %d\n", i);
             return 0;
         }
@@ -58,7 +58,7 @@ int GillespieSolver::step() {
         // https://en.cppreference.com/w/cpp/numeric/random/uniform_real_distribution
         this->react_random_number = 0.F;
     }
-    if (! this->reactions[reaction_index]->react(this->state, &this->react_random_number)) {
+    if (! this->reactions[reaction_index]->react(this->state(), &this->react_random_number)) {
         std::printf("Reaction failed\nReaction rates\n");
         for (unsigned int i = 0; i < this->reactions.size(); i++) {
             std::printf("%f\n", this->rates[i]);
@@ -84,16 +84,16 @@ int GillespieSolver::run(float t_max) {
         }
 
         times_file.write(reinterpret_cast<char*>(&this->time), sizeof this->time);
-        length_buffer = this->state->polymers.size();
+        length_buffer = this->state().polymers.size();
         lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
-        for(auto & polymer: this->state->polymers) {
+        for(auto & polymer: this->state().polymers) {
             length_buffer = polymer.monomers.size();
             lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
             // std::cout << length_buffer << " ";
         }
         // std::cout << std::endl;
         process_file.write(reinterpret_cast<char *>(&this->reaction_index), sizeof this->reaction_index);
-        // std::cout << this->time << " " << this->reaction_index << " " << this->state->polymers[0].monomers.size() << "\n";
+        // std::cout << this->time << " " << this->reaction_index << " " << this->state().polymers[0].monomers.size() << "\n";
     }
     return 1;
 }

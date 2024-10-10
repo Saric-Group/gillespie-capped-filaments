@@ -3,44 +3,44 @@
 # include "gillespie_states.h"
 # include <cstdio>
 
-class BaseRateCalulator {
+class BaseRateCalulator { // TODO: my god, fix this typo
     public:
         float rate;
         BaseRateCalulator(float);
         virtual ~BaseRateCalulator(){};
-        virtual int calculate_rate(GillespieState*, float*) = 0;
+        virtual int calculate_rate(GillespieState&, float*) = 0;
 };
 
 class ConstantRateCalculator : public BaseRateCalulator {
     public:
         using BaseRateCalulator::BaseRateCalulator;
-        int calculate_rate(GillespieState*, float*) override;
+        int calculate_rate(GillespieState&, float*) override;
 };
 
 class MonomerDependentRate : public BaseRateCalulator {
     public:
         using BaseRateCalulator::BaseRateCalulator;
-        int calculate_rate(GillespieState*, float*) override;
+        int calculate_rate(GillespieState&, float*) override;
 
 };
 
 class PolymerDependentRate : public BaseRateCalulator {
     public:
         using BaseRateCalulator::BaseRateCalulator;
-        int calculate_rate(GillespieState*, float*) override;
+        int calculate_rate(GillespieState&, float*) override;
 
 };
 
 class UncappedEndRate : public BaseRateCalulator {
     public:
         using BaseRateCalulator::BaseRateCalulator;
-        int calculate_rate(GillespieState*, float*) override;
+        int calculate_rate(GillespieState&, float*) override;
 };
 
 class CappedEndRate : public BaseRateCalulator {
     public:
         using BaseRateCalulator::BaseRateCalulator;
-        int calculate_rate(GillespieState*, float*) override;
+        int calculate_rate(GillespieState&, float*) override;
 };
 
 class HydrolisedStartRate : public BaseRateCalulator {
@@ -48,13 +48,13 @@ class HydrolisedStartRate : public BaseRateCalulator {
         using BaseRateCalulator::BaseRateCalulator;
         unsigned int n_gdp_start {0};
         unsigned int p_index {0};
-        int calculate_rate(GillespieState*, float*) override;
+        int calculate_rate(GillespieState&, float*) override;
 };
 
 class HydrolysisRate : public BaseRateCalulator {
     public:
         using BaseRateCalulator::BaseRateCalulator;
-        int calculate_rate(GillespieState*, float*) override;
+        int calculate_rate(GillespieState&, float*) override;
 };
 
 // classes for reservoir state
@@ -62,6 +62,10 @@ class BaseReservoirCalculator : public BaseRateCalulator {
     public:
         // Base class exposes a few handy functions that are used in reservoir calculators
         using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(GillespieState&, float*) override {
+            std::printf("Calling a ReservoirRate using a GillespieState is not possibe");
+            return 0;
+        };
         virtual int calculate_rate(ReservoirState*, float*) = 0;
         int multiply_gtp_reservoir_rate(ReservoirState*, float*);
         int multiply_monomer_reservoir_rate(ReservoirState*, float*);
@@ -123,6 +127,19 @@ class CapperGTPReservoirUncapped : public BaseReservoirCalculator {
 };
 
 class GTPReservoirUncapped : public BaseReservoirCalculator {
+    public:
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class DenucleationRate : public BaseReservoirCalculator {
+    public:
+        unsigned int lenone_polymer_counter {0};
+        using BaseReservoirCalculator::BaseReservoirCalculator;
+        int calculate_rate(ReservoirState*, float*) override;
+};
+
+class GTPRecoveryRate : public BaseReservoirCalculator {
     public:
         using BaseReservoirCalculator::BaseReservoirCalculator;
         int calculate_rate(ReservoirState*, float*) override;

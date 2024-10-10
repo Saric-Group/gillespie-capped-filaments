@@ -19,4 +19,8 @@ public:
         unsigned int gtp_reservoir=0
     );
     ~MultiFilament();
+    ReservoirState& get_state(){return *this->state;};
+    using GillespieSolver::initialize_rng;
+    using GillespieSolver::add_reaction;
+    using GillespieSolver::run;
 };
