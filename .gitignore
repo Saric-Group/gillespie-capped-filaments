@@ -2,6 +2,7 @@
 *.png
 *.pdf
 *.pkl
+*.bin
 
 # Python runtime
 **/__pycache__/
@@ -10,3 +11,10 @@
 
 # GUI
 settings.json
+
+# CMake
+**/CMakeFiles/
+*.cmake
+*Makefile
+*CMakeCache.txt
+*cgcfilaments
