@@ -5,23 +5,24 @@ MultiFilament::MultiFilament(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    unsigned int gtp_reservoir
+    unsigned int gtp_reservoir, float gtp_recovery_rate
 ) : GillespieSolver() {
-    this->get_state() = ReservoirState(monomer_reservoir, capper_reservoir, gtp_reservoir);
+    this->gillespie_state = std::make_unique<ReservoirState>(monomer_reservoir, capper_reservoir, gtp_reservoir);
 
-    if (nucleation_rate < 0.F) {nucleation_rate = addition_rate;};
-    if (denucleation_rate < 0.F) {denucleation_rate = dissociation_rate;};
+    if (nucleation_rate <= 0.F) {nucleation_rate = addition_rate;};
+    if (denucleation_rate <= 0.F) {denucleation_rate = dissociation_rate;};
+    if (gtp_recovery_rate <= 0.F) {gtp_recovery_rate = hydrolysis_rate;};
 
     // nucleation
     std::unique_ptr<BaseRateCalulator> nucleation_rate_calculator;
     if (monomer_reservoir && gtp_reservoir) {
-        auto nucleation_rate_calculator = std::move(std::make_unique<MonomerGTPReservoir>(nucleation_rate));
+        nucleation_rate_calculator = std::make_unique<MonomerGTPReservoir>(nucleation_rate);
     } else if (monomer_reservoir) {
-        auto nucleation_rate_calculator = std::make_unique<MonomerReservoir>(nucleation_rate);
+        nucleation_rate_calculator = std::make_unique<MonomerReservoir>(nucleation_rate);
     } else if (gtp_reservoir) {
-        auto nucleation_rate_calculator = std::make_unique<GTPReservoir>(nucleation_rate);
+        nucleation_rate_calculator = std::make_unique<GTPReservoir>(nucleation_rate);
     } else {
-        auto nucleation_rate_calculator = std::make_unique<ConstantRateCalculator>(nucleation_rate);
+        nucleation_rate_calculator = std::make_unique<ConstantRateCalculator>(nucleation_rate);
     }
     std::unique_ptr<Nucleation> nucleation = std::make_unique<Nucleation>(std::move(nucleation_rate_calculator));
     this->add_reaction(std::move(nucleation));
@@ -39,46 +40,46 @@ MultiFilament::MultiFilament(
     // add addition
     std::unique_ptr<BaseRateCalulator> addition_rate_calculator;
     if (monomer_reservoir && gtp_reservoir) {
-        auto addition_rate_calculator = std::make_unique<MonomerGTPReservoirUncapped>(addition_rate);
+        addition_rate_calculator = std::make_unique<MonomerGTPReservoirUncapped>(addition_rate);
     } else if (monomer_reservoir) {
-        auto addition_rate_calculator = std::make_unique<MonomerReservoirUncapped>(addition_rate);
+        addition_rate_calculator = std::make_unique<MonomerReservoirUncapped>(addition_rate);
     } else if (gtp_reservoir) {
-        auto addition_rate_calculator = std::make_unique<GTPReservoirUncapped>(addition_rate);
+        addition_rate_calculator = std::make_unique<GTPReservoirUncapped>(addition_rate);
     } else {
-        auto addition_rate_calculator = std::make_unique<UncappedEndRate>(addition_rate);
+        addition_rate_calculator = std::make_unique<UncappedEndRate>(addition_rate);
     }
     std::unique_ptr<EndGrowth> addition = std::make_unique<EndGrowth>(std::move(addition_rate_calculator));
     this->add_reaction(std::move(addition));
 
     // add dissociation like in single_filament
     std::unique_ptr<HydrolisedStartRate> hydrolised_start_rate = std::make_unique<HydrolisedStartRate>(dissociation_rate);
-    std::unique_ptr<StartShrinkage> start_shrinkage;
     if (gtp_reservoir) {
         // needs to removed gdp to pool for recovery
-        auto start_shrinkage = std::make_unique<GTPReservoirStartShrinkage>(std::move(hydrolised_start_rate));
+        std::unique_ptr<StartShrinkage> start_shrinkage = std::make_unique<GTPReservoirStartShrinkage>(std::move(hydrolised_start_rate));
+        this->add_reaction(std::move(start_shrinkage));
     } else {
-        auto start_shrinkage = std::make_unique<StartShrinkage>(std::move(hydrolised_start_rate));
+        std::unique_ptr<StartShrinkage> start_shrinkage = std::make_unique<StartShrinkage>(std::move(hydrolised_start_rate));
+        this->add_reaction(std::move(start_shrinkage));
     }
-    this->add_reaction(std::move(start_shrinkage));
-
+    
     // add capping if required
     std::unique_ptr<BaseRateCalulator> capping_rate_calculator;
     if (capping_rate) {
         if (capper_reservoir && gtp_reservoir) {
-            auto capping_rate_calculator = std::make_unique<CapperGTPReservoirUncapped>(capping_rate);
+            capping_rate_calculator = std::make_unique<CapperGTPReservoirUncapped>(capping_rate);
         } else if (monomer_reservoir) {
-            auto capping_rate_calculator = std::make_unique<CapperReservoirUncapped>(capping_rate);
+            capping_rate_calculator = std::make_unique<CapperReservoirUncapped>(capping_rate);
         } else if (gtp_reservoir) {
-            auto capping_rate_calculator = std::make_unique<GTPReservoirUncapped>(capping_rate);
+            capping_rate_calculator = std::make_unique<GTPReservoirUncapped>(capping_rate);
         } else {
-            auto capping_rate_calculator = std::make_unique<UncappedEndRate>(capping_rate);
+            capping_rate_calculator = std::make_unique<UncappedEndRate>(capping_rate);
         }
     }
     std::unique_ptr<EndCapping> capping = std::make_unique<EndCapping>(std::move(capping_rate_calculator));
     this->add_reaction(std::move(capping));
 
     if (gtp_reservoir) {
-        std::unique_ptr<GTPRecoveryRate> gtp_recovery_rate_calculator = std::make_unique<GTPRecoveryRate>(state->gtp_recovery_rate);
+        std::unique_ptr<GTPRecoveryRate> gtp_recovery_rate_calculator = std::make_unique<GTPRecoveryRate>(gtp_recovery_rate);
         std::unique_ptr<RecoverGTP> gtp_recovery = std::make_unique<RecoverGTP>(std::move(gtp_recovery_rate_calculator));
         this->add_reaction(std::move(gtp_recovery));
     }

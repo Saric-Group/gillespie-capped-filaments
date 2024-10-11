@@ -4,7 +4,7 @@
 # include <string>
 
 int main() {
-    std::string run_mode = "single_filament";
+    std::string run_mode = "multi_filament";
 
     if (run_mode == "single_filament") {
         float hydrolysis_rate = 5.0e-2F; // rate of GTP hydrolysis
@@ -25,8 +25,8 @@ int main() {
             return 1;
         };
         printf("Ran single filamet simulation\n");
-        printf("GTP: %d\n", sv_solver.state().n_gtp);
-        printf("GDP: %d\n", sv_solver.state().n_gdp);
+        printf("GTP: %d\n", sv_solver.gillespie_state->n_gtp);
+        printf("GDP: %d\n", sv_solver.gillespie_state->n_gdp);
 
         return 0;
     } else if (run_mode == "multi_filament"){
@@ -42,8 +42,10 @@ int main() {
 
         MultiFilament sv_solver(
             hydrolysis_rate, dissociation_rate,
-            addition_rate, monomer_reservoir=monomer_reservoir, 
-            gtp_reservoir=gtp_reservoir, capper_reservoir=capper_reservoir
+            addition_rate, 0.F, // capping rate 0
+            0.F, 0.F, // determine nucleation and denucleation automatically
+            monomer_reservoir, capper_reservoir,
+            gtp_reservoir, 0.F // gtp recovery rate = hydrolysis rate
         );
         sv_solver.initialize_rng(123);
 
@@ -52,10 +54,10 @@ int main() {
             return 1;
         };
         printf("Ran multi filament simulation\n");
-        printf("Polymers: %d\n", (int)sv_solver.state->polymers.size());
-        printf("GTP: %d\n", sv_solver.state->n_gtp);
-        printf("GDP: %d\n", sv_solver.state->n_gdp);
-        printf("Cappers: %d\n", sv_solver.state->n_cappers);
+        printf("Polymers: %d\n", (int)sv_solver.gillespie_state->polymers.size());
+        printf("GTP: %d\n", sv_solver.gillespie_state->n_gtp);
+        printf("GDP: %d\n", sv_solver.gillespie_state->n_gdp);
+        printf("Cappers: %d\n", sv_solver.gillespie_state->n_cappers);
         return 0;
     } else {
         printf("Unknown run mode\n");
