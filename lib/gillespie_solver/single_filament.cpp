@@ -5,15 +5,15 @@ SingleFilamentGillespie::SingleFilamentGillespie(
     float addition_rate, float capping_rate, 
     float reset_rate
 ) : GillespieSolver() {
-    this->gillespie_state = std::make_unique<GillespieState>();
+    this->gillespie_state = GillespieState();
     VPolymer polymer;
 
     polymer.monomers.push_back(0);
     polymer.monomers.push_back(0);
     polymer.n_gtp = 2;
 
-    this->gillespie_state->polymers.push_back(polymer);
-    this->gillespie_state->n_gtp = 2;
+    this->gillespie_state.polymers.push_back(polymer);
+    this->gillespie_state.n_gtp = 2;
     
     std::unique_ptr<HydrolysisRate> hydrolysis_rate_calculator = std::make_unique<HydrolysisRate>(hydrolysis_rate);
     std::unique_ptr<Hydrolysis> hydrolysis = std::make_unique<Hydrolysis>(std::move(hydrolysis_rate_calculator));

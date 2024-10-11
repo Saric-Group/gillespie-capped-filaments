@@ -7,7 +7,7 @@
 # include "reactions.h"
 
 
-class MultiFilament : public GillespieSolver<ReservoirState>
+class MultiFilament : public GillespieSolver<GillespieState>
 {
 public:
     MultiFilament(

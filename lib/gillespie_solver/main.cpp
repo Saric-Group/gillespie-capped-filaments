@@ -25,8 +25,8 @@ int main() {
             return 1;
         };
         printf("Ran single filamet simulation\n");
-        printf("GTP: %d\n", sv_solver.gillespie_state->n_gtp);
-        printf("GDP: %d\n", sv_solver.gillespie_state->n_gdp);
+        printf("GTP: %d\n", sv_solver.gillespie_state.n_gtp);
+        printf("GDP: %d\n", sv_solver.gillespie_state.n_gdp);
 
         return 0;
     } else if (run_mode == "multi_filament"){
@@ -54,10 +54,10 @@ int main() {
             return 1;
         };
         printf("Ran multi filament simulation\n");
-        printf("Polymers: %d\n", (int)sv_solver.gillespie_state->polymers.size());
-        printf("GTP: %d\n", sv_solver.gillespie_state->n_gtp);
-        printf("GDP: %d\n", sv_solver.gillespie_state->n_gdp);
-        printf("Cappers: %d\n", sv_solver.gillespie_state->n_cappers);
+        printf("Polymers: %d\n", (int)sv_solver.gillespie_state.polymers.size());
+        printf("GTP: %d\n", sv_solver.gillespie_state.n_gtp);
+        printf("GDP: %d\n", sv_solver.gillespie_state.n_gdp);
+        printf("Cappers: %d\n", sv_solver.gillespie_state.n_cappers);
         return 0;
     } else {
         printf("Unknown run mode\n");

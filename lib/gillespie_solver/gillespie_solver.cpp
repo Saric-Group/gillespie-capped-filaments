@@ -25,6 +25,7 @@ int GillespieSolver<STATE>::step() {
     // Calculate total reaction rate
     this->step_rate = 0;
     for (unsigned int i = 0; i < this->reactions.size(); i++) {
+        // auto state = dynamic_cast<STATE*>(&this->gillespie_state); maybe one day this will differentiate between types of states
         if (! this->reactions[i]->rate_calculator->calculate_rate(this->gillespie_state, &(this->rates[i]))) {
             printf("Rate calculation failed at index %d\n", i);
             return 0;
@@ -84,19 +85,18 @@ int GillespieSolver<STATE>::run(float t_max) {
         }
 
         times_file.write(reinterpret_cast<char*>(&this->time), sizeof this->time);
-        length_buffer = this->gillespie_state->polymers.size();
+        length_buffer = this->gillespie_state.polymers.size();
         lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
-        for(auto & polymer: this->gillespie_state->polymers) {
+        for(auto & polymer: this->gillespie_state.polymers) {
             length_buffer = polymer.monomers.size();
             lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
             // std::cout << length_buffer << " ";
         }
         // std::cout << std::endl;
         process_file.write(reinterpret_cast<char *>(&this->reaction_index), sizeof this->reaction_index);
-        // std::cout << this->time << " " << this->reaction_index << " " << this->gillespie_state->polymers[0].monomers.size() << "\n";
+        // std::cout << this->time << " " << this->reaction_index << " " << this->gillespie_state.polymers[0].monomers.size() << "\n";
     }
     return 1;
 }
 
-template class GillespieSolver<GillespieState>;
-template class GillespieSolver<ReservoirState>;
+template class GillespieSolver<GillespieState>; // now this is actually unncessary

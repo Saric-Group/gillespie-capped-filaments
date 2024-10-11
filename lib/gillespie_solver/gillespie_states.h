@@ -20,28 +20,20 @@ public:
 struct GillespieState
 {
 public:
-    unsigned int n_gtp {0};
+    unsigned int n_gtp {0}; // TODO: maybe also save n_denucleable (len 1)
     unsigned int n_gdp {0};
     unsigned int n_cappers {0};
     std::vector<VPolymer> polymers; 
-    GillespieState(/* args */){};
-    ~GillespieState(){};
-};
+    virtual ~GillespieState() = default;
 
-struct ReservoirState : public GillespieState
-{
-public:
-    unsigned int monomer_reservoir;
-    unsigned int capper_reservoir;
-    unsigned int gtp_reservoir;
-    float gtp_recovery_rate;
+    unsigned int monomer_reservoir{0};
+    unsigned int capper_reservoir{0};
+    unsigned int gtp_reservoir{0};
     unsigned int dehydrolysed_gtp {0}; // TODO: is this necessary
-    ReservoirState(unsigned int monomer_reservoir, unsigned int capper_reservoir, unsigned int gtp_reservoir, float gtp_recovery_rate=0.F)
+    GillespieState(unsigned int monomer_reservoir=0, unsigned int capper_reservoir=0, unsigned int gtp_reservoir=0)
     {
         this->monomer_reservoir = monomer_reservoir;
         this->capper_reservoir = capper_reservoir;
         this->gtp_reservoir = gtp_reservoir;
-        this->gtp_recovery_rate = gtp_recovery_rate;
     };
-    ~ReservoirState(){};
 };
