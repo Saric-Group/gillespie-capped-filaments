@@ -6,6 +6,11 @@
 
 # include "gillespie_states.h"
 # include "reactions.h"
+# include "printers.h"
+
+// forward declaration of printer class
+// this is necessary to avoid circular dependencies
+class BasePrinter;
 
 // solver class object
 class GillespieSolver
@@ -20,13 +25,14 @@ protected:
     // step variables
     float step_rate {0};
     float dt {0};
-    int reaction_index {0};
     float rate_sum {0};
     float r2 {0};
     float react_random_number {0};
-
-    float time {0};
 public:
+    int reaction_index {0};
+    float time {0};
+    std::unique_ptr<BasePrinter> printer;
+
     GillespieSolver(){};
     ~GillespieSolver();
     // having gillespie_state as a pointer to avoid propagating it to child classes where it could be of different class

@@ -1,0 +1,30 @@
+# pragma once
+
+# include <fstream>
+
+// Forward declaration of GillespieSolver
+// This is necessary to circumvent circular dependencies
+class GillespieSolver;
+
+# include "gillespie_solver.h"
+
+class BasePrinter {
+public:
+    virtual void print(GillespieSolver* gillespie_solver) = 0;
+    virtual void finish() = 0;
+};
+
+class PrintGillespieState : public BasePrinter {
+private:
+    float print_interval;
+    float last_print{0};
+    long unsigned int length_buffer{0};
+    std::ofstream times_file;
+    std::ofstream lengths_file;
+    std::ofstream process_file;
+public:
+    PrintGillespieState(float print_interval=0.F);
+    ~PrintGillespieState();
+    void print(GillespieSolver* gillespie_solver) override;
+    void finish() override;
+};

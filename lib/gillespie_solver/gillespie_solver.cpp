@@ -71,28 +71,20 @@ int GillespieSolver::step() {
 }
 
 int GillespieSolver::run(float t_max) {
-    std::ofstream times_file("gillespie_times.bin", std::ios::binary);
-    std::ofstream lengths_file("gillespie_lengths.bin", std::ios::binary);
-    std::ofstream process_file("gillespie_process.bin", std::ios::binary);
-    long unsigned int length_buffer{0};
+    if (this->printer == nullptr) {
+        std::printf("Printer not set\nSetting default printer.\n");
+        this->printer = std::make_unique<PrintGillespieState>();
+    }
 
     while (this->time < t_max) {
         if (! this->step()) {
             std::printf("Step failed for time %f\n", this->time);
             return 0;
         }
-
-        times_file.write(reinterpret_cast<char*>(&this->time), sizeof this->time);
-        length_buffer = this->gillespie_state.polymers.size();
-        lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
-        for(auto & polymer: this->gillespie_state.polymers) {
-            length_buffer = polymer.monomers.size();
-            lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
-            // std::cout << length_buffer << " ";
-        }
-        // std::cout << std::endl;
-        process_file.write(reinterpret_cast<char *>(&this->reaction_index), sizeof this->reaction_index);
-        // std::cout << this->time << " " << this->reaction_index << " " << this->gillespie_state.polymers[0].monomers.size() << "\n";
+        this->printer->print(this);
     }
+
+    this->printer->finish();
+
     return 1;
 }

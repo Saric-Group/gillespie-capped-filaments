@@ -38,7 +38,7 @@ int main() {
         unsigned int gtp_reservoir = 10000;
         unsigned int capper_reservoir = 100;
 
-        float sim_time = 5e3F/hydrolysis_rate; // 5e5/k_h # as in SI
+        float sim_time = 5e2F/hydrolysis_rate; // 5e5/k_h # as in SI
 
         MultiFilament sv_solver(
             hydrolysis_rate, dissociation_rate,
@@ -48,6 +48,9 @@ int main() {
             gtp_reservoir, 0.F // gtp recovery rate = hydrolysis rate
         );
         sv_solver.initialize_rng(123);
+
+        // create printer class that prints only every 1/hydrolysis_rate
+        sv_solver.printer = std::make_unique<PrintGillespieState>(1.F/hydrolysis_rate);
 
         if (! sv_solver.run(sim_time)) {
             printf("Simulation failed on run.\n");
