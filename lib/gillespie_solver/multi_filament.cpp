@@ -77,8 +77,6 @@ MultiFilament::MultiFilament(
         std::unique_ptr<EndCapping> capping = std::make_unique<EndCapping>(std::move(capping_rate_calculator));
         this->add_reaction(std::move(capping));
     }
-    
-    
 
     if (gtp_reservoir) {
         std::unique_ptr<GTPRecoveryRate> gtp_recovery_rate_calculator = std::make_unique<GTPRecoveryRate>(gtp_recovery_rate);

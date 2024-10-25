@@ -6,8 +6,8 @@
 # include "gillespie_solver.h"
 # include "reactions.h"
 # include "gillespie_states.h"
-template <class STATE>
-GillespieSolver<STATE>::~GillespieSolver(){
+
+GillespieSolver::~GillespieSolver(){
     if (this->generator != nullptr) {
         delete this->generator;
     }
@@ -15,13 +15,11 @@ GillespieSolver<STATE>::~GillespieSolver(){
         delete this->uniform_dist;
     }
 };
-template <class STATE>
-void GillespieSolver<STATE>::add_reaction(std::unique_ptr<BaseReaction> reaction) {
+void GillespieSolver::add_reaction(std::unique_ptr<BaseReaction> reaction) {
     this->reactions.emplace_back(std::move(reaction));
     this->rates.push_back(0);
 }
-template <class STATE>
-int GillespieSolver<STATE>::step() {
+int GillespieSolver::step() {
     // Calculate total reaction rate
     this->step_rate = 0;
     for (unsigned int i = 0; i < this->reactions.size(); i++) {
@@ -71,8 +69,8 @@ int GillespieSolver<STATE>::step() {
     this->time += dt;
     return 1;
 }
-template <class STATE>
-int GillespieSolver<STATE>::run(float t_max) {
+
+int GillespieSolver::run(float t_max) {
     std::ofstream times_file("gillespie_times.bin", std::ios::binary);
     std::ofstream lengths_file("gillespie_lengths.bin", std::ios::binary);
     std::ofstream process_file("gillespie_process.bin", std::ios::binary);
@@ -98,5 +96,3 @@ int GillespieSolver<STATE>::run(float t_max) {
     }
     return 1;
 }
-
-template class GillespieSolver<GillespieState>; // now this is actually unncessary

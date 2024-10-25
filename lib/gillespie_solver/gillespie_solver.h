@@ -8,7 +8,6 @@
 # include "reactions.h"
 
 // solver class object
-template <class STATE>
 class GillespieSolver
 {
 protected:
@@ -32,7 +31,7 @@ public:
     ~GillespieSolver();
     // having gillespie_state as a pointer to avoid propagating it to child classes where it could be of different class
     // it should now be passed to all functions by reference https://stackoverflow.com/questions/30905487/how-can-i-pass-stdunique-ptr-into-a-function
-    STATE gillespie_state;
+    GillespieState gillespie_state;
     void initialize_rng(){
         std::random_device rd; this->generator = new std::mt19937(rd());
         this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);
