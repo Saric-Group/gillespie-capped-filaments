@@ -1,0 +1,10 @@
+add_library(
+    GillespieSolver
+    gillespie_solver.cpp
+    gillespie_states.cpp
+    multi_filament.cpp
+    printers.cpp
+    rate_calculators.cpp
+    reactions.cpp
+    single_filament.cpp
+)
