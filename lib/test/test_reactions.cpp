@@ -140,10 +140,211 @@ int test_nucleation() {
 }
 
 int test_hydrolysis() {
+    DebugSolver dsolver{};
+    dsolver.initialize_rng();
+
+    dsolver.add_reaction(
+        std::make_unique<Hydrolysis>(
+            std::make_unique<HydrolysisRate>(1.F)
+        )
+    );
+
+    dsolver.gillespie_state = GillespieState();
+
+    // prep state with all GTP
+    VPolymer polymer{};
+    for (unsigned int ii=0; ii<100; ii++) {
+        polymer.monomers.push_back(0);
+    }
+    polymer.n_gtp = 100;
+    for(unsigned int ii=0; ii<100; ii++){
+        dsolver.gillespie_state.polymers.push_back(polymer);
+        dsolver.gillespie_state.n_gtp+=100;
+    }
+
+    // Test rates for multiple steps
+    for(unsigned int ii=0; ii<10000; ii++){
+        if (!dsolver.is_rate_equal(0, (float)(10000-ii))) {
+            std::printf("Unexpected rate in Hydrolysis\n");
+            return 0;
+        }
+        dsolver.step();
+    }
+    if (!dsolver.is_rate_equal(0, 0.F)) {
+        std::printf("Unexpected non-zero rate in Hydrolysis\n");
+        return 0;
+    }
+
+    // check state
+    if (
+        dsolver.gillespie_state.polymers.size() != 100 ||
+        dsolver.gillespie_state.n_gtp != 0 ||
+        dsolver.gillespie_state.n_gdp != 10000
+    ) {
+        std::printf("Unexpected number of monomers in Hydrolysis\n");
+        return 0;
+    }
+    for (auto &polymer : dsolver.gillespie_state.polymers) {
+        if (polymer.size() != 100) {
+            std::printf("Unexpected polymer size in Hydrolysis\n");
+            return 0;
+        }
+        if (polymer.n_gtp != 0) {
+            std::printf("Unexpected number of GTP in Hydrolysis\n");
+            return 0;
+        }
+        if (polymer.n_gdp != 100) {
+            std::printf("Unexpected number of GDP in Hydrolysis\n");
+            return 0;
+        }
+        for (auto &monomer : polymer.monomers) {
+            if (monomer != 1) {
+                std::printf("Monomer in Polymer not hydrolised after hydrolysis.\n");
+                return 0;
+            }
+        }
+    }
     return 1;
 }
 
 int test_addition() {
+    unsigned int n_monomers = 60, n_gtp = 30, n_cappers = 20, n_polymers = 10;
+
+    DebugSolver dsolver{};
+    dsolver.initialize_rng();
+
+    dsolver.gillespie_state = GillespieState(n_monomers, n_cappers, n_gtp);
+    Nucleation nucleator(std::make_unique<MonomerReservoir>(1.F));
+    // nucleate 10 polymers
+    for(unsigned int ii=0; ii<n_polymers; ii++){
+        nucleator.react(dsolver.gillespie_state, nullptr);
+    }
+
+    dsolver.add_reaction(
+        std::make_unique<EndGrowth>(
+            std::make_unique<MonomerReservoirUncapped>(1.F)
+        )
+    );
+
+    // Test rates for multiple steps
+    for(unsigned int ii=0; ii<n_monomers-n_polymers; ii++){
+        if (!dsolver.is_rate_equal(0, (float)n_polymers*(float)(n_monomers-ii-n_polymers)/n_monomers)) {
+            std::printf("Unexpected rate in End Growth\n");
+            return 0;
+        }
+        dsolver.step();
+    }
+    if (!dsolver.is_rate_equal(0, 0.F)) {
+        std::printf("Unexpected non-zero rate in End Growth\n");
+        return 0;
+    }
+    if (
+        dsolver.gillespie_state.polymers.size() != n_polymers ||
+        dsolver.gillespie_state.n_gtp != n_monomers ||
+        dsolver.gillespie_state.n_gdp != 0
+    ) {
+        std::printf("Unexpected number of monomers in End Growth\n");
+        return 0;
+    }
+    for (unsigned int ii=0; ii<dsolver.gillespie_state.polymers.size(); ii++) {
+        unsigned int n_gtp = dsolver.count_state_in_polymer_index(ii, 0);
+        if (n_gtp != dsolver.gillespie_state.polymers[ii].n_gtp) {
+            std::printf("Unexpected number of GTP in Monomer Reservoir End Growth\n");
+            return 0;
+        }
+    }
+
+    // remove old reaction
+    if (!dsolver.remove_reaction(0)) {
+        std::printf("Failed to remove End Growth\n");
+        return 0;
+    }
+    dsolver.gillespie_state = GillespieState(n_monomers, n_cappers, n_gtp);
+    for (unsigned int ii=0; ii<n_polymers; ii++) {
+        nucleator.react(dsolver.gillespie_state, nullptr);
+    }
+
+    dsolver.add_reaction(
+        std::make_unique<EndGrowth>(
+            std::make_unique<GTPReservoirUncapped>(1.F)
+        )
+    );
+
+    // Test rates for multiple steps
+    for(unsigned int ii=0; ii<n_gtp-n_polymers; ii++){
+        if (!dsolver.is_rate_equal(0, (float)n_polymers*(float)(n_gtp-ii-n_polymers)/n_gtp)) {
+            std::printf("Unexpected rate in GTP Reservoir End Growth\n");
+            return 0;
+        }
+        dsolver.step();
+    }
+    if (!dsolver.is_rate_equal(0, 0.F)) {
+        std::printf("Unexpected non-zero rate in GTP Reservoir End Growth\n");
+        return 0;
+    }
+    if (
+        dsolver.gillespie_state.polymers.size() != n_polymers ||
+        dsolver.gillespie_state.n_gtp != n_gtp ||
+        dsolver.gillespie_state.n_gdp != 0
+    ) {
+        std::printf("Unexpected number of monomers in GTP Reservoir End Growth\n");
+        return 0;
+    }
+    for (unsigned int ii=0; ii<dsolver.gillespie_state.polymers.size(); ii++) {
+        unsigned int n_gtp = dsolver.count_state_in_polymer_index(ii, 0);
+        if (n_gtp != dsolver.gillespie_state.polymers[ii].n_gtp) {
+            std::printf("Unexpected number of GTP in GTP Reservoir End Growth\n");
+            return 0;
+        }
+    }
+
+    // remove old reaction
+    if (!dsolver.remove_reaction(0)) {
+        std::printf("Failed to remove GTP Reservoir End Growth\n");
+        return 0;
+    }
+    dsolver.gillespie_state = GillespieState(n_monomers, n_cappers, n_gtp);
+    for (unsigned int ii=0; ii<n_polymers; ii++) {
+        nucleator.react(dsolver.gillespie_state, nullptr);
+    }
+
+    dsolver.add_reaction(
+        std::make_unique<EndGrowth>(
+            std::make_unique<MonomerGTPReservoirUncapped>(1.F)
+        )
+    );
+
+    // Test rates for multiple steps
+    for(unsigned int ii=0; ii<n_gtp-n_polymers; ii++){
+        if (!dsolver.is_rate_equal(
+            0, 
+            (float)n_polymers*(float)(n_monomers-ii-n_polymers)/n_monomers*(float)(n_gtp-ii-n_polymers)/n_gtp
+        )) {
+            std::printf("Unexpected rate in Monomer GTP Reservoir End Growth\n");
+            return 0;
+        }
+        dsolver.step();
+    }
+    if (!dsolver.is_rate_equal(0, 0.F)) {
+        std::printf("Unexpected non-zero rate in Monomer GTP Reservoir End Growth\n");
+        return 0;
+    }
+    if (
+        dsolver.gillespie_state.polymers.size() != n_polymers ||
+        dsolver.gillespie_state.n_gtp != n_gtp ||
+        dsolver.gillespie_state.n_gdp != 0
+    ) {
+        std::printf("Unexpected number of monomers in Monomer GTP Reservoir End Growth\n");
+        return 0;
+    }
+    for (unsigned int ii=0; ii<dsolver.gillespie_state.polymers.size(); ii++) {
+        unsigned int n_gtp = dsolver.count_state_in_polymer_index(ii, 0);
+        if (n_gtp != dsolver.gillespie_state.polymers[ii].n_gtp) {
+            std::printf("Unexpected number of GTP in Monomer GTP Reservoir End Growth\n");
+            return 0;
+        }
+    }
+
     return 1;
 }
 

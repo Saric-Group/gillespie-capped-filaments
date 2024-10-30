@@ -33,6 +33,15 @@ public:
         this->rates.erase(this->rates.begin() + index);
         return 1;
     }
+    unsigned int count_state_in_polymer_index(unsigned int index, int state) {
+        unsigned int count{0};
+        for (int monomer : this->gillespie_state.polymers[index].monomers) {
+            if (monomer == state) {
+                count++;
+            }
+        }
+        return count;
+    }
 };
 
 int test_nucleation();
