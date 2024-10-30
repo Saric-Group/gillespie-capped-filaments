@@ -18,3 +18,7 @@ settings.json
 *Makefile
 *CMakeCache.txt
 *cgcfilaments
+
+# Build and Debug files
+**/build/*
+**/debug/*

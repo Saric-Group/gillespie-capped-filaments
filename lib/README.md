@@ -49,6 +49,18 @@ In VSCode, create a `launch.json`
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "(lldb) Launch Tests",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/lib/debug/TestInstantiator",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "lldb"
+        },
+        {
             "name": "(lldb) Launch",
             "type": "cppdbg",
             "request": "launch",
