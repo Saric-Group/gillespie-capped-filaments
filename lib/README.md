@@ -29,12 +29,53 @@ In VSCode, create a `launch.json`
 {
     "version": "0.2.0",
     "configurations": [
+    {
+        "name": "(gdb) Debug Test",
+        "type": "cppdbg",
+        "request": "launch",
+        "program": "${workspaceFolder}/lib/debug/TestInstantiator",
+        "args": [],
+        "stopAtEntry": false,
+        "cwd": "${fileDirname}",
+        "environment": [],
+        "externalConsole": false,
+        "MIMode": "gdb",
+        "setupCommands": [
+            {
+                "description": "Enable pretty-printing for gdb",
+                "text": "-enable-pretty-printing",
+                "ignoreFailures": true
+            },
+            {
+                "description": "Set Disassembly Flavor to Intel",
+                "text": "-gdb-set disassembly-flavor intel",
+                "ignoreFailures": true
+            }
+        ]
+    },
         {
-            "name": "Debug",
-            "type": "gdb",
+            "name": "(gdb) Debug Main",
+            "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceRoot}/lib/debug/cgcfilaments",
-            "cwd": "${workspaceRoot}",
+            "program": "${workspaceFolder}/lib/debug/cgcfilaments",
+            "args": [],
+            "stopAtEntry": false,
+            "cwd": "${fileDirname}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Set Disassembly Flavor to Intel",
+                    "text": "-gdb-set disassembly-flavor intel",
+                    "ignoreFailures": true
+                }
+            ]
         }
 
     ]
@@ -49,7 +90,7 @@ In VSCode, create a `launch.json`
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "(lldb) Launch Tests",
+            "name": "(lldb) Debug Tests",
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/lib/debug/TestInstantiator",
@@ -61,7 +102,7 @@ In VSCode, create a `launch.json`
             "MIMode": "lldb"
         },
         {
-            "name": "(lldb) Launch",
+            "name": "(lldb) Debug Main",
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/lib/debug/cgcfilaments",
