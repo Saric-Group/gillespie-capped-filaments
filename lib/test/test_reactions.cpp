@@ -30,7 +30,9 @@ int test_nucleation() {
             std::printf("Unexpected rate in Monomer Reservoir\n");
             return 0;
         }
-        dsolver.step();
+        if(!dsolver.step()){
+            return 0;
+        }
     }
     if (!dsolver.is_rate_equal(0, 0.F)) {
         std::printf("Unexpected non-zero rate in Monomer Reservoir\n");
@@ -71,7 +73,9 @@ int test_nucleation() {
             std::printf("Unexpected rate in GTP Reservoir\n");
             return 0;
         }
-        dsolver.step();
+        if(!dsolver.step()){
+            return 0;
+        }
     }
     if (!dsolver.is_rate_equal(0, 0.F)) {
         std::printf("Unexpected non-zero rate in GTP Reservoir\n");
@@ -115,7 +119,9 @@ int test_nucleation() {
             std::printf("Unexpected rate in Monomer GTP Reservoir\n");
             return 0;
         }
-        dsolver.step();
+        if(!dsolver.step()){
+            return 0;
+        }
     }
     if (!dsolver.is_rate_equal(0, 0.F)) {
         std::printf("Unexpected non-zero rate in Monomer GTP Reservoir\n");
@@ -168,7 +174,9 @@ int test_hydrolysis() {
             std::printf("Unexpected rate in Hydrolysis\n");
             return 0;
         }
-        dsolver.step();
+        if(!dsolver.step()){
+            return 0;
+        }
     }
     if (!dsolver.is_rate_equal(0, 0.F)) {
         std::printf("Unexpected non-zero rate in Hydrolysis\n");
@@ -232,7 +240,9 @@ int test_addition() {
             std::printf("Unexpected rate in End Growth\n");
             return 0;
         }
-        dsolver.step();
+        if(!dsolver.step()){
+            return 0;
+        }
     }
     if (!dsolver.is_rate_equal(0, 0.F)) {
         std::printf("Unexpected non-zero rate in End Growth\n");
@@ -276,7 +286,9 @@ int test_addition() {
             std::printf("Unexpected rate in GTP Reservoir End Growth\n");
             return 0;
         }
-        dsolver.step();
+        if(!dsolver.step()){
+            return 0;
+        }
     }
     if (!dsolver.is_rate_equal(0, 0.F)) {
         std::printf("Unexpected non-zero rate in GTP Reservoir End Growth\n");
@@ -323,7 +335,9 @@ int test_addition() {
             std::printf("Unexpected rate in Monomer GTP Reservoir End Growth\n");
             return 0;
         }
-        dsolver.step();
+        if(!dsolver.step()){
+            return 0;
+        }
     }
     if (!dsolver.is_rate_equal(0, 0.F)) {
         std::printf("Unexpected non-zero rate in Monomer GTP Reservoir End Growth\n");
@@ -349,5 +363,123 @@ int test_addition() {
 }
 
 int test_capping() {
+    unsigned int n_monomers = 160, n_gtp = 130, n_cappers = 3, n_polymers = 10;
+
+    DebugSolver dsolver{};
+    dsolver.initialize_rng();
+
+    dsolver.gillespie_state = GillespieState(n_monomers, n_cappers, n_gtp);
+
+    // Prepare State
+    // make a polymer with 10 monomers
+    VPolymer len_ten_polymer{};
+    for (unsigned int ii=0; ii<10; ii++) {
+        len_ten_polymer.monomers.push_back(0);
+    }
+    len_ten_polymer.n_gtp = 10;
+
+    // add ten length ten polymers
+    for(unsigned int ii=0; ii<n_polymers; ii++){
+        dsolver.gillespie_state.polymers.push_back(len_ten_polymer);
+        dsolver.gillespie_state.n_gtp+=10;
+    }
+
+    dsolver.add_reaction(
+        std::make_unique<EndCapping>(
+            std::make_unique<CapperReservoirUncapped>(1.F)
+        )
+    );
+
+    // Test rates for multiple steps
+    for(unsigned int ii=0; ii<n_cappers; ii++){
+        if (!dsolver.is_rate_equal(0, (float)(n_polymers-ii)*(float)(n_cappers-ii)/n_cappers)) {
+            std::printf("Unexpected rate in End Capping limited by cappers\n");
+            return 0;
+        }
+        if(!dsolver.step()){
+            return 0;
+        }
+    }
+    if (!dsolver.is_rate_equal(0, 0.F)) {
+        std::printf("Unexpected non-zero rate in End Capping limited by cappers\n");
+        return 0;
+    }
+
+    // reset state
+    n_cappers = n_polymers + n_cappers;
+    dsolver.gillespie_state = GillespieState(n_monomers, n_cappers, n_gtp);
+    for(unsigned int ii=0; ii<n_polymers; ii++){
+        dsolver.gillespie_state.polymers.push_back(len_ten_polymer);
+        dsolver.gillespie_state.n_gtp+=10;
+    }
+
+    for(unsigned int ii=0; ii<n_polymers; ii++){
+        if (!dsolver.is_rate_equal(0, (float)(n_polymers-ii)*(float)(n_cappers-ii)/(n_cappers))) {
+            std::printf("Unexpected rate in End Capping limited by polymers\n");
+            return 0;
+        }
+        if(!dsolver.step()){
+            return 0;
+        }
+    }
+    if (!dsolver.is_rate_equal(0, 0.F)) {
+        std::printf("Unexpected non-zero rate in End Capping limited by polymers\n");
+        return 0;
+    }
+
+    // reset state
+    n_cappers = n_polymers;
+    dsolver.gillespie_state = GillespieState(n_monomers, n_cappers, n_gtp);
+    for(unsigned int ii=0; ii<n_polymers; ii++){
+        dsolver.gillespie_state.polymers.push_back(len_ten_polymer);
+        dsolver.gillespie_state.n_gtp+=10;
+    }
+
+    // add hydrolysis, shrinkage and denucleation reactions
+    dsolver.add_reaction(
+        std::make_unique<Hydrolysis>(
+            std::make_unique<HydrolysisRate>(0.01F)
+        )
+    );
+    dsolver.add_reaction(
+        std::make_unique<StartShrinkage>(
+            std::make_unique<HydrolisedStartRate>(0.1F)
+        )
+    );
+    dsolver.add_reaction(
+        std::make_unique<Denucleation>(
+            std::make_unique<DenucleationRate>(0.1F)
+        )
+    );
+
+   
+    unsigned int n_steps = 0;
+    n_steps += n_polymers*10; // hydrolise all polymers
+    n_steps += n_polymers*10; // shrink all polymers
+    n_steps += n_polymers; // capping
+    n_steps += n_polymers; // denucleate all polymers
+    
+    // Run system until all polymers are gone
+    for(unsigned int ii=0; ii<n_steps; ii++){
+        if(!dsolver.step()){
+            return 0;
+        }
+    }
+    if(
+        !dsolver.gillespie_state.polymers.empty() ||
+        dsolver.gillespie_state.n_gtp != 0 ||
+        dsolver.gillespie_state.n_gdp != 0 ||
+        dsolver.gillespie_state.n_cappers != 0
+    ){
+        std::printf("State is not fully empty when it should be\n");
+        return 0;
+    }
+    for(unsigned int ii; ii<4; ii++){
+        if(!dsolver.is_rate_equal(ii, 0.F)){
+            std::printf("Rate not zero in empty state\n");
+            return 0;
+        }
+    }
+
     return 1;
 }
