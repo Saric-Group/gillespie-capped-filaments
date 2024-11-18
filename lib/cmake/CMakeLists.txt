@@ -1,8 +1,9 @@
 cmake_minimum_required(VERSION 3.10)
 project(CappedFilaments)
 
-# Collect all source files in lib/gillespie_solver
-# file(GLOB GILLESPIE_SOLVER_SOURCES ${CMAKE_SOURCE_DIR}/../gillespie_solver/*.cpp)
+# get external libraries
+# Include conda environment paths
+find_package(nlohmann_json 3.2.0 REQUIRED)
 
 # make a library from source files
 add_subdirectory(${CMAKE_SOURCE_DIR}/../gillespie_solver GillespieSolver)
@@ -12,7 +13,7 @@ add_executable(cgcfilaments ${CMAKE_SOURCE_DIR}/../gillespie_solver/main.cpp)
 
 # link the executable with the library 
 # done as in here https://cmake.org/cmake/help/latest/guide/tutorial/Adding%20a%20Library.html#exercise-1-creating-a-library
-target_link_libraries(cgcfilaments GillespieSolver)
+target_link_libraries(cgcfilaments GillespieSolver nlohmann_json::nlohmann_json)
 # there's also this in the tutorial but seems to not do anything
 set(PROJECT_SOURCE_DIR ${CMAKE_SOURCE_DIR}/../gillespie_solver)
 include_directories("${PROJECT_SOURCE_DIR}")

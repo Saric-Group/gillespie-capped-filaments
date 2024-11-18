@@ -1,56 +1,159 @@
+#include <nlohmann/json.hpp>
+
+// for convenience
+using json = nlohmann::json;
+
 # include "single_filament.h"
 # include "multi_filament.h"
 
 # include <string>
 
-int main() {
-    std::string run_mode = "multi_filament";
+int main(int argc, char* argv[]) {
+    std::string json_path = "";
 
+    // Parse command line arguments to determine run mode
+
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "-in" && i + 1 < argc) {
+            json_path = argv[i + 1];
+            break;
+        }
+    }
+
+    if (json_path.empty()) {
+        printf("No input file specified, using 'cgc_input.json'\n");
+        json_path = "cgc_input.json";
+    }
+
+    std::ifstream config_file(json_path);
+    if (!config_file.is_open()) {
+        printf("Failed to open JSON file: %s\n", json_path.c_str());
+        return 1;
+    }
+
+    json config = json::parse(config_file);
+
+    std::string run_mode = config["run_mode"];
     if (run_mode == "single_filament") {
-        float hydrolysis_rate = 5.0e-2F; // rate of GTP hydrolysis
-        float addition_rate = 2.0e1F*hydrolysis_rate; // rate of GTP monomer attachment
-        float dissociation_rate = 4.0e1F*hydrolysis_rate; // rate of GDP monomer detachment
-        float f = 0.0F; // fraction of cappers
+        float hydrolysis_rate = config["hydrolysis_rate"]; // rate of GTP hydrolysis
+        float addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
+        float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
+        float capping_rate = config["capping_rate"]; // fraction of cappers
 
-        float sim_time = 5e4F/hydrolysis_rate; // 5e5/k_h # as in SI
+        float sim_time = config["sim_time"]; // 5e5/k_h # as in SI
+        int rng_seed = 123;
+        if (config.find("rng_seed") != config.end()) {
+            rng_seed = config["rng_seed"];
+        } else {
+            printf("No RNG seed specified, using 123\n");
+        }
 
         SingleFilamentGillespie sv_solver(
             hydrolysis_rate, dissociation_rate,
-            addition_rate, f*addition_rate
+            addition_rate, capping_rate
         );
-        sv_solver.initialize_rng(123);
+        sv_solver.initialize_rng(rng_seed);
 
         if (! sv_solver.run(sim_time)) {
             printf("Simulation failed on run.\n");
             return 1;
         };
+
         printf("Ran single filamet simulation\n");
         printf("GTP: %d\n", sv_solver.gillespie_state.n_gtp);
         printf("GDP: %d\n", sv_solver.gillespie_state.n_gdp);
 
         return 0;
     } else if (run_mode == "multi_filament"){
-        float hydrolysis_rate = 5.0e-2F; // rate of GTP hydrolysis
-        float addition_rate = 2.0e1F*hydrolysis_rate; // rate of GTP monomer attachment
-        float dissociation_rate = 4.0e1F*hydrolysis_rate; // rate of GDP monomer detachment
+        float hydrolysis_rate = config["hydrolysis_rate"]; // rate of GTP hydrolysis
+        float addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
+        float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
+        
+        float capping_rate = 0; // fraction of cappers
+        if (config.find("capping_rate") == config.end()) {
+            printf("No capping rate specified, set to 0\n");
 
-        unsigned int monomer_reservoir = 10000;
-        unsigned int gtp_reservoir = 10000;
-        unsigned int capper_reservoir = 100;
+        } else {
+            printf("Capping rate defined.");
+            capping_rate = config["capping_rate"];
+        }
 
-        float sim_time = 5e2F/hydrolysis_rate; // 5e5/k_h # as in SI
+        float nucleation_rate = 0.F;
+        if (config.find("nucleation_rate") == config.end()) {
+            printf("No nucleation rate specified, set to addition rate\n");
+        } else {
+            printf("Nucleation rate defined.");
+            nucleation_rate = config["nucleation_rate"];
+        }
+
+        float denucleation_rate = 0.F;
+        if (config.find("denucleation_rate") == config.end()) {
+            printf("No denucleation rate specified, set dissociation rate\n");
+        } else {
+            printf("Denucleation rate defined.");
+            denucleation_rate = config["denucleation_rate"];
+        }
+
+
+        unsigned int monomer_reservoir = 0;
+        if (config.find("monomer_reservoir") == config.end()) {
+            printf("No monomer reservoir specified.\n");
+        } else {
+            printf("Monomer reservoir defined.");
+            monomer_reservoir = config["monomer_reservoir"];
+        }
+
+        unsigned int gtp_reservoir = 0;
+        if (config.find("gtp_reservoir") == config.end()) {
+            printf("No GTP reservoir specified.\n");
+        } else {
+            printf("GTP reservoir defined.");
+            gtp_reservoir = config["gtp_reservoir"];
+        }
+
+        unsigned int capper_reservoir = 0;
+        if (config.find("capper_reservoir") == config.end()) {
+            printf("No capper reservoir specified.\n");
+        } else {
+            printf("Capper reservoir defined.");
+            capper_reservoir = config["capper_reservoir"];
+        }
+
+        float sim_time = config["sim_time"];
+        int rng_seed = 123;
+        if (config.find("rng_seed") != config.end()) {
+            rng_seed = config["rng_seed"];
+        } else {
+            printf("No RNG seed specified, using 123\n");
+        }
+
+        float gtp_recovery_rate = 0.F;
+        if (config.find("gtp_recovery_rate") == config.end()) {
+            printf("No GTP recovery rate specified, set to hydrolysis rate\n");
+        } else {
+            printf("GTP recovery rate defined.");
+            gtp_recovery_rate = config["gtp_recovery_rate"];
+        }
+
+        float print_interval = 0.F;
+        if (config.find("print_interval") == config.end()) {
+            printf("No print interval specified, set to print every step\n");
+        } else {
+            printf("Print interval defined.");
+            print_interval = config["print_interval"];
+        }
 
         MultiFilament sv_solver(
             hydrolysis_rate, dissociation_rate,
-            addition_rate, 0.F, // capping rate 0
-            0.F, 0.F, // determine nucleation and denucleation automatically
+            addition_rate, capping_rate, // capping rate 0
+            nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
             monomer_reservoir, capper_reservoir,
-            gtp_reservoir, 0.F // gtp recovery rate = hydrolysis rate
+            gtp_reservoir, gtp_recovery_rate // gtp recovery rate = hydrolysis rate
         );
-        sv_solver.initialize_rng(123);
+        sv_solver.initialize_rng(rng_seed);
 
         // create printer class that prints only every 1/hydrolysis_rate
-        sv_solver.printer = std::make_unique<PrintGillespieState>(1.F/hydrolysis_rate);
+        sv_solver.printer = std::make_unique<PrintGillespieState>(print_interval);
 
         if (! sv_solver.run(sim_time)) {
             printf("Simulation failed on run.\n");
