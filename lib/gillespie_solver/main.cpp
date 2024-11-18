@@ -71,26 +71,25 @@ int main(int argc, char* argv[]) {
         
         float capping_rate = 0; // fraction of cappers
         if (config.find("capping_rate") == config.end()) {
-            printf("No capping rate specified, set to 0\n");
-
+            printf("No capping rate specified, set to 0.\n");
         } else {
-            printf("Capping rate defined.");
+            printf("Capping rate defined.\n");
             capping_rate = config["capping_rate"];
         }
 
         float nucleation_rate = 0.F;
         if (config.find("nucleation_rate") == config.end()) {
-            printf("No nucleation rate specified, set to addition rate\n");
+            printf("No nucleation rate specified, set to addition rate.\n");
         } else {
-            printf("Nucleation rate defined.");
+            printf("Nucleation rate defined.\n");
             nucleation_rate = config["nucleation_rate"];
         }
 
         float denucleation_rate = 0.F;
         if (config.find("denucleation_rate") == config.end()) {
-            printf("No denucleation rate specified, set dissociation rate\n");
+            printf("No denucleation rate specified, set dissociation rate.\n");
         } else {
-            printf("Denucleation rate defined.");
+            printf("Denucleation rate defined.\n");
             denucleation_rate = config["denucleation_rate"];
         }
 
@@ -99,7 +98,7 @@ int main(int argc, char* argv[]) {
         if (config.find("monomer_reservoir") == config.end()) {
             printf("No monomer reservoir specified.\n");
         } else {
-            printf("Monomer reservoir defined.");
+            printf("Monomer reservoir defined.\n");
             monomer_reservoir = config["monomer_reservoir"];
         }
 
@@ -107,7 +106,7 @@ int main(int argc, char* argv[]) {
         if (config.find("gtp_reservoir") == config.end()) {
             printf("No GTP reservoir specified.\n");
         } else {
-            printf("GTP reservoir defined.");
+            printf("GTP reservoir defined.\n");
             gtp_reservoir = config["gtp_reservoir"];
         }
 
@@ -115,23 +114,22 @@ int main(int argc, char* argv[]) {
         if (config.find("capper_reservoir") == config.end()) {
             printf("No capper reservoir specified.\n");
         } else {
-            printf("Capper reservoir defined.");
+            printf("Capper reservoir defined.\n");
             capper_reservoir = config["capper_reservoir"];
         }
 
-        float sim_time = config["sim_time"];
         int rng_seed = 123;
         if (config.find("rng_seed") != config.end()) {
             rng_seed = config["rng_seed"];
         } else {
-            printf("No RNG seed specified, using 123\n");
+            printf("No RNG seed specified, using 123.\n");
         }
 
         float gtp_recovery_rate = 0.F;
         if (config.find("gtp_recovery_rate") == config.end()) {
-            printf("No GTP recovery rate specified, set to hydrolysis rate\n");
+            printf("No GTP recovery rate specified, set to hydrolysis rate.\n");
         } else {
-            printf("GTP recovery rate defined.");
+            printf("GTP recovery rate defined.\n");
             gtp_recovery_rate = config["gtp_recovery_rate"];
         }
 
@@ -139,9 +137,11 @@ int main(int argc, char* argv[]) {
         if (config.find("print_interval") == config.end()) {
             printf("No print interval specified, set to print every step\n");
         } else {
-            printf("Print interval defined.");
+            printf("Print interval defined.\n");
             print_interval = config["print_interval"];
         }
+
+        float sim_time = config["sim_time"];
 
         MultiFilament sv_solver(
             hydrolysis_rate, dissociation_rate,

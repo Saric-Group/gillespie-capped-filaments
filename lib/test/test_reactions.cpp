@@ -1,8 +1,8 @@
 # include "test_reactions.h"
 
 bool approximatelyEqualRel(double a, double b, double relEpsilon) {
-    float diff = std::abs(a - b);
-    float rs = (std::max(std::abs(a), std::abs(b)) * relEpsilon);
+    // float diff = std::abs(a - b);
+    // float rs = (std::max(std::abs(a), std::abs(b)) * relEpsilon);
 	return (std::abs(a - b) <= (std::max(std::abs(a), std::abs(b)) * relEpsilon));
 };
 
@@ -10,7 +10,6 @@ bool approximatelyEqualRel(double a, double b, double relEpsilon) {
 int test_nucleation() {
     unsigned int n_monomers = 10;
     unsigned int n_gtp = 30;
-    float rate = 0.F;
 
     DebugSolver dsolver{};
     // monomer reservoir, capper reservoir, gtp reservoir

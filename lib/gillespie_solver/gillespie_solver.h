@@ -29,7 +29,7 @@ protected:
     float r2 {0};
     float react_random_number {0};
 public:
-    int reaction_index {0};
+    unsigned int reaction_index {0};
     float time {0};
     std::unique_ptr<BasePrinter> printer;
 

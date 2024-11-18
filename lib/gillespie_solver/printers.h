@@ -20,6 +20,7 @@ private:
     float last_print{0};
     long unsigned int length_buffer{0};
     std::ofstream times_file;
+    std::ofstream interval_times_file;
     std::ofstream lengths_file;
     std::ofstream process_file;
 public:
