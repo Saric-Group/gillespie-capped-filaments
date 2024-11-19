@@ -1,0 +1,8 @@
+{
+    "run_mode": "single_filament",
+    "hydrolysis_rate": 0.05,
+    "addition_rate": 1.0,
+    "dissociation_rate": 2.0,
+    "sim_time": 10000000.0,
+    "capping_rate": 0.03162277660168379
+}
