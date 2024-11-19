@@ -17,8 +17,9 @@ public:
 class PrintGillespieState : public BasePrinter {
 private:
     float print_interval;
-    float last_print{0};
+    long double last_print{0};
     long unsigned int length_buffer{0};
+    float dt_buffer{0};
     std::ofstream times_file;
     std::ofstream interval_times_file;
     std::ofstream lengths_file;

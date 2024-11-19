@@ -2,7 +2,7 @@
 
 PrintGillespieState::PrintGillespieState(float print_interval) {
     this->print_interval = print_interval;
-    this->times_file = std::ofstream("gillespie_times.bin", std::ios::binary);
+    this->times_file = std::ofstream("gillespie_timesteps.bin", std::ios::binary);
     this->interval_times_file = std::ofstream("gillespie_interval_times.bin", std::ios::binary);
     this->lengths_file = std::ofstream("gillespie_lengths.bin", std::ios::binary);
     this->process_file = std::ofstream("gillespie_process.bin", std::ios::binary);
@@ -25,7 +25,7 @@ void PrintGillespieState::finish() {
 }
 
 void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
-    if ((gillespie_solver->time - this->last_print) > this->print_interval) {
+    if ((gillespie_solver->time - this->last_print) >= this->print_interval) {
         this->interval_times_file.write(reinterpret_cast<char*>(&gillespie_solver->time), sizeof gillespie_solver->time);
         
         // write number of polymers to file
@@ -40,8 +40,9 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
         // set last print time
         this->last_print = gillespie_solver->time;
     }
+    this->dt_buffer = gillespie_solver->get_dt();
     // write time to file
-    this->times_file.write(reinterpret_cast<char*>(&gillespie_solver->time), sizeof gillespie_solver->time);
+    this->times_file.write(reinterpret_cast<char*>(&this->dt_buffer), sizeof this->dt_buffer);
 
     // write reaction index to file
     this->process_file.write(reinterpret_cast<char *>(&gillespie_solver->reaction_index), sizeof gillespie_solver->reaction_index);

@@ -36,7 +36,7 @@ int GillespieSolver::step() {
     }
     // Generate time step
     this->dt = -std::log(this->uniform_dist->operator()(*this->generator)) / this->step_rate;
-    
+
     // Determine which reaction will occur
     this->reaction_index = 0;
     this->rate_sum = 0;

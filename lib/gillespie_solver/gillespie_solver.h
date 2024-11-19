@@ -30,7 +30,11 @@ protected:
     float react_random_number {0};
 public:
     unsigned int reaction_index {0};
-    float time {0};
+    // Needs to be more precise to account for long simulations
+    // where the timestep may be much smaller than the total time
+    // This may need a more accurate solution, where eg. the steps are summed
+    // in a subvariable until they reach a certain order of magnitude
+    long double time {0};
     std::unique_ptr<BasePrinter> printer;
 
     GillespieSolver(){};
@@ -38,6 +42,8 @@ public:
     // having gillespie_state as a pointer to avoid propagating it to child classes where it could be of different class
     // it should now be passed to all functions by reference https://stackoverflow.com/questions/30905487/how-can-i-pass-stdunique-ptr-into-a-function
     GillespieState gillespie_state;
+
+    float get_dt(){return this->dt;};
     void initialize_rng(){
         std::random_device rd; this->generator = new std::mt19937(rd());
         this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);

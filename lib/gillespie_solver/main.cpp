@@ -40,6 +40,14 @@ int main(int argc, char* argv[]) {
         float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
         float capping_rate = config["capping_rate"]; // fraction of cappers
 
+        float print_interval = 0.F;
+        if (config.find("print_interval") == config.end()) {
+            printf("No print interval specified, set to print every step\n");
+        } else {
+            printf("Print interval defined.\n");
+            print_interval = config["print_interval"];
+        }
+        
         float sim_time = config["sim_time"]; // 5e5/k_h # as in SI
         int rng_seed = 123;
         if (config.find("rng_seed") != config.end()) {
@@ -59,7 +67,7 @@ int main(int argc, char* argv[]) {
             return 1;
         };
 
-        printf("Ran single filamet simulation\n");
+        printf("Ran single filament simulation\n");
         printf("GTP: %d\n", sv_solver.gillespie_state.n_gtp);
         printf("GDP: %d\n", sv_solver.gillespie_state.n_gdp);
 
