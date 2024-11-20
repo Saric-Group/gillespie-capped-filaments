@@ -7,7 +7,7 @@ MultiFilament::MultiFilament(
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
     unsigned int gtp_reservoir, float gtp_recovery_rate
 ) : GillespieSolver() {
-    this->gillespie_state = GillespieState(monomer_reservoir, capper_reservoir, gtp_reservoir);
+    this->gillespie_state = new GillespieState(monomer_reservoir, capper_reservoir, gtp_reservoir);
 
     if (nucleation_rate <= 0.F) {nucleation_rate = addition_rate;};
     if (denucleation_rate <= 0.F) {denucleation_rate = dissociation_rate;};

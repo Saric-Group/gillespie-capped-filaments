@@ -61,6 +61,16 @@ int main(int argc, char* argv[]) {
             addition_rate, capping_rate
         );
         sv_solver.initialize_rng(rng_seed);
+        TimedGillespieState timed_state = TimedGillespieState();
+        sv_solver.gillespie_state = &timed_state;
+        VPolymer polymer;
+
+        polymer.monomers.push_back(0);
+        polymer.monomers.push_back(0);
+        polymer.n_gtp = 2;
+
+        sv_solver.gillespie_state->polymers.push_back(polymer);
+        sv_solver.gillespie_state->n_gtp = 2;
 
         if (! sv_solver.run(sim_time)) {
             printf("Simulation failed on run.\n");
@@ -68,8 +78,8 @@ int main(int argc, char* argv[]) {
         };
 
         printf("Ran single filament simulation\n");
-        printf("GTP: %d\n", sv_solver.gillespie_state.n_gtp);
-        printf("GDP: %d\n", sv_solver.gillespie_state.n_gdp);
+        printf("GTP: %d\n", sv_solver.gillespie_state->n_gtp);
+        printf("GDP: %d\n", sv_solver.gillespie_state->n_gdp);
 
         return 0;
     } else if (run_mode == "multi_filament"){
@@ -168,10 +178,10 @@ int main(int argc, char* argv[]) {
             return 1;
         };
         printf("Ran multi filament simulation\n");
-        printf("Polymers: %d\n", (int)sv_solver.gillespie_state.polymers.size());
-        printf("GTP: %d\n", sv_solver.gillespie_state.n_gtp);
-        printf("GDP: %d\n", sv_solver.gillespie_state.n_gdp);
-        printf("Cappers: %d\n", sv_solver.gillespie_state.n_cappers);
+        printf("Polymers: %d\n", (int)sv_solver.gillespie_state->polymers.size());
+        printf("GTP: %d\n", sv_solver.gillespie_state->n_gtp);
+        printf("GDP: %d\n", sv_solver.gillespie_state->n_gdp);
+        printf("Cappers: %d\n", sv_solver.gillespie_state->n_cappers);
         return 0;
     } else {
         printf("Unknown run mode\n");

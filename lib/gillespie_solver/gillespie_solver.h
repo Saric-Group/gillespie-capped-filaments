@@ -41,7 +41,7 @@ public:
     ~GillespieSolver();
     // having gillespie_state as a pointer to avoid propagating it to child classes where it could be of different class
     // it should now be passed to all functions by reference https://stackoverflow.com/questions/30905487/how-can-i-pass-stdunique-ptr-into-a-function
-    GillespieState gillespie_state;
+    BaseVState* gillespie_state;
 
     float get_dt(){return this->dt;};
     void initialize_rng(){
@@ -53,7 +53,7 @@ public:
         this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);
     };
     void add_reaction(std::unique_ptr<BaseReaction>);
-    // GillespieState& state(){return (GillespieState&)*gillespie_state;};
+    // BaseVState& state(){return (BaseVState&)*gillespie_state;};
     int step();
     int run(float t_max);
 };

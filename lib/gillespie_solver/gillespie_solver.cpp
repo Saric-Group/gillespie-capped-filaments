@@ -48,6 +48,7 @@ int GillespieSolver::step() {
             break;
         }
     }
+    // printf("Reaction index %u\n", reaction_index);
 
     // Perform reaction
     this->react_random_number = this->uniform_dist->operator()(*this->generator);

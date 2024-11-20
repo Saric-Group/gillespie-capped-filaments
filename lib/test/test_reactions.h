@@ -35,7 +35,7 @@ public:
     }
     unsigned int count_state_in_polymer_index(unsigned int index, int state) {
         unsigned int count{0};
-        for (int monomer : this->gillespie_state.polymers[index].monomers) {
+        for (int monomer : this->gillespie_state->polymers[index].monomers) {
             if (monomer == state) {
                 count++;
             }

@@ -11,7 +11,7 @@ class BaseReaction {
         BaseReaction() {};
         BaseReaction(std::unique_ptr<BaseRateCalulator>);
         virtual ~BaseReaction(){};
-        virtual int react(GillespieState&, float*) = 0;
+        virtual int react(BaseVState*, float*) = 0;
 };
 
 class Hydrolysis : public BaseReaction {
@@ -21,7 +21,7 @@ class Hydrolysis : public BaseReaction {
         unsigned int m_index {0};
     public:
         using BaseReaction::BaseReaction;
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
 
 class EndCapping : public BaseReaction {
@@ -30,7 +30,7 @@ class EndCapping : public BaseReaction {
         unsigned int uncapped_counter {0};
     public:
         using BaseReaction::BaseReaction;
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
 
 class StartShrinkage : public BaseReaction {
@@ -40,7 +40,7 @@ class StartShrinkage : public BaseReaction {
         unsigned int n_gdp_start {0};
     public:
         StartShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
 
 class EndGrowth : public BaseReaction {
@@ -49,7 +49,7 @@ class EndGrowth : public BaseReaction {
         unsigned int uncapped_counter {0};
     public:
         using BaseReaction::BaseReaction;
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
 
 // multi-filament/reservoir reactions
@@ -62,7 +62,7 @@ class ReservoirReaction : public BaseReaction {
 class Nucleation : public ReservoirReaction {
     public:
         using ReservoirReaction::ReservoirReaction;
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
 
 class Denucleation : public ReservoirReaction {
@@ -71,17 +71,17 @@ class Denucleation : public ReservoirReaction {
         unsigned int lenone_polymer_counter {0};
     public:
         using ReservoirReaction::ReservoirReaction;
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
 
 class RecoverGTP : public ReservoirReaction {
     public:
         using ReservoirReaction::ReservoirReaction;
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
 
 class GTPReservoirStartShrinkage : public StartShrinkage{
     public:
         GTPReservoirStartShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : StartShrinkage(std::move(rate_calculator)) {};
-        int react(GillespieState&, float*) override;
+        int react(BaseVState*, float*) override;
 };
