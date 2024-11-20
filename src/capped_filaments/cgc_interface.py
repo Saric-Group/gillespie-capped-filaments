@@ -51,6 +51,8 @@ class SingleFilamentParameters:
     capping_rate: float = None
 
     rng_seed: int = None
+    monomer_lifetimes: bool = None
+    lifetime_filename: str = None
 
     run_mode: str = 'single_filament'
 
@@ -75,6 +77,8 @@ class MultiFilamentParameters:
 
     rng_seed: int = None
     print_interval: float = None
+    monomer_lifetimes: bool = None
+    lifetime_filename: str = None
 
     run_mode: str = 'multi_filament'
 

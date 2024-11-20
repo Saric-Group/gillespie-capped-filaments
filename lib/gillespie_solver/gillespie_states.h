@@ -2,6 +2,7 @@
 
 # include <vector>
 # include <set>
+# include <fstream>
 
 struct VPolymer
 {   
@@ -28,11 +29,19 @@ public:
     unsigned int capper_reservoir{0};
     unsigned int gtp_reservoir{0};
     unsigned int dehydrolysed_gtp {0}; // TODO: is this necessary?
+
+    long double time {0};
     std::vector<VPolymer> polymers;
 
     virtual ~BaseVState() = default;
+    void finish(){};
+
     virtual void grow_end(unsigned int p_index) = 0;
     virtual void shrink_start(unsigned int p_index) = 0;
+    virtual void cap_end(unsigned int p_index) = 0;
+    virtual void hydrolyse(unsigned int p_index, unsigned int m_index) = 0;
+    virtual void nucleate() = 0;
+    virtual void denucleate(unsigned int p_index) = 0;
 };
 
 class GillespieState : public BaseVState
@@ -58,22 +67,104 @@ public:
         this->n_gdp--;
         this->polymers[p_index].n_gdp--;
     }
+
+    void cap_end(unsigned int p_index) override {
+        this->polymers[p_index].monomers.push_back(2);
+        this->n_cappers++;
+    }
+
+    void hydrolyse(unsigned int p_index, unsigned int m_index) override {
+        this->polymers[p_index].monomers[m_index] = 1;
+        this->n_gtp--;
+        this->n_gdp++;
+        this->polymers[p_index].n_gtp--;
+        this->polymers[p_index].n_gdp++;
+    }
+
+    void nucleate() override {
+        this->polymers.push_back(VPolymer());
+        this->polymers.back().monomers.push_back(0);
+        this->n_gtp++;
+        this->polymers.back().n_gtp++;
+    }
+
+    void denucleate(unsigned int p_index) override {
+        if (this->polymers[p_index].monomers.front() == 1) {
+            this->n_gdp--;
+        } else {
+            this->n_cappers--;
+        }
+        this->polymers.erase(this->polymers.begin() + p_index);
+    }
     // TODO: implement the other reactions here as well
 };
 
 class TimedGillespieState : public GillespieState
-{   
+{
 public:
+    float last_lifetime {0};
     std::vector<std::vector<float>> lifetimes;
+    std::ofstream lifetime_file;
+
+    TimedGillespieState(std::string lifetime_filename) : GillespieState()
+    {
+        this->lifetime_file = std::ofstream(lifetime_filename, std::ios::binary);
+    };
+
+    TimedGillespieState(
+        unsigned int monomer_reservoir=0, 
+        unsigned int capper_reservoir=0, 
+        unsigned int gtp_reservoir=0,
+        std::string lifetime_filename="gillespie_monomer_lifetimes.bin"
+    ) : GillespieState(monomer_reservoir, capper_reservoir, gtp_reservoir)
+    {
+        this->lifetime_file = std::ofstream(lifetime_filename, std::ios::binary);
+    };
+
+    void finish() {
+        this->lifetime_file.flush();
+        this->lifetime_file.close();
+    };
+
     void grow_end(unsigned int p_index) override {
         GillespieState::grow_end(p_index);
-        this->lifetimes[p_index].push_back(0.F);
+        this->lifetimes[p_index].push_back(this->time);
     }
 
     void shrink_start(unsigned int p_index) override {
         GillespieState::shrink_start(p_index);
+        // TODO: for clearity sake this could be a bytestream that the printer writes to file?
+        this->last_lifetime = this->time - this->lifetimes[p_index].front();
+        this->lifetime_file.write(
+            reinterpret_cast<char*>(&this->last_lifetime),
+            sizeof this->last_lifetime
+        );
         this->lifetimes[p_index].erase(
             this->lifetimes[p_index].begin()
         );
+    }
+
+    void cap_end(unsigned int p_index) override {
+        GillespieState::cap_end(p_index);
+        this->lifetimes[p_index].push_back(this->time);
+    }
+
+    void nucleate() override {
+        GillespieState::nucleate();
+        this->lifetimes.push_back(std::vector<float>());
+        this->lifetimes.back().push_back(this->time);
+    }
+
+    void denucleate(unsigned int p_index) override {
+        if (this->polymers[p_index].monomers.front() == 1) {
+            // only print non-capper lifetimes
+            this->last_lifetime = this->time - this->lifetimes[p_index].front();
+            this->lifetime_file.write(
+                reinterpret_cast<char*>(&this->last_lifetime),
+                sizeof this->last_lifetime
+            );
+        }
+        GillespieState::denucleate(p_index);
+        this->lifetimes.erase(this->lifetimes.begin() + p_index);
     }
 };

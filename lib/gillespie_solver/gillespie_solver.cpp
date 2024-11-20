@@ -14,6 +14,9 @@ GillespieSolver::~GillespieSolver(){
     if (this->uniform_dist != nullptr) {
         delete this->uniform_dist;
     }
+    if (this->gillespie_state != nullptr) {
+        delete this->gillespie_state;
+    }
 };
 void GillespieSolver::add_reaction(std::unique_ptr<BaseReaction> reaction) {
     this->reactions.emplace_back(std::move(reaction));
@@ -67,7 +70,7 @@ int GillespieSolver::step() {
         std::printf("Reaction index: %d\n", reaction_index);
         return 0;
     }
-    this->time += dt;
+    this->gillespie_state->time += dt;
     return 1;
 }
 
@@ -77,15 +80,18 @@ int GillespieSolver::run(float t_max) {
         this->printer = std::make_unique<PrintGillespieState>();
     }
 
-    while (this->time < t_max) {
+    while (this->gillespie_state->time < t_max) {
         if (! this->step()) {
-            std::printf("Step failed for time %f\n", this->time);
+            std::printf("Step failed for time %Lf\n", this->gillespie_state->time);
             return 0;
         }
         this->printer->print(this);
     }
 
+    // Auxiliary functions to flush file streams
+    // No idea why this does not work with destructors
     this->printer->finish();
+    this->gillespie_state->finish();
 
     return 1;
 }

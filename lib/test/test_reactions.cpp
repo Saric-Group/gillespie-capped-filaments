@@ -473,7 +473,7 @@ int test_capping() {
         std::printf("State is not fully empty when it should be\n");
         return 0;
     }
-    for(unsigned int ii; ii<4; ii++){
+    for(unsigned int ii=0; ii<4; ii++){
         if(!dsolver.is_rate_equal(ii, 0.F)){
             std::printf("Rate not zero in empty state\n");
             return 0;

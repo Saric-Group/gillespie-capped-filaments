@@ -36,9 +36,26 @@ public:
     };
 };
 
+class ResetTimedState : public ResetState
+{
+public:
+    using ResetState::ResetState;
+    int react(BaseVState* gillespie_state, float*randnum) override {
+        ResetState::react(gillespie_state, randnum);
+        ((TimedGillespieState*)gillespie_state)->lifetimes[0][0] = gillespie_state->time;
+        ((TimedGillespieState*)gillespie_state)->lifetimes[0].push_back(gillespie_state->time);
+        return 1;
+    };
+};
+
 class SingleFilamentGillespie : public GillespieSolver
 {
 public:
-    SingleFilamentGillespie(float hydrolysis_rate, float dissociation_rate, float addition_rate, float capping_rate=0.F, float reset_rate=0.F);
+    SingleFilamentGillespie(
+        float hydrolysis_rate, float dissociation_rate, 
+        float addition_rate, 
+        float capping_rate=0.F, float reset_rate=0.F,
+        bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin"
+    );
     ~SingleFilamentGillespie();
 };

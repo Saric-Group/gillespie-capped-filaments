@@ -32,9 +32,6 @@ class PolymerDependentRate : public BaseRateCalulator {
 };
 
 class UncappedEndRate : public BaseRateCalulator {
-    private:
-        unsigned int p_index{0};
-        unsigned int n_uncapped{0};
     public:
         using BaseRateCalulator::BaseRateCalulator;
         int calculate_rate(BaseVState*, float*) override;
@@ -101,45 +98,30 @@ class CapperGTPReservoir : public BaseReservoirCalculator {
 };
 
 class MonomerReservoirUncapped : public BaseReservoirCalculator {
-    private:
-        unsigned int p_index{0};
-        unsigned int n_uncapped{0};
     public:
         using BaseReservoirCalculator::BaseReservoirCalculator;
         int calculate_rate(BaseVState*, float*) override;
 };
 
 class CapperReservoirUncapped : public BaseReservoirCalculator {
-    private:
-        unsigned int p_index{0};
-        unsigned int n_uncapped{0};
     public:
         using BaseReservoirCalculator::BaseReservoirCalculator;
         int calculate_rate(BaseVState*, float*) override;
 };
 
 class MonomerGTPReservoirUncapped : public BaseReservoirCalculator {
-    private:
-        unsigned int p_index{0};
-        unsigned int n_uncapped{0};
     public:
         using BaseReservoirCalculator::BaseReservoirCalculator;
         int calculate_rate(BaseVState*, float*) override;
 };
 
 class CapperGTPReservoirUncapped : public BaseReservoirCalculator {
-    private:
-        unsigned int p_index{0};
-        unsigned int n_uncapped{0};
     public:
         using BaseReservoirCalculator::BaseReservoirCalculator;
         int calculate_rate(BaseVState*, float*) override;
 };
 
 class GTPReservoirUncapped : public BaseReservoirCalculator {
-    private:
-        unsigned int p_index{0};
-        unsigned int n_uncapped{0};
     public:
         using BaseReservoirCalculator::BaseReservoirCalculator;
         int calculate_rate(BaseVState*, float*) override;

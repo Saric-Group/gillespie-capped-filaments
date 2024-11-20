@@ -19,11 +19,7 @@ int Hydrolysis::react(BaseVState* gillespie_state, float *randnum)
         if (gillespie_state->polymers[this->p_index][this->m_index] == 0) {
             this->gtp_counter++;
             if (*randnum < gtp_counter) {
-                gillespie_state->polymers[p_index].monomers[m_index] = 1;
-                gillespie_state->n_gtp--;
-                gillespie_state->n_gdp++;
-                gillespie_state->polymers[p_index].n_gtp--;
-                gillespie_state->polymers[p_index].n_gdp++;
+                gillespie_state->hydrolyse(this->p_index, this->m_index);
                 return 1;
             }
         }
@@ -49,8 +45,7 @@ int EndCapping::react(BaseVState* gillespie_state, float* randnum) {
         if (gillespie_state->polymers[this->p_index].monomers.back() != 2) {
             this->uncapped_counter++;
             if (*randnum < this->uncapped_counter) {
-                gillespie_state->polymers[this->p_index].monomers.push_back(2);
-                gillespie_state->n_cappers++;
+                gillespie_state->cap_end(this->p_index);
                 return 1;
             }
         }
@@ -115,10 +110,7 @@ int EndGrowth::react(BaseVState* gillespie_state, float* randnum) {
 
 // multi-filament/reservoir reactions
 int Nucleation::react(BaseVState* gillespie_state, float* randnum) {
-    gillespie_state->polymers.push_back(VPolymer());
-    gillespie_state->polymers.back().monomers.push_back(0);
-    gillespie_state->n_gtp++;
-    gillespie_state->polymers.back().n_gtp++;
+    gillespie_state->nucleate();
     return 1;
 }
 
@@ -146,15 +138,8 @@ int Denucleation::react(BaseVState* gillespie_state, float* randnum) {
         ) {
             this->lenone_polymer_counter++;
             if (*randnum < this->lenone_polymer_counter) {
-                if (gillespie_state->polymers[this->p_index].monomers.front() == 1) {
-                    gillespie_state->n_gdp--;
-                    gillespie_state->dehydrolysed_gtp++;
-                } else {
-                    gillespie_state->n_cappers--;
-                    gillespie_state->dehydrolysed_gtp++;
-                }
-                gillespie_state->polymers.erase(gillespie_state->polymers.begin() + p_index);
-                // TODO: which methods need to interact with the reservoir state?
+                gillespie_state->denucleate(this->p_index);
+                gillespie_state->dehydrolysed_gtp++;
                 return 1;
             }
         }

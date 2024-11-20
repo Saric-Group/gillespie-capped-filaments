@@ -11,6 +11,7 @@ class GillespieSolver;
 class BasePrinter {
 public:
     virtual void print(GillespieSolver* gillespie_solver) = 0;
+    virtual ~BasePrinter(){};
     virtual void finish() = 0;
 };
 
@@ -26,7 +27,7 @@ private:
     std::ofstream process_file;
 public:
     PrintGillespieState(float print_interval=0.F);
-    ~PrintGillespieState();
+    ~PrintGillespieState() override;
     void print(GillespieSolver* gillespie_solver) override;
     void finish() override;
 };

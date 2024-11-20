@@ -56,21 +56,29 @@ int main(int argc, char* argv[]) {
             printf("No RNG seed specified, using 123\n");
         }
 
+        bool monomer_lifetimes = false;
+        if (config.find("monomer_lifetimes") != config.end()) {
+            printf("Tracking monomer lifetimes.\n");
+            monomer_lifetimes = config["monomer_lifetimes"];
+        } else {
+            printf("No tracking of monomer lifetimes.\n");
+        }
+
+        std::string lifetime_filename = "gillespie_monomer_lifetimes.bin";
+        if (config.find("lifetime_filename") != config.end()) {
+            printf("Lifetime filename specified.\n");
+            lifetime_filename = config["lifetime_filename"];
+        } else {
+            printf("No lifetime filename specified, using default 'gillespie_monomer_lifetimes.bin'.\n");
+        }
+
         SingleFilamentGillespie sv_solver(
             hydrolysis_rate, dissociation_rate,
-            addition_rate, capping_rate
+            addition_rate, capping_rate,
+            0.F, // reset rate always 0 for now, makes resetting take no time
+            monomer_lifetimes, lifetime_filename
         );
         sv_solver.initialize_rng(rng_seed);
-        TimedGillespieState timed_state = TimedGillespieState();
-        sv_solver.gillespie_state = &timed_state;
-        VPolymer polymer;
-
-        polymer.monomers.push_back(0);
-        polymer.monomers.push_back(0);
-        polymer.n_gtp = 2;
-
-        sv_solver.gillespie_state->polymers.push_back(polymer);
-        sv_solver.gillespie_state->n_gtp = 2;
 
         if (! sv_solver.run(sim_time)) {
             printf("Simulation failed on run.\n");
@@ -159,6 +167,22 @@ int main(int argc, char* argv[]) {
             print_interval = config["print_interval"];
         }
 
+        bool monomer_lifetimes = false;
+        if (config.find("monomer_lifetimes") != config.end()) {
+            printf("Tracking monomer lifetimes.\n");
+            monomer_lifetimes = config["monomer_lifetimes"];
+        } else {
+            printf("No tracking of monomer lifetimes.\n");
+        }
+
+        std::string lifetime_filename = "gillespie_monomer_lifetimes.bin";
+        if (config.find("lifetime_filename") != config.end()) {
+            printf("Lifetime filename specified.\n");
+            lifetime_filename = config["lifetime_filename"];
+        } else {
+            printf("No lifetime filename specified, using default 'gillespie_monomer_lifetimes.bin'.\n");
+        }
+
         float sim_time = config["sim_time"];
 
         MultiFilament sv_solver(
@@ -166,11 +190,12 @@ int main(int argc, char* argv[]) {
             addition_rate, capping_rate, // capping rate 0
             nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
             monomer_reservoir, capper_reservoir,
-            gtp_reservoir, gtp_recovery_rate // gtp recovery rate = hydrolysis rate
+            gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
+            monomer_lifetimes, lifetime_filename
         );
         sv_solver.initialize_rng(rng_seed);
 
-        // create printer class that prints only every 1/hydrolysis_rate
+        // create printer class that prints only every once every print interval
         sv_solver.printer = std::make_unique<PrintGillespieState>(print_interval);
 
         if (! sv_solver.run(sim_time)) {

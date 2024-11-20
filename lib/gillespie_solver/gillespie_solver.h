@@ -34,7 +34,6 @@ public:
     // where the timestep may be much smaller than the total time
     // This may need a more accurate solution, where eg. the steps are summed
     // in a subvariable until they reach a certain order of magnitude
-    long double time {0};
     std::unique_ptr<BasePrinter> printer;
 
     GillespieSolver(){};

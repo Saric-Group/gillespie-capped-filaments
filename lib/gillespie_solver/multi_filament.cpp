@@ -5,9 +5,17 @@ MultiFilament::MultiFilament(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    unsigned int gtp_reservoir, float gtp_recovery_rate
+    unsigned int gtp_reservoir, float gtp_recovery_rate,
+    bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
-    this->gillespie_state = new GillespieState(monomer_reservoir, capper_reservoir, gtp_reservoir);
+    if (monomer_lifetimes) {
+        this->gillespie_state = new TimedGillespieState(
+            monomer_reservoir, capper_reservoir,
+            gtp_reservoir, lifetime_filename
+        );
+    } else {
+        this->gillespie_state = new GillespieState(monomer_reservoir, capper_reservoir, gtp_reservoir);
+    }
 
     if (nucleation_rate <= 0.F) {nucleation_rate = addition_rate;};
     if (denucleation_rate <= 0.F) {denucleation_rate = dissociation_rate;};
@@ -67,7 +75,7 @@ MultiFilament::MultiFilament(
     if (capping_rate) {
         if (capper_reservoir && gtp_reservoir) {
             capping_rate_calculator = std::make_unique<CapperGTPReservoirUncapped>(capping_rate);
-        } else if (monomer_reservoir) {
+        } else if (capper_reservoir) {
             capping_rate_calculator = std::make_unique<CapperReservoirUncapped>(capping_rate);
         } else if (gtp_reservoir) {
             capping_rate_calculator = std::make_unique<GTPReservoirUncapped>(capping_rate);

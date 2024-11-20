@@ -13,6 +13,7 @@ PrintGillespieState::~PrintGillespieState() {
 }
 
 void PrintGillespieState::finish() {
+    // TODO: why does this not work in the destructor
     // first write all leftover buffers
     this->times_file.flush();
     this->lengths_file.flush();
@@ -25,8 +26,11 @@ void PrintGillespieState::finish() {
 }
 
 void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
-    if ((gillespie_solver->time - this->last_print) >= this->print_interval) {
-        this->interval_times_file.write(reinterpret_cast<char*>(&gillespie_solver->time), sizeof gillespie_solver->time);
+    if ((gillespie_solver->gillespie_state->time - this->last_print) >= this->print_interval) {
+        this->interval_times_file.write(
+            reinterpret_cast<char*>(&gillespie_solver->gillespie_state->time), 
+            sizeof gillespie_solver->gillespie_state->time
+        );
         
         // write number of polymers to file
         this->length_buffer = gillespie_solver->gillespie_state->polymers.size();
@@ -38,14 +42,17 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
             this->lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
         }
         // set last print time
-        this->last_print = gillespie_solver->time;
+        this->last_print = gillespie_solver->gillespie_state->time;
     }
     this->dt_buffer = gillespie_solver->get_dt();
     // write time to file
     this->times_file.write(reinterpret_cast<char*>(&this->dt_buffer), sizeof this->dt_buffer);
 
     // write reaction index to file
-    this->process_file.write(reinterpret_cast<char *>(&gillespie_solver->reaction_index), sizeof gillespie_solver->reaction_index);
+    this->process_file.write(
+        reinterpret_cast<char *>(&gillespie_solver->reaction_index), 
+        sizeof gillespie_solver->reaction_index
+    );
     
     // printf("n filaments: %d, reaction index: %d\n", (int)gillespie_solver->gillespie_state->polymers.size(), gillespie_solver->reaction_index);
     // printf("Last print time: %f, Current time: %f\n", this->last_print, gillespie_solver->time);
