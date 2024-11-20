@@ -18,7 +18,8 @@ def main():
         hydrolysis_rate=hydrolysis_rate,
         addition_rate=addition_rate,
         dissociation_rate=dissociation_rate,
-        sim_time=sim_time
+        sim_time=sim_time,
+        monomer_lifetimes=True
     )
 
     this_dir = Path(__file__).parent
