@@ -9,9 +9,9 @@ def main():
     addition_rate = 1. # rate of GTP monomer attachment
     hydrolysis_rate = 0.01 * addition_rate # rate of GTP hydrolysis
 
-    sim_time = 1e4/hydrolysis_rate # 5e5/k_h # as in SI
+    sim_time = 5e4/hydrolysis_rate # 5e5/k_h # as in SI
 
-    dissociation_rates = linspace(1, 6, 20)
+    dissociation_rates = linspace(1.09, 5.6, 20)
     
     sf_params = SingleFilamentParameters(
         hydrolysis_rate=hydrolysis_rate,
