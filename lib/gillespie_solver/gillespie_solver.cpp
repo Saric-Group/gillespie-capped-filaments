@@ -18,10 +18,12 @@ GillespieSolver::~GillespieSolver(){
         delete this->gillespie_state;
     }
 };
+
 void GillespieSolver::add_reaction(std::unique_ptr<BaseReaction> reaction) {
     this->reactions.emplace_back(std::move(reaction));
     this->rates.push_back(0);
 }
+
 int GillespieSolver::step() {
     // Calculate total reaction rate
     this->step_rate = 0;
@@ -45,9 +47,9 @@ int GillespieSolver::step() {
     this->rate_sum = 0;
     this->r2 = this->uniform_dist->operator()(*this->generator)*this->step_rate;
     for (unsigned int i = 0; i < this->reactions.size(); i++) {
-        rate_sum += this->rates[i];
-        if (r2<rate_sum) {
-            reaction_index = i;
+        this->rate_sum += this->rates[i];
+        if (this->r2<this->rate_sum) {
+            this->reaction_index = i;
             break;
         }
     }
@@ -70,7 +72,7 @@ int GillespieSolver::step() {
         std::printf("Reaction index: %d\n", reaction_index);
         return 0;
     }
-    this->gillespie_state->time += dt;
+    this->gillespie_state->time += this->dt;
     return 1;
 }
 
