@@ -12,7 +12,7 @@ public:
     using BaseRateCalulator::BaseRateCalulator;
     int calculate_rate(BaseVState* gillespie_state, float*out_rate) override {
         if (gillespie_state->polymers.size() == 1 && gillespie_state->polymers[0].monomers.size() == 1 && gillespie_state->polymers[0].monomers[0] == 2) {
-            *out_rate = 1;
+            *out_rate = this->rate;
         } else {
             *out_rate = 0;
         };

@@ -38,7 +38,14 @@ int main(int argc, char* argv[]) {
         float hydrolysis_rate = config["hydrolysis_rate"]; // rate of GTP hydrolysis
         float addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
         float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
-        float capping_rate = config["capping_rate"]; // fraction of cappers
+        
+        float capping_rate = 0; // fraction of cappers
+        if (config.find("capping_rate") == config.end()) {
+            printf("No capping rate specified, set to 0.\n");
+        } else {
+            printf("Capping rate defined.\n");
+            capping_rate = config["capping_rate"];
+        }
 
         float print_interval = 0.F;
         if (config.find("print_interval") == config.end()) {
@@ -58,8 +65,10 @@ int main(int argc, char* argv[]) {
 
         bool monomer_lifetimes = false;
         if (config.find("monomer_lifetimes") != config.end()) {
-            printf("Tracking monomer lifetimes.\n");
             monomer_lifetimes = config["monomer_lifetimes"];
+        }
+        if (monomer_lifetimes) {
+            printf("Tracking monomer lifetimes.\n");
         } else {
             printf("No tracking of monomer lifetimes.\n");
         }
