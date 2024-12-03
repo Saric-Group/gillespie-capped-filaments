@@ -178,8 +178,10 @@ int main(int argc, char* argv[]) {
 
         bool monomer_lifetimes = false;
         if (config.find("monomer_lifetimes") != config.end()) {
-            printf("Tracking monomer lifetimes.\n");
             monomer_lifetimes = config["monomer_lifetimes"];
+        }
+        if (monomer_lifetimes) {
+            printf("Tracking monomer lifetimes.\n");
         } else {
             printf("No tracking of monomer lifetimes.\n");
         }
