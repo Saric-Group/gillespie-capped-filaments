@@ -9,7 +9,25 @@ class CGCAnalysis:
         pass
 
     @staticmethod
-    def load_length_file(file_path: Path) -> list[list[int]]:
+    def _get_length_mmap(file_path: Path):
+        return np.memmap(file_path, dtype=ctypes.c_uint64)
+
+    @staticmethod
+    def _get_frame_iterator(file_path: Path):
+        flat_length_array = CGCAnalysis._get_length_mmap(file_path)
+
+        entry_counter = 0
+        while entry_counter < flat_length_array.size:
+            len_frame = flat_length_array[entry_counter]
+            entry_counter += 1
+            polymer_lengths = []
+            for _ in range(len_frame):
+                polymer_lengths.append(int(flat_length_array[entry_counter]))
+                entry_counter += 1
+            yield polymer_lengths
+
+    @staticmethod
+    def load_length_file(file_path: Path, step: int=1) -> list[list[int]]:
         """Generate a list of lists of polymer lengths from the binary cgc_filaments creates.
 
         Args:
@@ -18,20 +36,46 @@ class CGCAnalysis:
         Returns:
             list[list[int]]: Polymer lengths per frame.
         """
-        flattened_lengths = np.fromfile(file_path, dtype=ctypes.c_uint64)
+        return [
+            frame for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)) if ((ii_frame%step) == 0)
+        ]
+    
+    @staticmethod
+    def extract_polymer_counts(length_file_path: Path) -> np.ndarray[int]:    
+        return [len(frame) for frame in CGCAnalysis._get_frame_iterator(length_file_path)]
+    
+    @staticmethod
+    def _traverse_length_file(file_path: Path):
+        with open(file_path, 'rb') as file:
+            while True:
+                length_bytes = file.read(8)
+                if not length_bytes:
+                    break
+                len_frame = ctypes.c_uint64.from_buffer_copy(length_bytes).value
+                lengths_per_frame = []
+                for _ in range(len_frame):
+                    length_bytes = file.read(8)
+                    if not length_bytes:
+                        raise ValueError('Unexpected end of file in length file %s' % file_path)
+                    lengths_per_frame.append(
+                        ctypes.c_uint64.from_buffer_copy(length_bytes).value
+                    )
+                yield lengths_per_frame
+    
+    @staticmethod
+    def bitwise_extract_polymer_counts(length_file_path: Path) -> np.ndarray[int]:
         lengths_per_frame = []
-
-        entry_counter = 0
-        while entry_counter < flattened_lengths.size:
-            len_frame = flattened_lengths[entry_counter]
-            entry_counter += 1
-            polymer_lengths = []
-            for ii_polymer in range(len_frame):
-                polymer_lengths.append(int(flattened_lengths[entry_counter]))
-                entry_counter += 1
-            lengths_per_frame.append(polymer_lengths)
-
+        for lengths_per_frame_per_polymer in CGCAnalysis._traverse_length_file(length_file_path):
+            lengths_per_frame.append(len(lengths_per_frame_per_polymer))
         return lengths_per_frame
+
+    @staticmethod
+    def bitwise_load_length_file(file_path: Path, step: int=1) -> list[list[int]]:
+        lengths_per_frame_per_polymer = []
+        for ii_frame, lengths_per_frame in enumerate(CGCAnalysis._traverse_length_file(file_path)):
+            if ii_frame % step == 0:
+                lengths_per_frame_per_polymer.append(lengths_per_frame)
+        return lengths_per_frame_per_polymer
     
     @staticmethod
     def load_timestep_file(file_path: Path):
