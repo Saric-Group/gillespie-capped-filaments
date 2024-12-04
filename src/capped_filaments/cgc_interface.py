@@ -45,39 +45,6 @@ class CGCAnalysis:
         return [len(frame) for frame in CGCAnalysis._get_frame_iterator(length_file_path)]
     
     @staticmethod
-    def _traverse_length_file(file_path: Path):
-        with open(file_path, 'rb') as file:
-            while True:
-                length_bytes = file.read(8)
-                if not length_bytes:
-                    break
-                len_frame = ctypes.c_uint64.from_buffer_copy(length_bytes).value
-                lengths_per_frame = []
-                for _ in range(len_frame):
-                    length_bytes = file.read(8)
-                    if not length_bytes:
-                        raise ValueError('Unexpected end of file in length file %s' % file_path)
-                    lengths_per_frame.append(
-                        ctypes.c_uint64.from_buffer_copy(length_bytes).value
-                    )
-                yield lengths_per_frame
-    
-    @staticmethod
-    def bitwise_extract_polymer_counts(length_file_path: Path) -> np.ndarray[int]:
-        lengths_per_frame = []
-        for lengths_per_frame_per_polymer in CGCAnalysis._traverse_length_file(length_file_path):
-            lengths_per_frame.append(len(lengths_per_frame_per_polymer))
-        return lengths_per_frame
-
-    @staticmethod
-    def bitwise_load_length_file(file_path: Path, step: int=1) -> list[list[int]]:
-        lengths_per_frame_per_polymer = []
-        for ii_frame, lengths_per_frame in enumerate(CGCAnalysis._traverse_length_file(file_path)):
-            if ii_frame % step == 0:
-                lengths_per_frame_per_polymer.append(lengths_per_frame)
-        return lengths_per_frame_per_polymer
-    
-    @staticmethod
     def load_timestep_file(file_path: Path):
         return np.fromfile(file_path, dtype=ctypes.c_float)
     
