@@ -13,18 +13,29 @@ class CGCAnalysis:
         return np.memmap(file_path, dtype=ctypes.c_uint64)
 
     @staticmethod
-    def _get_frame_iterator(file_path: Path):
+    def get_frame_indices(len_file_path: Path):
+        flat_length_array = CGCAnalysis._get_length_mmap(len_file_path)
+
+        frame_indices = []
+        entry_counter = 0
+        while entry_counter < flat_length_array.size:
+            frame_indices.append(entry_counter)
+
+            entry_counter += 1 + flat_length_array[entry_counter]
+
+        return np.asarray(frame_indices, dtype=np.int32)
+    
+    @staticmethod
+    def _get_frame_iterator(file_path: Path, step: int=1):
         flat_length_array = CGCAnalysis._get_length_mmap(file_path)
 
         entry_counter = 0
         while entry_counter < flat_length_array.size:
             len_frame = flat_length_array[entry_counter]
-            entry_counter += 1
-            polymer_lengths = []
-            for _ in range(len_frame):
-                polymer_lengths.append(int(flat_length_array[entry_counter]))
-                entry_counter += 1
-            yield polymer_lengths
+
+            yield flat_length_array[entry_counter+1:entry_counter+1+len_frame]
+
+            entry_counter += 1 + len_frame
 
     @staticmethod
     def load_length_file(file_path: Path, step: int=1) -> list[list[int]]:
@@ -47,6 +58,10 @@ class CGCAnalysis:
     @staticmethod
     def load_timestep_file(file_path: Path):
         return np.fromfile(file_path, dtype=ctypes.c_float)
+    
+    @staticmethod
+    def load_interval_times_file(file_path: Path):
+        return np.fromfile(file_path, dtype=ctypes.c_longdouble)
     
     @staticmethod
     def load_process_file(file_path: Path):

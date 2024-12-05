@@ -18,11 +18,13 @@ void PrintGillespieState::finish() {
     this->times_file.flush();
     this->lengths_file.flush();
     this->process_file.flush();
+    this->interval_times_file.flush();
 
     // then close files
     this->times_file.close();
     this->lengths_file.close();
     this->process_file.close();
+    this->interval_times_file.close();
 }
 
 void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
