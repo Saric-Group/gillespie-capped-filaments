@@ -22,7 +22,7 @@ def main():
         dissociation_rate=0,
         nucleation_rate=nucleation_rate,
         sim_time=sim_time,
-        print_interval=hydrolysis_rate,
+        print_interval=hydrolysis_rate*100,
         monomer_lifetimes=True
     )
 
