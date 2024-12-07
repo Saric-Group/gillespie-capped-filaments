@@ -25,3 +25,4 @@ settings.json
 
 # Experiments and results
 **/experiments/**/*.json
+**/experiments/**/logs/*
