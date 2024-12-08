@@ -52,6 +52,13 @@ class CGCAnalysis:
         ]
     
     @staticmethod
+    def load_single_filament_length_file(file_path: Path, n_steps: int) -> list[int]:
+        flat_lengths = np.zeros(n_steps, dtype=float)
+        for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)):
+            flat_lengths[ii_frame] = frame[0]
+        return flat_lengths
+
+    @staticmethod
     def extract_polymer_counts(length_file_path: Path) -> np.ndarray[int]:    
         return [len(frame) for frame in CGCAnalysis._get_frame_iterator(length_file_path)]
     
