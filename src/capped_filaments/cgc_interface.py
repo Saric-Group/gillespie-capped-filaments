@@ -63,6 +63,22 @@ class CGCAnalysis:
         return [len(frame) for frame in CGCAnalysis._get_frame_iterator(length_file_path)]
     
     @staticmethod
+    def extract_mean_length(length_file_path: Path) -> np.ndarray[float]:
+        return np.mean([
+            np.mean(lengths) if len(lengths) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
+                length_file_path
+            )
+        ])
+    
+    @staticmethod
+    def extract_monomers_per_frame(length_file_path: Path) -> np.ndarray[int]:
+        return np.array([
+            np.sum(lengths) if len(lengths) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
+                length_file_path
+            )
+        ], dtype=np.int32)
+    
+    @staticmethod
     def load_timestep_file(file_path: Path):
         return np.fromfile(file_path, dtype=ctypes.c_float)
     
