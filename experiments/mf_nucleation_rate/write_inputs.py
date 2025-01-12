@@ -12,8 +12,8 @@ def main():
     sim_time = 1e4/hydrolysis_rate # 5e5/k_h # as in SI
     monomer_reservoir = 2000
 
-    nucleation_rates = logspace(-4, 0, 8).astype(float)
-    dissociation_rates = logspace(0, 2, 6).astype(float)*addition_rate
+    nucleation_rates = logspace(-4, 0, 9).astype(float)*addition_rate
+    dissociation_rates = logspace(0, 2, 5).astype(float)*addition_rate
 
     mf_params = MultiFilamentParameters(
         hydrolysis_rate=hydrolysis_rate,
