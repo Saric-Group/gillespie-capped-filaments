@@ -1,4 +1,5 @@
 from dataclasses import dataclass, asdict
+import json
 from pathlib import Path
 import ctypes
 
@@ -133,3 +134,10 @@ class MultiFilamentParameters:
 
     def to_dict(self):
         return {k: v for k, v in asdict(self).items() if v is not None}
+    
+    @classmethod
+    def from_file(cls, file_path: Path):
+        with open(file_path, 'r') as file:
+            param_dict = json.load(file)
+        
+        return cls(**param_dict)
