@@ -10,19 +10,17 @@ def main():
     addition_rate = 1. # rate of GTP monomer attachment
     dissociation_rate = 5*addition_rate
     hydrolysis_rate = 1e-3*addition_rate
-    nucleation_rate = 1e-3*addition_rate
-    capping_rate = addition_rate
     monomer_reservoir = 2000
 
-    ns_cappers = (logspace(-3, -10, 8, base=2)*monomer_reservoir).astype(int)
+    capper_fractions = logspace(-10, -3, 8, base=2)
     nucleation_rates = logspace(-4, -2, 5).astype(float)*addition_rate
 
     mf_params = MultiFilamentParameters(
         hydrolysis_rate=hydrolysis_rate,
         addition_rate=addition_rate,
         dissociation_rate=dissociation_rate,
-        nucleation_rate=nucleation_rate,
-        capping_rate=capping_rate,
+        nucleation_rate=0.,
+        capping_rate=0.,
         monomer_reservoir=monomer_reservoir,
         sim_time=1e4/hydrolysis_rate,
         print_interval=(1/hydrolysis_rate)*10,
@@ -30,9 +28,11 @@ def main():
     )
 
     this_dir = Path(__file__).parent
-    for (n_cappers, nucleation_rate) in product(ns_cappers, nucleation_rates):
+    for (capper_fraction, nucleation_rate) in product(capper_fractions, nucleation_rates):
+        n_cappers = int(capper_fraction*monomer_reservoir)
         mf_params.capper_reservoir = int(n_cappers)
         mf_params.nucleation_rate = nucleation_rate
+        mf_params.capping_rate = capper_fraction*addition_rate
         
         subdir_path = this_dir / f'nc_{n_cappers:d}_nr_{nucleation_rate:.2e}'
         if not subdir_path.exists():
