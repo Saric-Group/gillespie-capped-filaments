@@ -13,7 +13,7 @@ def main():
     monomer_reservoir = 2000
 
     capper_fractions = logspace(-10, -3, 8, base=2)
-    nucleation_rates = logspace(-4, -2, 5).astype(float)*addition_rate
+    nucleation_rates = logspace(-4, 0, 9).astype(float)*addition_rate
 
     mf_params = MultiFilamentParameters(
         hydrolysis_rate=hydrolysis_rate,
