@@ -18,7 +18,7 @@ def main():
         addition_rate=addition_rate,
         dissociation_rate=dissociation_rate,
         sim_time=sim_time,
-        monomer_lifetimes=False
+        monomer_lifetimes=True
     )
 
     this_dir = Path(__file__).parent
