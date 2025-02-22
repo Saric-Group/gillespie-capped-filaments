@@ -80,6 +80,10 @@ class CGCAnalysis:
         ], dtype=np.int32)
     
     @staticmethod
+    def _get_timestep_mmap(file_path: Path):
+        return np.memmap(file_path, dtype=ctypes.c_float)
+
+    @staticmethod
     def load_timestep_file(file_path: Path):
         return np.fromfile(file_path, dtype=ctypes.c_float)
     
@@ -87,6 +91,10 @@ class CGCAnalysis:
     def load_interval_times_file(file_path: Path):
         return np.fromfile(file_path, dtype=ctypes.c_longdouble)
     
+    @staticmethod
+    def _get_process_mmap(file_path: Path):
+        return np.memmap(file_path, dtype=ctypes.c_uint)
+
     @staticmethod
     def load_process_file(file_path: Path):
         return np.fromfile(file_path, dtype=ctypes.c_uint)
