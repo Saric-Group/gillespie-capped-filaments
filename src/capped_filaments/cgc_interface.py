@@ -53,9 +53,9 @@ class CGCAnalysis:
         ]
     
     @staticmethod
-    def load_single_filament_length_file(file_path: Path, start: int=0, stop: int=-1, step: int=1) -> list[int]:
+    def load_single_filament_length_file(file_path: Path, start: int=0, stop: int=None, step: int=1) -> list[int]:
         length_mmap = CGCAnalysis._get_length_mmap(file_path)[1::2][start:stop:step]
-        flat_lengths = np.zeros(len(length_mmap), dtype=float)
+        flat_lengths = np.zeros(len(length_mmap), dtype=int)
         flat_lengths[:] = length_mmap[:]
         return flat_lengths
 
