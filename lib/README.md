@@ -4,13 +4,13 @@ A (hopefully performant) implementation of a Gillespie Solver running on systems
 
 ## Installation
 
-Currently a test script compiles via `clang++ -Wall -Wextra -Wpedantic -std=c++14 -stdlib=libc++ gillespie_solver.cpp gillespie_states.cpp rate_calculators.cpp reactions.cpp main.cpp -o test.o` when in `lib/gillespie_solver`.
-Additionally `cmake` now works as well.
+Compile using `cmake`.
 Build the executable `cgcfilaments` by
 ```bash
 mkdir lib/build
 cd lib/build
 cmake ../cmake
+cmake --build .
 ```
 which places `cgcfilaments` in `lib/build`.
 
@@ -21,6 +21,7 @@ To create a debuggable version of the executable run
 mkdir lib/debug
 cd lib/debug
 cmake -DCMAKE_BUILD_TYPE=Debug ../cmake
+cmake --build .
 ```
 
 ### Linux

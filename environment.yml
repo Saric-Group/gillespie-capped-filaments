@@ -4,6 +4,7 @@ channels:
 dependencies:
   - matplotlib
   - numpy
+  - pandas
   - python
   - ipykernel
   - nlohmann_json
