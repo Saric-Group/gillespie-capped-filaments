@@ -22,7 +22,7 @@ def main():
         nucleation_rate=0.,
         capping_rate=0.,
         monomer_reservoir=monomer_reservoir,
-        sim_time=1e6/hydrolysis_rate,
+        sim_time=1e5/hydrolysis_rate,
         print_interval=(1/hydrolysis_rate)*10,
         monomer_lifetimes=True
     )
