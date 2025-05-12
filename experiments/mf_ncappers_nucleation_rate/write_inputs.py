@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 from itertools import product
 
-from numpy import logspace, power, arange
+from numpy import logspace, power, arange, append, round
 
 from capped_filaments.cgc_interface import MultiFilamentParameters
 
@@ -12,7 +12,8 @@ def main():
     hydrolysis_rate = 1e-3*addition_rate
     monomer_reservoir = 2000
 
-    capper_fractions = logspace(-10, -3, 8, base=2)
+    capper_fractions = logspace(-6, 0, 7, base=2)
+    capper_fractions = append([0.], capper_fractions)
     nucleation_rates = logspace(-4, 0, 9).astype(float)*addition_rate
 
     mf_params = MultiFilamentParameters(
@@ -29,7 +30,7 @@ def main():
 
     this_dir = Path(__file__).parent
     for (capper_fraction, nucleation_rate) in product(capper_fractions, nucleation_rates):
-        n_cappers = int(capper_fraction*monomer_reservoir)
+        n_cappers = int(round(capper_fraction*monomer_reservoir, 0))
         mf_params.capper_reservoir = int(n_cappers)
         mf_params.nucleation_rate = nucleation_rate
         mf_params.capping_rate = capper_fraction*addition_rate
