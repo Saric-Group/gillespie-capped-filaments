@@ -5,6 +5,7 @@ from typing import Union
 import os
 
 import numpy as np
+from scipy.integrate import simpson
 
 from capped_filaments.cgc_interface import SingleFilamentParameters, MultiFilamentParameters, CGCAnalysis
 
@@ -79,8 +80,61 @@ class CGCOptimizer:
         lifetime_distribution, lifetime_bins_edges = np.histogram(monomer_lifetimes, bins=bins, density=True)
 
         return lifetime_distribution, lifetime_bins_edges
-    
-    @staticmethod
-    def _bin_interpolation(x_interp, distribution, bin_edges):
-        bin_centers = 0.5 * (bin_edges[:-1] + bin_edges[1:])
-        return np.interp(x_interp, bin_centers, distribution, left=0.1, right=0.1)
+
+class KBOptimizer(CGCOptimizer):
+    def __init__(
+        self,
+        pad_mode: Union[str, float] = None,
+        pad_width: float = 1e-6,
+        *args,
+        **kwargs
+    ):
+        super().__init__(*args, **kwargs)
+
+        self.pad_mode: Union[str, float] = pad_mode
+        self.pad_width: float = pad_width
+        
+    def set_target_distribution(self, target_bins: np.ndarray, target_distribution: np.ndarray):
+        self.target_bins = target_bins
+        self.target_bin_centers = 0.5 * (target_bins[1:] + target_bins[:-1])
+        self.target_distribution = target_distribution
+
+        self.history: list[dict] = []
+
+    def lifetime_kb(self, *values):
+        """
+        Function to minimize. The function is the sum of squares of the difference
+        between the target lifetime distribution and the simulated lifetime distribution.
+        """
+        self.run_solver(*values)
+        lifetime_dist, bin_edges = self.get_lifetime_distribution(bins=self.target_bins)
+        simulated_bin_centers = 0.5 * (bin_edges[1:] + bin_edges[:-1])
+        
+        # lifetime_dist[lifetime_dist<1e-6] += 1e-6
+        if self.pad_mode is None:
+            interpolated_dist = np.interp(self.target_bin_centers, simulated_bin_centers, lifetime_dist, left=0.0, right=0.0)
+        elif isinstance(self.pad_mode, float):
+            # pad the distribution with a constant value
+            interpolated_dist = np.interp(self.target_bin_centers, simulated_bin_centers, lifetime_dist, left=self.pad_mode, right=self.pad_mode)
+        elif self.pad_mode == 'random':
+            interpolated_dist = np.interp(self.target_bin_centers, simulated_bin_centers, lifetime_dist, left=0, right=0)
+            interpolated_dist += np.random.exponential(self.pad_width, size=interpolated_dist.shape)
+            interpolated_dist /= np.trapezoid(interpolated_dist, self.target_bin_centers)
+        elif self.pad_mode == 'exp':
+            # TODO: make some exponential decay from center?
+            raise NotImplementedError("Exponential padding is not implemented yet.")
+
+        # use kullback-leibler divergence
+        # where_large_enough = np.logical_and(interpolated_dist > 1e-10, self.target_distribution > 1e-10)
+        kb_divergence = self.target_distribution * np.log(self.target_distribution / interpolated_dist)
+        kb_divergence[np.isnan(kb_divergence)] = 0.0
+        cost = np.trapezoid(kb_divergence, self.target_bin_centers)
+
+        self.history.append({
+            'bins': simulated_bin_centers,
+            'lifetime_dist': lifetime_dist,
+            'values': values,
+            'cost': cost
+        })
+
+        return cost
