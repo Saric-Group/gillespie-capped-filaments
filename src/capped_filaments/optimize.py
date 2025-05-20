@@ -16,7 +16,8 @@ class CGCOptimizer:
             target_distribution: np.ndarray, 
             optimise_params: list[str],
             solver_path: Path = None,
-            working_dir: Path = None
+            working_dir: Path = None,
+            ka_units: bool = False
         ):
         """
         Initialize the optimizer.
@@ -26,6 +27,10 @@ class CGCOptimizer:
         self.optimise_params = optimise_params
         self.solver_path = solver_path
         self.working_dir = working_dir
+        self.ka_units = ka_units
+
+        self._current_param_dict: dict = self.initial_params.to_dict()
+        self._current_ka = self.initial_params.addition_rate
 
         for param in self.optimise_params:
             if not hasattr(self.initial_params, param):
@@ -52,13 +57,17 @@ class CGCOptimizer:
 
         :param input_file: Path to the input JSON file.
         """
-        param_dict = self.initial_params.to_dict()
+        self._current_param_dict = self.initial_params.to_dict()
         for param, value in zip(self.optimise_params, values):
-            param_dict[param] = value
+            self._current_param_dict[param] = value
+
+        if self.ka_units:
+            self._current_ka = self._current_param_dict['addition_rate']
+            self._current_param_dict['addition_rate'] = 1.
 
         # write the input file
         with open(self.working_dir/self.working_input_file, "w") as f:
-            json.dump(param_dict, f, indent=4)
+            json.dump(self._current_param_dict, f, indent=4)
         
         try:
             res = subprocess.run(
@@ -77,6 +86,10 @@ class CGCOptimizer:
         """
 
         monomer_lifetimes = CGCAnalysis.load_timestep_file(self.working_dir / "gillespie_monomer_lifetimes.bin")
+        if self.ka_units:
+            # convert to seconds if system is in units of addition rate
+            monomer_lifetimes /= self._current_ka
+
         lifetime_distribution, lifetime_bins_edges = np.histogram(monomer_lifetimes, bins=bins, density=True)
 
         return lifetime_distribution, lifetime_bins_edges
