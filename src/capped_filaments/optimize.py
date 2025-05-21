@@ -121,6 +121,12 @@ class KBOptimizer(CGCOptimizer):
         """
         self.run_solver(*values)
         lifetime_dist, bin_edges = self.get_lifetime_distribution(bins=self.target_bins)
+        
+        where_nan = np.isnan(lifetime_dist)
+        if np.any(where_nan):
+            print(f"Nans in lifetime distribution, padding with random values.")
+        lifetime_dist[where_nan] = np.pow(10, np.random.uniform(-2, -6, size=np.sum(where_nan)))
+
         simulated_bin_centers = 0.5 * (bin_edges[1:] + bin_edges[:-1])
         
         # lifetime_dist[lifetime_dist<1e-6] += 1e-6
