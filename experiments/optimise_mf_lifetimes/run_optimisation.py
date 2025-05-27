@@ -1,0 +1,88 @@
+from pathlib import Path
+import pickle
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from bayes_opt import acquisition, Events, BayesianOptimization
+
+from capped_filaments.cgc_interface import MultiFilamentParameters
+from capped_filaments.optimize import CGCOptimizer, KBOptimizer
+
+class CGCCost:
+    def __init__(self, cgc_optimizer):
+        self.cgc_optimizer = cgc_optimizer
+
+    def __call__(self, *values, **kwargs):
+        return -self.cgc_optimizer.lifetime_kb(
+            10**float(kwargs['hydrolysis_rate']), 
+            10**float(kwargs['dissociation_rate']), 
+            10**float(kwargs['addition_rate']),
+            1e4/10**float(kwargs['hydrolysis_rate'])
+        )
+
+def backup_optimizer(event, instance):
+    with open('cgc_optimizer.pkl', 'wb') as f:
+        pickle.dump(instance, f)
+
+def main():
+    # get lifetime file from somehwere in notebooks
+    lifetime_path = Path(__file__).resolve().parent.parent.parent / 'notebooks' / 'lifetime_probabilities_rad6.csv'
+    lifetime_dist = pd.read_csv(lifetime_path)
+    probabilities = lifetime_dist['count'].values
+    lifetime_bin_centers = lifetime_dist['TRACK_DURATION'].values
+    lifetime_bins = lifetime_bin_centers - 0.25
+    lifetime_bins = np.append(lifetime_bins, lifetime_bins[-1] + 1)
+
+    probabilities /= np.trapezoid(probabilities, lifetime_bin_centers)
+    experimental_target_bins = lifetime_bins # np.logspace(-3, 4, 300)
+    experimental_target_bin_centers = 0.5 * (experimental_target_bins[1:] + experimental_target_bins[:-1])
+
+    interp_experimental_target = np.interp(
+        experimental_target_bin_centers,
+        lifetime_bin_centers,
+        probabilities,
+        left=0.,
+        right=0.
+    )
+
+    cgc_optimizer = KBOptimizer(
+        initial_params=MultiFilamentParameters(
+            hydrolysis_rate=1e-2,
+            addition_rate=1,
+            dissociation_rate=1.05,
+            capping_rate=0,
+            sim_time=1e6,
+            monomer_lifetimes = True,
+            print_interval=100,
+            nucleation_rate=1e-3
+        ),
+        target_distribution=probabilities,
+        optimise_params=['hydrolysis_rate', 'dissociation_rate', 'addition_rate', 'sim_time'],
+        working_dir=Path("cgc_optimizer_test"),
+        pad_mode='random',
+        ka_units=True
+    )
+
+    cgc_optimizer.set_target_distribution(experimental_target_bins, interp_experimental_target)
+
+    cgc_cost = CGCCost(cgc_optimizer)
+    acquisition_function = acquisition.UpperConfidenceBound(kappa=0.1)
+
+    optimizer = BayesianOptimization(
+        f=cgc_cost,
+        pbounds={'hydrolysis_rate': (-1.5, 2), 'dissociation_rate': (-2, 2), 'addition_rate': (-2, 2)},
+        random_state=1234,
+        acquisition_function=acquisition_function
+    )
+
+    optimizer.subscribe(
+        event=Events.OPTIMIZATION_STEP,
+        subscriber="Printer",
+        callback=backup_optimizer,
+    )
+
+    optimizer.maximize(init_points=10, n_iter=10)
+
+if __name__ == "__main__":
+    main()
