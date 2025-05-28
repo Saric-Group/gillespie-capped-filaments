@@ -1,13 +1,119 @@
 import subprocess
 import json
 from pathlib import Path
-from typing import Union
+from typing import Union, Callable
 import os
 
 import numpy as np
 from scipy.integrate import simpson
 
 from capped_filaments.cgc_interface import SingleFilamentParameters, MultiFilamentParameters, CGCAnalysis
+
+class SPSA:
+    def __init__(
+        self,
+        a_numerator: float,
+        a_denomiator_offset: float,
+        c_scale: float,
+        dimension: int,
+        alpha: float = 0.602,
+        gamma: float = 0.101,
+        record_history: bool = True
+    ):
+        """
+        class for Simultaneous Perturbation Stochastic Approximation (SPSA).
+        Indexing of k is 1-based, starting with 0 will break the program.
+        """
+        self.alpha: float = alpha
+        self.a_numerator: float = a_numerator
+        self.a_denominator_offset: float = a_denomiator_offset
+        self.c_scale: float = c_scale
+        self.gamma: float = gamma
+        self.dimension: int = dimension
+
+        self.record_history: bool = record_history
+        self.history: list[dict] = []
+
+        self._rng = np.random.default_rng()
+        self._theta = np.zeros(self.dimension)
+        self._k = 0
+
+    def _set_optimal_exponents(self):
+        self.alpha = 1
+        self.gamma = 1./6.
+
+    def a_k(self, k: int):
+        """
+        Calculate the perturbation size for the k-th iteration.
+        """
+        return self.a_numerator / (k + self.a_denominator_offset) ** self.alpha
+    
+    def c_k(self, k: int):
+        return self.c_scale / k ** self.gamma
+
+    def delta_k(self, k: int):
+        """
+        Generate a random perturbation vector for the k-th iteration.
+        The perturbation is a vector of +1 or -1 with equal probability, the bernoulli +- 1 distribution.
+        """
+        return 2 * np.round(self._rng.random(self.dimension)) - 1
+    
+    def step(self, fun: Callable):
+        self._k += 1
+        a_k = self.a_k(self._k)
+        c_k = self.c_k(self._k)
+        delta_k = self.delta_k(self._k)
+
+        theta_plus = self._theta + c_k * delta_k
+        theta_minus = self._theta - c_k * delta_k
+        f_plus = fun(*theta_plus)
+        f_minus = fun(*theta_minus)
+
+        if self.record_history:
+            func_res = fun(*self._theta)
+            self.history.append({
+                'k': self._k - 1,
+                'theta_plus': theta_plus,
+                'theta_minus': theta_minus,
+                'f_plus': f_plus,
+                'f_minus': f_minus,
+                'a_k': a_k,
+                'c_k': c_k,
+                'delta_k': delta_k,
+                'theta': self._theta,
+                'func': func_res,
+            })
+
+        gradient = (f_plus - f_minus) / (2 * c_k * delta_k)
+        self._theta -= a_k * gradient
+
+    def optimize(
+            self, 
+            fun: Callable, 
+            max_iterations: int = 1000,
+            theta_zero: np.ndarray = None,
+            reset: bool = False
+        ):
+        """
+        Optimize the function using SPSA.
+        :param fun: function to optimize, should take a vector of parameters as input.
+        :param max_iterations: maximum number of iterations to run.
+        """
+        if reset:
+            self._k = 0
+            self._theta = np.zeros(self.dimension)
+            if self.record_history:
+                self.history.clear()
+
+        if theta_zero is not None:
+            if len(theta_zero) != self.dimension:
+                raise ValueError(f"Length of theta_zero ({len(theta_zero)}) does not match the dimension ({self.dimension}).")
+            self._theta = np.array(theta_zero, dtype=float)
+
+        for _ in range(max_iterations):
+            self.step(fun)
+        
+        return self._theta
 
 class CGCOptimizer:
     def __init__(
