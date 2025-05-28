@@ -80,12 +80,15 @@ class CGCOptimizer:
             return
 
 
-    def get_lifetime_distribution(self, bins=100):
+    def get_lifetime_distribution(self, bins=100, n_last: int=None):
         """
         Calculate the length distribution of polymers from the solver's output.
         """
 
         monomer_lifetimes = CGCAnalysis.load_timestep_file(self.working_dir / "gillespie_monomer_lifetimes.bin")
+        if n_last is not None:
+            # use only the last n_last lifetimes
+            monomer_lifetimes = monomer_lifetimes[-n_last:]
         if self.ka_units:
             # convert to seconds if system is in units of addition rate
             monomer_lifetimes /= self._current_ka
@@ -99,6 +102,7 @@ class KBOptimizer(CGCOptimizer):
         self,
         pad_mode: Union[str, float] = None,
         pad_width: float = 1e-6,
+        n_lifetimes: int = None,
         *args,
         **kwargs
     ):
@@ -106,6 +110,7 @@ class KBOptimizer(CGCOptimizer):
 
         self.pad_mode: Union[str, float] = pad_mode
         self.pad_width: float = pad_width
+        self.n_lifetimes: int = n_lifetimes
         
     def set_target_distribution(self, target_bins: np.ndarray, target_distribution: np.ndarray):
         self.target_bins = target_bins
@@ -120,7 +125,7 @@ class KBOptimizer(CGCOptimizer):
         between the target lifetime distribution and the simulated lifetime distribution.
         """
         self.run_solver(*values)
-        lifetime_dist, bin_edges = self.get_lifetime_distribution(bins=self.target_bins)
+        lifetime_dist, bin_edges = self.get_lifetime_distribution(bins=self.target_bins, n_last=self.n_lifetimes)
         
         where_nan = np.isnan(lifetime_dist)
         if np.any(where_nan):
