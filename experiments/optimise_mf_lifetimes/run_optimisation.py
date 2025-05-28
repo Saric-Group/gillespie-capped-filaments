@@ -4,7 +4,7 @@ import pickle
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from bayes_opt import acquisition, Events, BayesianOptimization
+from bayes_opt import acquisition, Events, BayesianOptimization, JSONLogger
 
 from capped_filaments.cgc_interface import MultiFilamentParameters
 from capped_filaments.optimize import CGCOptimizer, KBOptimizer
@@ -59,9 +59,10 @@ def main():
         ),
         target_distribution=probabilities,
         optimise_params=['hydrolysis_rate', 'dissociation_rate', 'addition_rate', 'sim_time'],
-        working_dir=Path("cgc_optimizer_test"),
+        working_dir=Path("cgc_optimizer_run"),
         pad_mode='random',
-        ka_units=True
+        ka_units=True,
+        n_lifetimes=50000
     )
 
     cgc_optimizer.set_target_distribution(experimental_target_bins, interp_experimental_target)
@@ -82,7 +83,13 @@ def main():
         callback=backup_optimizer,
     )
 
-    optimizer.maximize(init_points=10, n_iter=10)
+    json_logger = JSONLogger(path="optimisation_log.json")
+    optimizer.subscribe(
+        event=Events.OPTIMIZATION_STEP,
+        subscriber=json_logger,
+    )
+
+    optimizer.maximize(init_points=15, n_iter=100)
 
 if __name__ == "__main__":
     main()
