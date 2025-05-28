@@ -39,17 +39,17 @@ class SPSA:
         self._k = 0
 
     def _set_optimal_exponents(self):
-        self.alpha = 1
+        self.alpha = 1.
         self.gamma = 1./6.
 
     def a_k(self, k: int):
         """
         Calculate the perturbation size for the k-th iteration.
         """
-        return self.a_numerator / (k + self.a_denominator_offset) ** self.alpha
+        return self.a_numerator / ((k + self.a_denominator_offset) ** self.alpha)
     
     def c_k(self, k: int):
-        return self.c_scale / k ** self.gamma
+        return self.c_scale / (k ** self.gamma)
 
     def delta_k(self, k: int):
         """
@@ -64,10 +64,11 @@ class SPSA:
         c_k = self.c_k(self._k)
         delta_k = self.delta_k(self._k)
 
-        theta_plus = self._theta + c_k * delta_k
-        theta_minus = self._theta - c_k * delta_k
+        theta_plus = self._theta + (c_k * delta_k)
+        theta_minus = self._theta - (c_k * delta_k)
         f_plus = fun(*theta_plus)
         f_minus = fun(*theta_minus)
+        gradient = (f_plus - f_minus) / (2 * c_k * delta_k)
 
         if self.record_history:
             func_res = fun(*self._theta)
@@ -81,12 +82,12 @@ class SPSA:
                 'c_k': c_k,
                 'delta_k': delta_k,
                 'theta': self._theta,
-                'func': func_res,
+                'gradient': gradient,
+                'fun': func_res,
             })
 
-        gradient = (f_plus - f_minus) / (2 * c_k * delta_k)
         self._theta -= a_k * gradient
-
+    
     def optimize(
             self, 
             fun: Callable, 
