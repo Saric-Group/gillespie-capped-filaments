@@ -99,6 +99,21 @@ class CGCAnalysis:
     def load_process_file(file_path: Path):
         return np.fromfile(file_path, dtype=ctypes.c_uint)
     
+    @staticmethod
+    def print_directory_progress(
+        run_directory: Path, 
+        param_file_name: str = 'cgc_input.json',
+        timestep_file_name: str = 'timestep.bin'
+    ):
+        parameters = json.load((run_directory / param_file_name).open('r'))
+        timesteps = CGCAnalysis.load_timestep_file(run_directory / 'timestep.bin')
+        max_time = parameters['sim_time']
+        current_step = np.sum(timesteps)
+        mean_step = np.mean(timesteps)
+
+        print(f"Progress: {current_step:.2f} / {max_time:.2f} ({(current_step/max_time)*100:.2f}%)")
+        print(f"Mean step time: {mean_step:.2f} seconds")
+    
 @dataclass
 class SingleFilamentParameters:
     hydrolysis_rate: float
