@@ -18,7 +18,7 @@ class CGCCost:
             10**float(kwargs['hydrolysis_rate']), 
             10**float(kwargs['dissociation_rate']), 
             10**float(kwargs['addition_rate']),
-            1e4/10**float(kwargs['hydrolysis_rate'])
+            1e5/10**float(kwargs['hydrolysis_rate'])
         )
 
 def backup_optimizer(event, instance):
@@ -52,7 +52,8 @@ def main():
             addition_rate=1,
             dissociation_rate=1.05,
             capping_rate=0,
-            sim_time=1e6,
+            sim_time=1e5,
+            monomer_reservoir=2000,
             monomer_lifetimes = True,
             print_interval=100,
             nucleation_rate=1e-3
