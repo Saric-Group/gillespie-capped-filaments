@@ -1,5 +1,6 @@
 from pathlib import Path
 import pickle
+import json
 
 import numpy as np
 import pandas as pd
@@ -65,6 +66,10 @@ def main():
         ka_units=True,
         n_lifetimes=50000
     )
+
+    # write initial parameters to file
+    with open(cgc_optimizer.working_dir / 'standard_cgc_input.json', 'w') as f:
+        json.dump(cgc_optimizer.initial_params.to_dict(), f, indent=4)
 
     cgc_optimizer.set_target_distribution(experimental_target_bins, interp_experimental_target)
 
