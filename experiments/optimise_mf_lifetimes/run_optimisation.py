@@ -48,15 +48,15 @@ def main():
 
     cgc_optimizer = KBOptimizer(
         initial_params=MultiFilamentParameters(
-            hydrolysis_rate=1e-2,
-            addition_rate=1,
-            dissociation_rate=1.05,
+            hydrolysis_rate=0.,
+            addition_rate=0.,
+            dissociation_rate=0.,
             capping_rate=0,
-            sim_time=1e5,
+            sim_time=1e6,
             monomer_reservoir=2000,
             monomer_lifetimes = True,
             print_interval=100,
-            nucleation_rate=1e-3
+            nucleation_rate=1e-2
         ),
         target_distribution=probabilities,
         optimise_params=['hydrolysis_rate', 'dissociation_rate', 'addition_rate', 'sim_time'],
