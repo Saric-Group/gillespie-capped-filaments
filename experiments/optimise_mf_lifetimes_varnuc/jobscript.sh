@@ -23,7 +23,7 @@ unset SLURM_EXPORT_ENV
 module load conda
 conda activate capped_filaments
 
-dirlist=$(find . -type d -regex ".*/nucleation\_rate\_.*" | sort)
+dirlist=$(find . -maxdepth 1 -type d -regex ".*/nucleation\_rate\_.*" | sort)
 selected_dir=$(echo "$dirlist" | sed -n "${SLURM_ARRAY_TASK_ID}p")
 echo "Selected directory: $selected_dir"
 
