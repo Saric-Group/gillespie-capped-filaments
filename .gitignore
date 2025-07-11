@@ -3,6 +3,8 @@
 *.pdf
 *.pkl
 *.bin
+*.jpg
+*.jpeg
 
 # Python runtime
 **/__pycache__/
@@ -25,4 +27,7 @@ settings.json
 
 # Experiments and results
 **/experiments/**/*.json
+**/experiments/**/*.txt
 **/experiments/**/logs/*
+data/*
+notebooks/*.csv
