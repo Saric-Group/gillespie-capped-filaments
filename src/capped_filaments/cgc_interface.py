@@ -155,6 +155,8 @@ class MultiFilamentParameters:
 
     run_mode: str = 'multi_filament'
 
+    frap_time: float = None
+
     def to_dict(self):
         return {k: v for k, v in asdict(self).items() if v is not None}
     

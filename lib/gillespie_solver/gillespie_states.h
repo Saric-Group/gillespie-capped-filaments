@@ -195,6 +195,8 @@ class FRAPGillespieState : public TimedGillespieState
             TimedGillespieState::finish();
             this->frap_file.flush();
             this->frap_file.close();
+            this->frap_times_file.flush();
+            this->frap_times_file.close();
         };
 
         void write_fluorescence() {
@@ -212,6 +214,13 @@ class FRAPGillespieState : public TimedGillespieState
             TimedGillespieState::grow_end(p_index);
             this->is_fluorescent[p_index].push_back(1);
             this->fluorescent_monomers++;
+
+            write_fluorescence();
+        };
+
+        void cap_end(unsigned int p_index) override {
+            TimedGillespieState::cap_end(p_index);
+            this->is_fluorescent[p_index].push_back(0);
 
             write_fluorescence();
         };
