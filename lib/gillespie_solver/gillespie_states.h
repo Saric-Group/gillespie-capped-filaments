@@ -168,3 +168,83 @@ public:
         this->lifetimes.erase(this->lifetimes.begin() + p_index);
     }
 };
+
+class FRAPGillespieState : public TimedGillespieState
+{   
+    public:
+        unsigned int fluorescent_monomers {0};
+        std::vector<std::vector<uint8_t>> is_fluorescent;
+        std::ofstream frap_file, frap_times_file;
+
+        FRAPGillespieState(std::string lifetime_filename) : TimedGillespieState(lifetime_filename) {
+            this->frap_file = std::ofstream("gillespie_frap_fluorescence.bin", std::ios::binary);
+            this->frap_times_file = std::ofstream("gillespie_frap_times.bin", std::ios::binary);
+        };
+        
+        FRAPGillespieState(
+            unsigned int monomer_reservoir=0, 
+            unsigned int capper_reservoir=0, 
+            unsigned int gtp_reservoir=0,
+            std::string lifetime_filename="gillespie_monomer_lifetimes.bin"
+        ) : TimedGillespieState(monomer_reservoir, capper_reservoir, gtp_reservoir, lifetime_filename) {
+            this->frap_file = std::ofstream("gillespie_frap.bin", std::ios::binary);
+            this->frap_times_file = std::ofstream("gillespie_frap_times.bin", std::ios::binary);
+        };
+
+        void finish() {
+            TimedGillespieState::finish();
+            this->frap_file.flush();
+            this->frap_file.close();
+        };
+
+        void write_fluorescence() {
+            this->frap_times_file.write(
+                reinterpret_cast<char*>(&this->time),
+                sizeof this->time
+            );
+            this->frap_file.write(
+                reinterpret_cast<char*>(&this->fluorescent_monomers),
+                sizeof this->fluorescent_monomers
+            );
+        };
+
+        void grow_end(unsigned int p_index) override {
+            TimedGillespieState::grow_end(p_index);
+            this->is_fluorescent[p_index].push_back(1);
+            this->fluorescent_monomers++;
+
+            write_fluorescence();
+        };
+
+        void shrink_start(unsigned int p_index) override {
+            TimedGillespieState::shrink_start(p_index);
+            if (this->is_fluorescent[p_index].front()) {
+                this->fluorescent_monomers--;
+
+                write_fluorescence();
+            }
+            this->is_fluorescent[p_index].erase(
+                this->is_fluorescent[p_index].begin()
+            );
+
+        };
+
+        void nucleate() override {
+            TimedGillespieState::nucleate();
+            this->is_fluorescent.push_back(std::vector<uint8_t>());
+            this->is_fluorescent.back().push_back(1);
+            this->fluorescent_monomers++;
+            write_fluorescence();
+        };
+
+        void denucleate(unsigned int p_index) override {
+            // capping monomers are not fluorescent, so check first if regular monomer type
+            if (this->is_fluorescent[p_index].front() == 1 && this->polymers[p_index].monomers.front()) {
+                this->fluorescent_monomers--;
+                write_fluorescence();
+            }
+
+            TimedGillespieState::denucleate(p_index);
+            this->is_fluorescent.erase(this->is_fluorescent.begin() + p_index);
+        };
+};
