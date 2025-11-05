@@ -17,6 +17,24 @@ MultiFilament::MultiFilament(
         this->gillespie_state = new GillespieState(monomer_reservoir, capper_reservoir, gtp_reservoir);
     }
 
+    this->populate_reactions(
+        hydrolysis_rate, dissociation_rate, 
+        addition_rate, capping_rate, 
+        nucleation_rate, denucleation_rate,
+        monomer_reservoir, capper_reservoir,
+        gtp_reservoir, gtp_recovery_rate,
+        monomer_lifetimes, lifetime_filename
+    );
+}
+
+void MultiFilament::populate_reactions(
+    float hydrolysis_rate, float dissociation_rate, 
+    float addition_rate, float capping_rate, 
+    float nucleation_rate, float denucleation_rate,
+    unsigned int monomer_reservoir, unsigned int capper_reservoir,
+    unsigned int gtp_reservoir, float gtp_recovery_rate,
+    bool monomer_lifetimes, std::string lifetime_filename
+) {
     if (nucleation_rate <= 0.F) {nucleation_rate = addition_rate;};
     if (denucleation_rate <= 0.F) {denucleation_rate = dissociation_rate;};
     if (gtp_recovery_rate <= 0.F) {gtp_recovery_rate = hydrolysis_rate;};

@@ -10,6 +10,7 @@
 class MultiFilament : public GillespieSolver
 {
 public:
+    MultiFilament() {};
     MultiFilament(
         float hydrolysis_rate, float dissociation_rate, 
         float addition_rate, float capping_rate=0.F,
@@ -19,4 +20,64 @@ public:
         bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin"
     );
     ~MultiFilament();
+
+    void populate_reactions(
+        float hydrolysis_rate, float dissociation_rate, 
+        float addition_rate, float capping_rate, 
+        float nucleation_rate, float denucleation_rate,
+        unsigned int monomer_reservoir, unsigned int capper_reservoir,
+        unsigned int gtp_reservoir, float gtp_recovery_rate,
+        bool monomer_lifetimes, std::string lifetime_filename
+    );
+};
+
+class FRAPSolver : public MultiFilament
+{
+    protected:
+        uint8_t was_frapped {0};
+        float frap_time {0.F};
+
+    public:
+        FRAPGillespieState* frap_state;
+
+        FRAPSolver(
+            float hydrolysis_rate, float dissociation_rate, 
+            float addition_rate, float capping_rate=0.F,
+            float nucleation_rate=0.F, float denucleation_rate=0.F,
+            unsigned int monomer_reservoir=0, unsigned int capper_reservoir=0,
+            unsigned int gtp_reservoir=0, float gtp_recovery_rate=0.F,
+            bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin",
+            float frap_time=0.F
+        ) : frap_time(frap_time) {
+            this->frap_state = new FRAPGillespieState(
+                monomer_reservoir, capper_reservoir,
+                gtp_reservoir, lifetime_filename
+            );
+            this->frap_state->fluorescent_monomers = 0;
+            this->gillespie_state = static_cast<GillespieState*>(this->frap_state);
+
+            this->populate_reactions(
+                hydrolysis_rate, dissociation_rate, 
+                addition_rate, capping_rate,
+                nucleation_rate, denucleation_rate,
+                monomer_reservoir, capper_reservoir,
+                gtp_reservoir, gtp_recovery_rate,
+                monomer_lifetimes, lifetime_filename
+            );
+        };
+
+        int step() override {        
+            if (this->frap_state->time >= this->frap_time && !this->was_frapped) {
+                for (auto & flou_filament : this->frap_state->is_fluorescent) {
+                    for (auto & is_fluo : flou_filament) {
+                        is_fluo = 0;
+                    }
+                }
+                this->frap_state->fluorescent_monomers = 0;
+                this->was_frapped = 1;
+                this->frap_state->write_fluorescence();
+            }
+            
+            return GillespieSolver::step();
+        }
 };

@@ -53,6 +53,6 @@ public:
     };
     void add_reaction(std::unique_ptr<BaseReaction>);
     // BaseVState& state(){return (BaseVState&)*gillespie_state;};
-    int step();
+    virtual int step(); // defined virtual to allow possible overriding in child classes, eg. FRAPSolver
     int run(float t_max);
 };

@@ -176,6 +176,12 @@ int main(int argc, char* argv[]) {
             print_interval = config["print_interval"];
         }
 
+        float frap_time = 0.F;
+        if (config.find("frap_time") != config.end()) {
+            frap_time = config["frap_time"];
+            printf("FRAP time defined at %f\n", frap_time);
+        }
+
         bool monomer_lifetimes = false;
         if (config.find("monomer_lifetimes") != config.end()) {
             monomer_lifetimes = config["monomer_lifetimes"];
@@ -196,28 +202,42 @@ int main(int argc, char* argv[]) {
 
         float sim_time = config["sim_time"];
 
-        MultiFilament sv_solver(
-            hydrolysis_rate, dissociation_rate,
-            addition_rate, capping_rate, // capping rate 0
-            nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
-            monomer_reservoir, capper_reservoir,
-            gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
-            monomer_lifetimes, lifetime_filename
-        );
-        sv_solver.initialize_rng(rng_seed);
+        MultiFilament *sv_solver;
+        if (frap_time > 0.F) {
+            sv_solver = new FRAPSolver(
+                hydrolysis_rate, dissociation_rate,
+                addition_rate, capping_rate, // capping rate 0
+                nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
+                monomer_reservoir, capper_reservoir,
+                gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
+                monomer_lifetimes, lifetime_filename,
+                frap_time
+            );
+        } else {
+            sv_solver = new MultiFilament(
+                hydrolysis_rate, dissociation_rate,
+                addition_rate, capping_rate, // capping rate 0
+                nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
+                monomer_reservoir, capper_reservoir,
+                gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
+                monomer_lifetimes, lifetime_filename
+            );
+        }
+        
+        sv_solver->initialize_rng(rng_seed);
 
         // create printer class that prints only every once every print interval
-        sv_solver.printer = std::make_unique<PrintGillespieState>(print_interval);
+        sv_solver->printer = std::make_unique<PrintGillespieState>(print_interval);
 
-        if (! sv_solver.run(sim_time)) {
+        if (! sv_solver->run(sim_time)) {
             printf("Simulation failed on run.\n");
             return 1;
         };
         printf("Ran multi filament simulation\n");
-        printf("Polymers: %d\n", (int)sv_solver.gillespie_state->polymers.size());
-        printf("GTP: %d\n", sv_solver.gillespie_state->n_gtp);
-        printf("GDP: %d\n", sv_solver.gillespie_state->n_gdp);
-        printf("Cappers: %d\n", sv_solver.gillespie_state->n_cappers);
+        printf("Polymers: %d\n", (int)sv_solver->gillespie_state->polymers.size());
+        printf("GTP: %d\n", sv_solver->gillespie_state->n_gtp);
+        printf("GDP: %d\n", sv_solver->gillespie_state->n_gdp);
+        printf("Cappers: %d\n", sv_solver->gillespie_state->n_cappers);
         return 0;
     } else {
         printf("Unknown run mode\n");
