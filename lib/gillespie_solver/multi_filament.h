@@ -32,10 +32,13 @@ public:
 };
 
 class FRAPSolver : public MultiFilament
-{
+{   
+    private:
+        int step_result;
+
     protected:
-        uint8_t was_frapped {0};
         float frap_time {0.F};
+        long double time_since_last_frap {0.F};
 
     public:
         FRAPGillespieState* frap_state;
@@ -66,18 +69,21 @@ class FRAPSolver : public MultiFilament
             );
         };
 
-        int step() override {        
-            if (this->frap_state->time >= this->frap_time && !this->was_frapped) {
+        int step() override {
+            if (this->time_since_last_frap >= this->frap_time) {
                 for (auto & flou_filament : this->frap_state->is_fluorescent) {
                     for (auto & is_fluo : flou_filament) {
                         is_fluo = 0;
                     }
                 }
                 this->frap_state->fluorescent_monomers = 0;
-                this->was_frapped = 1;
+                this->time_since_last_frap = 0.F;
                 this->frap_state->write_fluorescence();
+                std::printf("FRAP event at time %.4f\n", static_cast<float>(this->frap_state->time));
             }
             
-            return GillespieSolver::step();
+            this->step_result = GillespieSolver::step(); // sets this->dt
+            this->time_since_last_frap += this->dt;
+            return this->step_result;
         }
 };
