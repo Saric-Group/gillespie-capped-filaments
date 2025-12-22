@@ -5,6 +5,7 @@ MultiFilament::MultiFilament(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
+    float poly_mono_fraction,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
     bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
@@ -22,6 +23,7 @@ MultiFilament::MultiFilament(
         addition_rate, capping_rate, 
         nucleation_rate, denucleation_rate,
         monomer_reservoir, capper_reservoir,
+        poly_mono_fraction,
         gtp_reservoir, gtp_recovery_rate,
         monomer_lifetimes, lifetime_filename
     );
@@ -32,6 +34,7 @@ void MultiFilament::populate_reactions(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
+    float poly_mono_fraction,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
     bool monomer_lifetimes, std::string lifetime_filename
 ) {
@@ -44,7 +47,11 @@ void MultiFilament::populate_reactions(
     if (monomer_reservoir && gtp_reservoir) {
         nucleation_rate_calculator = std::make_unique<MonomerGTPReservoir>(nucleation_rate);
     } else if (monomer_reservoir) {
-        nucleation_rate_calculator = std::make_unique<MonomerReservoir>(nucleation_rate);
+        if (poly_mono_fraction != 0.F) {
+            nucleation_rate_calculator = std::make_unique<MonomerReservoirSecondOrder>(nucleation_rate, poly_mono_fraction);
+        } else {
+            nucleation_rate_calculator = std::make_unique<MonomerReservoir>(nucleation_rate);
+        }
     } else if (gtp_reservoir) {
         nucleation_rate_calculator = std::make_unique<GTPReservoir>(nucleation_rate);
     } else {

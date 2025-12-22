@@ -97,6 +97,18 @@ class CapperGTPReservoir : public BaseReservoirCalculator {
         int calculate_rate(BaseVState*, float*) override;
 };
 
+class MonomerReservoirSecondOrder: public BaseReservoirCalculator {
+    // monomer reservoir as in Corbin, Lauren C., and Harold P. Erickson. 2020. “A Unified Model for Treadmilling and Nucleation of Single-Stranded FtsZ Protofilaments.”
+    // see also: https://github.com/laurcor55/TreadmillModel/blob/master/lib/gillespie/determineTau.m, line 68 (nucleate new PF)
+    // second order dependence on monomer concentration, rate equal to monomer_fraction * n_monomers * k_on / K
+    // where K is the multiplicative factor fraction of free polymer-state monomers vs. monomer-state monomers
+    // so that K = n_free_mono / n_free_poly, K is called poly_mono_fraction, the reciprocal is stored since it's used for multiplication
+    public:
+        float poly_mono_fraction_rec;
+        MonomerReservoirSecondOrder(float rate, float poly_mono_fraction): BaseReservoirCalculator(rate), poly_mono_fraction_rec(1./poly_mono_fraction) {}
+        int calculate_rate(BaseVState*, float*) override;
+};
+
 class MonomerReservoirUncapped : public BaseReservoirCalculator {
     public:
         using BaseReservoirCalculator::BaseReservoirCalculator;
