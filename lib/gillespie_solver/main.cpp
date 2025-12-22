@@ -149,8 +149,8 @@ int main(int argc, char* argv[]) {
         if (config.find("poly_mono_fraction") == config.end()) {
             printf("No polymer to monomer fraction specified, using first order nucleation.\n");
         } else {
-            printf("Second order nucleation defined using polymer to monomer fraction %f\n", config["poly_mono_fraction"]);
             poly_mono_fraction = config["poly_mono_fraction"];
+            printf("Second order nucleation defined using polymer to monomer fraction %f\n", poly_mono_fraction);
 
             if (gtp_reservoir != 0) {
                 printf("Second order nucleation with GTP reservoir is not implemented, please set either poly_mono_fraction or gtp_reservoir to 0.\n");
