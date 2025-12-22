@@ -145,6 +145,7 @@ class MultiFilamentParameters:
 
     monomer_reservoir: int = None
     capper_reservoir: float = None
+    poly_mono_fraction: float = None
     gtp_reservoir: int = None
     gtp_recovery_rate: float = None
 
