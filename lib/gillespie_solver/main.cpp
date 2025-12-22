@@ -145,6 +145,19 @@ int main(int argc, char* argv[]) {
             gtp_reservoir = config["gtp_reservoir"];
         }
 
+        float poly_mono_fraction = 0.F;
+        if (config.find("poly_mono_fraction") == config.end()) {
+            printf("No polymer to monomer fraction specified, using first order nucleation.\n");
+        } else {
+            poly_mono_fraction = config["poly_mono_fraction"];
+            printf("Second order nucleation defined using polymer to monomer fraction %f\n", poly_mono_fraction);
+
+            if (gtp_reservoir != 0) {
+                printf("Second order nucleation with GTP reservoir is not implemented, please set either poly_mono_fraction or gtp_reservoir to 0.\n");
+                return 1;
+            }
+        }
+
         unsigned int capper_reservoir = 0;
         if (config.find("capper_reservoir") == config.end()) {
             printf("No capper reservoir specified.\n");
@@ -209,6 +222,7 @@ int main(int argc, char* argv[]) {
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
                 monomer_reservoir, capper_reservoir,
+                poly_mono_fraction,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
                 monomer_lifetimes, lifetime_filename,
                 frap_time
@@ -219,6 +233,7 @@ int main(int argc, char* argv[]) {
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
                 monomer_reservoir, capper_reservoir,
+                poly_mono_fraction,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
                 monomer_lifetimes, lifetime_filename
             );
