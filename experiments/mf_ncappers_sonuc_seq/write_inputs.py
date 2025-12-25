@@ -69,18 +69,20 @@ def main():
         addition_rate = target_params_df['addition_rate'].values[0]
         hydrolysis_rate = target_params_df['hydrolysis_rate'].values[0] * addition_rate
         dissociation_rate = target_params_df['dissociation_rate'].values[0] * addition_rate
-        nucleation_rate = target_params_df['nucleation_rate'].values[0] * addition_rate # should be 1.
+        nucleation_rate = target_params_df['nucleation_rate'].values[0] * addition_rate
         n_cappers = int(round(capper_fraction*monomer_reservoir, 0))
         
         seq_reservoir = int(monomer_reservoir - float(n_cappers) * sequestering_rate)
-        seq_addition_rate = addition_rate * ((monomer_reservoir - float(n_cappers) * sequestering_rate) / monomer_reservoir)
+        seq_factor = (monomer_reservoir - float(n_cappers) * sequestering_rate) / monomer_reservoir
+        seq_addition_rate = addition_rate * seq_factor
+        seq_nucleation_rate = nucleation_rate * seq_factor
         
         mf_params = MultiFilamentParameters(
             hydrolysis_rate=float(hydrolysis_rate),
             addition_rate=seq_addition_rate,
             dissociation_rate=float(dissociation_rate),
             capping_rate=0.,
-            nucleation_rate=float(nucleation_rate),
+            nucleation_rate=float(seq_nucleation_rate),
             monomer_reservoir=seq_reservoir,
             poly_mono_fraction=optimal_frac,
             capper_reservoir=n_cappers,
@@ -96,6 +98,15 @@ def main():
 
         with open(target_path / 'cgc_input.json', 'w') as f:
             json.dump(mf_params.to_dict(), f, indent=4)
+
+        with open(target_path / 'extra_parameters.json', 'w') as f:
+            extra_params = {
+                'addition_rate': addition_rate,
+                'nucleation_rate': nucleation_rate,
+                'monomer_reservoir': monomer_reservoir,
+                'sequestering_rate': sequestering_rate,
+            }
+            json.dump(extra_params, f, indent=4)
 
 if __name__ == "__main__":
     main()
