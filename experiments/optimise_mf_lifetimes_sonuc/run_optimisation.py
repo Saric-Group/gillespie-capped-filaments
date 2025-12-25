@@ -20,7 +20,7 @@ class CGCCost:
             10**float(kwargs['dissociation_rate']), 
             10**float(kwargs['addition_rate']),
             5e0/10**float(kwargs['hydrolysis_rate']),
-            1e5/10**float(kwargs['hydrolysis_rate'])
+            1e4/10**float(kwargs['hydrolysis_rate'])
         )
 
 def backup_optimizer(event, instance):
@@ -48,19 +48,12 @@ def main():
         right=0.
     )
 
+    # load these from previously written file
+    param_file_path = Path('initial_params.json')
+    initial_params = MultiFilamentParameters(**json.load(param_file_path.open('r')))
+
     cgc_optimizer = KBOptimizer(
-        initial_params=MultiFilamentParameters(
-            hydrolysis_rate=0.,
-            addition_rate=0.,
-            dissociation_rate=0.,
-            capping_rate=0,
-            sim_time=1e6,
-            monomer_reservoir=2000,
-            monomer_lifetimes = True,
-            print_interval=0.,
-            poly_mono_fraction=5000.,
-            nucleation_rate=1.
-        ),
+        initial_params=initial_params,
         target_distribution=probabilities,
         optimise_params=['hydrolysis_rate', 'dissociation_rate', 'addition_rate', 'print_interval', 'sim_time'],
         working_dir=Path("cgc_optimizer_run"),
@@ -80,7 +73,7 @@ def main():
 
     optimizer = BayesianOptimization(
         f=cgc_cost,
-        pbounds={'hydrolysis_rate': (-1.5, 2), 'dissociation_rate': (-2, 2), 'addition_rate': (-2, 2)},
+        pbounds={'hydrolysis_rate': (-3.5, 0), 'dissociation_rate': (-4, 0), 'addition_rate': (1, 2)},
         random_state=1234,
         acquisition_function=acquisition_function
     )
@@ -97,7 +90,7 @@ def main():
         subscriber=json_logger,
     )
 
-    optimizer.maximize(init_points=15, n_iter=100)
+    optimizer.maximize(init_points=30, n_iter=300)
 
 if __name__ == "__main__":
     main()

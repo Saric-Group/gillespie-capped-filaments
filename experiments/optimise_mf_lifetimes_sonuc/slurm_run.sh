@@ -23,4 +23,10 @@ unset SLURM_EXPORT_ENV
 module load conda
 conda activate capped_filaments
 
-python -u run_optimisation.py > optimisation_log.txt 2>&1
+dirlist=$(find . -maxdepth 1 -type d -regex ".*/pmfrac\_.*" | sort)
+selected_dir=$(echo "$dirlist" | sed -n "${SLURM_ARRAY_TASK_ID}p")
+echo "Selected directory: $selected_dir"
+
+cd $selected_dir
+
+srun python -u ../run_optimisation.py > optimisation_log.txt 2>&1
