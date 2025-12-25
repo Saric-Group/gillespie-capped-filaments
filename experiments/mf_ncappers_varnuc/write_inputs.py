@@ -56,6 +56,9 @@ def main():
     capper_fractions = append([0.], capper_fractions)
 
     for capper_fraction, nucleation_rate in product(capper_fractions, nucleation_rates):
+        if nucleation_rate > 5e4:
+            continue
+    
         optimal_params_entry = optimal_params_df[optimal_params_df['nucleation_rate'] == nucleation_rate]
         
         # this is still in units of addition rate and needs conversion
@@ -76,6 +79,7 @@ def main():
             print_interval=(1/hydrolysis_rate)*10,
             monomer_lifetimes=True
         )
+        mf_params.frap_time = mf_params.sim_time / 15.
 
         target_path = simulation_dir / f'nc_{n_cappers:d}_nr_{nucleation_rate:.2e}'
         if not target_path.exists():

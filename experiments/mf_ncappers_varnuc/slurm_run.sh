@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=MFReservoirOptParams
+#SBATCH --job-name=MFReservoir
 #SBATCH --output=logs/mf_%A-%a.log 
 #        %A and %a are placeholders for the jobid and taskid, resp.
 #
