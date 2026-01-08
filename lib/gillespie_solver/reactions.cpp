@@ -63,7 +63,7 @@ int StartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
     // find available sites
     for (unsigned int i=0;i<gillespie_state->polymers.size();i++) {
         if (
-            (gillespie_state->polymers[i].size() > 1) &&
+            (gillespie_state->polymers[i].size() > 2) &&
             (gillespie_state->polymers[i].monomers.front() == 1)
         ) {
             this->n_gdp_start++;
@@ -74,7 +74,7 @@ int StartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
     *randnum *= this->n_gdp_start;
     while (this->p_index < gillespie_state->polymers.size()) {
         if (
-            (gillespie_state->polymers[this->p_index].size() > 1) && 
+            (gillespie_state->polymers[this->p_index].size() > 2) && 
             (gillespie_state->polymers[this->p_index].monomers.front() == 1)
         ) { 
             this->gdp_start_counter++;
@@ -116,30 +116,30 @@ int Nucleation::react(BaseVState* gillespie_state, float* randnum) {
 
 int Denucleation::react(BaseVState* gillespie_state, float* randnum) {
     this->p_index = 0;
-    this->lenone_polymer_counter = 0;
+    this->lentwo_polymer_counter = 0;
 
     // find all possible sites for denucleation
     for (this->p_index=0;this->p_index<gillespie_state->polymers.size();this->p_index++) {
         if (
-            gillespie_state->polymers[this->p_index].size() == 1 && // has to be length one
+            gillespie_state->polymers[this->p_index].size() == 2 && // has to be length two
             gillespie_state->polymers[this->p_index].monomers.front() != 0
         ) { // denucleate hydrolysed and cappers) {
-            this->lenone_polymer_counter++;
+            this->lentwo_polymer_counter++;
         }
     }
 
-    *randnum *= this->lenone_polymer_counter;
+    *randnum *= this->lentwo_polymer_counter;
     this->p_index = 0;
-    this->lenone_polymer_counter = 0;
+    this->lentwo_polymer_counter = 0;
     while (this->p_index < gillespie_state->polymers.size()) {
         if (
-            gillespie_state->polymers[this->p_index].size() == 1 && // has to be length one
+            gillespie_state->polymers[this->p_index].size() == 2 && // has to be length two
             gillespie_state->polymers[this->p_index].monomers.front() != 0 // denucleate hydrolysed and cappers
         ) {
-            this->lenone_polymer_counter++;
-            if (*randnum < this->lenone_polymer_counter) {
+            this->lentwo_polymer_counter++;
+            if (*randnum < this->lentwo_polymer_counter) {
                 gillespie_state->denucleate(this->p_index);
-                gillespie_state->dehydrolysed_gtp++;
+                gillespie_state->dehydrolysed_gtp+=2;
                 return 1;
             }
         }
@@ -160,5 +160,46 @@ int GTPReservoirStartShrinkage::react(BaseVState* gillespie_state, float* randnu
         gillespie_state->dehydrolysed_gtp++;
         return 1;
     }
+    return 0;
+}
+
+int Splitting::react(BaseVState* gillespie_state, float* randnum) {
+    this->site_index = 0;
+    this->m_index = 0;
+    this->p_index = 0;
+    // make a random number to chose splitting site
+    // should split the polymer between monomer index and index+1
+    // therefore remove one location for each polymer, that being the end where it cannot be split
+    this->n_sites = (gillespie_state->n_gtp + gillespie_state->n_gdp) - gillespie_state->polymers.size();
+    *randnum *= this->n_sites;
+
+    while (this->site_index < this->n_sites) {
+        if (*randnum < this->p_index + 1) {
+            // check if site is valid, therefore not at the end of the polymer
+            // TODO: can be removed once function is sure to work
+            if (this->m_index == gillespie_state->polymers[this->p_index].size() - 1) {
+                std::printf("Splitting at invalid site: polymer %u, monomer %u\n", this->p_index, this->m_index);
+                std::printf("Done for %u sites and site index %u\n", this->n_sites, this->site_index);
+                return 0;
+            }
+
+            // perform splitting
+            gillespie_state->split(this->p_index, this->m_index);
+            return 1;
+        }
+
+        this->m_index++;
+        if (!(this->m_index == gillespie_state->polymers[this->p_index].size() - 1)) {
+            // as long as we are not at the end of the polymer
+            // increment site index as well
+            this->site_index++;
+        } else {
+            // end of polymer, move to next and do not increment site index
+            this->m_index = 0;
+            this->p_index++;
+        }
+    }
+
+    std::printf("Splitting failed\n");
     return 0;
 }

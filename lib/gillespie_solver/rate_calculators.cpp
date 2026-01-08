@@ -36,7 +36,7 @@ int HydrolisedStartRate::calculate_rate(BaseVState* gillespie_state, float* out_
     // find available sites
     for (unsigned int i=0;i<gillespie_state->polymers.size();i++) {
         if (
-            (gillespie_state->polymers[i].size() > 1) &&
+            (gillespie_state->polymers[i].size() > 2) &&
             (gillespie_state->polymers[i].monomers.front() == 1)
         ) {
             this->n_gdp_start++;
@@ -139,18 +139,18 @@ int GTPReservoirUncapped::calculate_rate(BaseVState* gillespie_state, float* out
 }
 
 int DenucleationRate::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
-    this->lenone_polymer_counter = 0;
+    this->lentwo_polymer_counter = 0;
 
     // find all possible sites for denucleation
     for (unsigned int i=0;i<gillespie_state->polymers.size();i++) {
         if (
-            gillespie_state->polymers[i].size() == 1 && // has to be length one
+            gillespie_state->polymers[i].size() == 2 && // has to be length two
             gillespie_state->polymers[i].monomers.front() != 0
         ) {
-            this->lenone_polymer_counter++;
+            this->lentwo_polymer_counter++;
         }
     }
-    *out_rate = this->rate*this->lenone_polymer_counter;
+    *out_rate = this->rate*this->lentwo_polymer_counter;
     return 1;
 }
 
