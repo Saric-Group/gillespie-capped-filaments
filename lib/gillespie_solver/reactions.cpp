@@ -170,11 +170,11 @@ int Splitting::react(BaseVState* gillespie_state, float* randnum) {
     // make a random number to chose splitting site
     // should split the polymer between monomer index and index+1
     // therefore remove one location for each polymer, that being the end where it cannot be split
-    this->n_sites = (gillespie_state->n_gtp + gillespie_state->n_gdp) - gillespie_state->polymers.size();
+    this->n_sites = (gillespie_state->n_gtp + gillespie_state->n_gdp + gillespie_state->n_cappers) - gillespie_state->polymers.size();
     *randnum *= this->n_sites;
 
     while (this->site_index < this->n_sites) {
-        if (*randnum < this->p_index + 1) {
+        if (*randnum < this->site_index + 1) {
             // check if site is valid, therefore not at the end of the polymer
             // TODO: can be removed once function is sure to work
             if (this->m_index == gillespie_state->polymers[this->p_index].size() - 1) {
@@ -188,12 +188,9 @@ int Splitting::react(BaseVState* gillespie_state, float* randnum) {
             return 1;
         }
 
+        this->site_index++;
         this->m_index++;
-        if (!(this->m_index == gillespie_state->polymers[this->p_index].size() - 1)) {
-            // as long as we are not at the end of the polymer
-            // increment site index as well
-            this->site_index++;
-        } else {
+        if (this->m_index == gillespie_state->polymers[this->p_index].size() - 1) {
             // end of polymer, move to next and do not increment site index
             this->m_index = 0;
             this->p_index++;
