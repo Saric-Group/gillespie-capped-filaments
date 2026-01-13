@@ -6,8 +6,11 @@
     "capping_rate": 1.0,
 
     "monomer_reservoir": 1000,
-    "capper_reservoir": 1,
-    "sim_time": 100000.0,
+    "capper_reservoir": 5,
+    "sim_time": 100.0,
+    "poly_mono_fraction": 5000,
     "monomer_lifetimes": true,
-    "print_interval": 20
+    "print_interval": 20,
+    "frap_time": 10.0,
+    "splitting_rate": 0.001
 }

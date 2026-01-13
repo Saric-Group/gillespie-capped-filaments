@@ -38,10 +38,12 @@ public:
 
     virtual void grow_end(unsigned int p_index) = 0;
     virtual void shrink_start(unsigned int p_index) = 0;
+    virtual void shrink_end(unsigned int p_index) = 0;
     virtual void cap_end(unsigned int p_index) = 0;
     virtual void hydrolyse(unsigned int p_index, unsigned int m_index) = 0;
     virtual void nucleate() = 0;
     virtual void denucleate(unsigned int p_index) = 0;
+    virtual void split(unsigned int p_index, unsigned int m_index) = 0;
 };
 
 class GillespieState : public BaseVState
@@ -61,11 +63,43 @@ public:
     }
 
     void shrink_start(unsigned int p_index) override {
+        int m_type = this->polymers[p_index].monomers.front();
+        
+        if (m_type == 0) {
+            this->n_gtp--;
+            this->polymers[p_index].n_gtp--;
+        } else if (m_type == 1) {
+            this->n_gdp--;
+            this->polymers[p_index].n_gdp--;
+        } else if (m_type == 2) {
+            this->n_cappers--;
+        } else {
+            printf("Error, unknown monomer type in shrink_start\n");
+            printf("Should only find 0, 1 or 2 but found %d\n", m_type);
+            return;
+        }
+
         this->polymers[p_index].monomers.erase(
             this->polymers[p_index].monomers.begin()
         );
-        this->n_gdp--;
-        this->polymers[p_index].n_gdp--;
+    }
+
+    void shrink_end(unsigned int p_index) override {
+        int m_type = this->polymers[p_index].monomers.back();
+        if (m_type == 0) {
+            this->n_gtp--;
+            this->polymers[p_index].n_gtp--;
+        } else if (m_type == 1) {
+            this->n_gdp--;
+            this->polymers[p_index].n_gdp--;
+        } else if (m_type == 2) {
+            this->n_cappers--;
+        } else {
+            printf("Error, unknown monomer type in shrink_end\n");
+            printf("Should only find 0, 1 or 2 but found %d\n", m_type);
+            return;
+        }
+        this->polymers[p_index].monomers.pop_back();
     }
 
     void cap_end(unsigned int p_index) override {
@@ -84,19 +118,86 @@ public:
     void nucleate() override {
         this->polymers.push_back(VPolymer());
         this->polymers.back().monomers.push_back(0);
-        this->n_gtp++;
-        this->polymers.back().n_gtp++;
+        this->polymers.back().monomers.push_back(0);
+        this->n_gtp += 2;
+        this->polymers.back().n_gtp += 2;
     }
 
     void denucleate(unsigned int p_index) override {
-        if (this->polymers[p_index].monomers.front() == 1) {
-            this->n_gdp--;
-        } else {
-            this->n_cappers--;
+        // TODO: make denucleation a process for dimers
+        for (unsigned int i = 0; i < this->polymers[p_index].monomers.size(); i++) {
+            int m_type = this->polymers[p_index].monomers[i];
+            if (m_type == 0) {
+                this->n_gtp--;
+            } else if (m_type == 1) {
+                this->n_gdp--;
+            } else if (m_type == 2) {
+                this->n_cappers--;
+            } else {
+                printf("Error, unknown monomer type in denucleate\n");
+                printf("Should only find 0, 1 or 2 but found %d\n", m_type);
+                return;
+            }
         }
+
+        this->polymers[p_index].monomers.clear();
         this->polymers.erase(this->polymers.begin() + p_index);
     }
-    // TODO: implement the other reactions here as well
+    
+    void split(unsigned int p_index, unsigned int m_index) override {
+        // cannot split at last monomer of polymers
+        // "Error" out if attempted
+        if (m_index == this->polymers[p_index].size() - 1) {
+            // cannot split at ends
+            std::printf("Error: attempted split at end of polymer\n");
+            std::printf("Did not perform split`\n");
+            return;
+        }
+
+        // denucleation for size 2
+        if (this->polymers[p_index].size() == 2) {
+            this->denucleate(p_index);
+            return;
+        }
+        
+        if (m_index == 0) {
+            // splitting at start is just shrinkage
+            this->shrink_start(p_index);
+            return;
+        }
+
+        if (m_index == this->polymers[p_index].size() - 2) {
+            // splitting at the end is end shrinkage
+            this->shrink_end(p_index);
+            return;
+        }
+
+        // now all special cases are handled, actually split at site
+        this->polymers.push_back(VPolymer());
+        VPolymer& new_polymer = this->polymers.back();
+        VPolymer& old_polymer = this->polymers[p_index];
+        for (unsigned int i = m_index + 1; i < old_polymer.monomers.size(); i++) {
+            int m_type = old_polymer.monomers[i];
+            new_polymer.monomers.push_back(m_type);
+            if (m_type == 0) {
+                new_polymer.n_gtp++;
+                old_polymer.n_gtp--;
+            } else if (m_type == 1) {
+                new_polymer.n_gdp++;
+                old_polymer.n_gdp--;
+            } else if (m_type == 2) {
+                continue;
+            } else {
+                printf("Error, unknown monomer type in splitting\n");
+                printf("Should only find 0, 1 or 2 but found %d\n", m_type);
+                return;
+            }
+        }
+        old_polymer.monomers.erase(
+            old_polymer.monomers.begin() + m_index + 1,
+            old_polymer.monomers.end()
+        );
+    }
 };
 
 class TimedGillespieState : public GillespieState
@@ -132,16 +233,31 @@ public:
     }
 
     void shrink_start(unsigned int p_index) override {
-        GillespieState::shrink_start(p_index);
         // TODO: for clearity sake this could be a bytestream that the printer writes to file?
         this->last_lifetime = this->time - this->lifetimes[p_index].front();
-        this->lifetime_file.write(
-            reinterpret_cast<char*>(&this->last_lifetime),
-            sizeof this->last_lifetime
-        );
-        this->lifetimes[p_index].erase(
-            this->lifetimes[p_index].begin()
-        );
+        if (this->polymers[p_index].monomers.front() != 2) {
+            this->lifetime_file.write(
+                reinterpret_cast<char*>(&this->last_lifetime),
+                sizeof this->last_lifetime
+            );
+        }
+        
+        this->lifetimes[p_index].erase(this->lifetimes[p_index].begin());
+        GillespieState::shrink_start(p_index);
+    }
+
+    void shrink_end(unsigned int p_index) override {
+        this->last_lifetime = this->time - this->lifetimes[p_index].back();
+
+        if (this->polymers[p_index].monomers.back() != 2) {
+            this->lifetime_file.write(
+                reinterpret_cast<char*>(&this->last_lifetime),
+                sizeof this->last_lifetime
+            );
+        }
+
+        this->lifetimes[p_index].pop_back();
+        GillespieState::shrink_end(p_index);
     }
 
     void cap_end(unsigned int p_index) override {
@@ -153,19 +269,54 @@ public:
         GillespieState::nucleate();
         this->lifetimes.push_back(std::vector<float>());
         this->lifetimes.back().push_back(this->time);
+        this->lifetimes.back().push_back(this->time);
     }
 
     void denucleate(unsigned int p_index) override {
-        if (this->polymers[p_index].monomers.front() == 1) {
-            // only print non-capper lifetimes
-            this->last_lifetime = this->time - this->lifetimes[p_index].front();
-            this->lifetime_file.write(
-                reinterpret_cast<char*>(&this->last_lifetime),
-                sizeof this->last_lifetime
-            );
+        // check all lifetimes for this polymer and write to file
+        for (unsigned int i=0; i < this->lifetimes[p_index].size(); i++) {
+            this->last_lifetime = this->time - this->polymers[p_index].monomers[i];
+
+            if (this->polymers[p_index].monomers[i] != 2) {
+                // only print non-capper lifetimes
+                this->lifetime_file.write(
+                    reinterpret_cast<char*>(&this->last_lifetime),
+                    sizeof this->last_lifetime
+                );
+            }
         }
-        GillespieState::denucleate(p_index);
+        
+        this->lifetimes[p_index].clear();
         this->lifetimes.erase(this->lifetimes.begin() + p_index);
+        GillespieState::denucleate(p_index);
+    }
+
+    void split(unsigned int p_index, unsigned int m_index) override {
+        bool skip_lifetime_handling = false;
+        // first make sure we even need to handle lifetimes, special cases are handled from witthin split()
+        if (
+            (m_index == this->polymers[p_index].size() - 1) || // impossible split location
+            (m_index == 0) || // splitting at start is just shrinkage
+            (m_index == this->polymers[p_index].size() - 2) || // splitting at end is just shrinkage
+            (this->polymers[p_index].size() == 2) // denucleation for size 2
+        ) {
+            skip_lifetime_handling = true;
+        }
+
+        GillespieState::split(p_index, m_index);
+        if (skip_lifetime_handling) {
+            return;
+        }
+
+        // new polymer created, need to move lifetimes
+        this->lifetimes.push_back(std::vector<float>());
+        for (unsigned int i = m_index + 1; i < this->lifetimes[p_index].size(); i++) {
+            this->lifetimes.back().push_back(this->lifetimes[p_index][i]);
+        }
+        this->lifetimes[p_index].erase(
+            this->lifetimes[p_index].begin() + m_index + 1,
+            this->lifetimes[p_index].end()
+        );
     }
 };
 
@@ -238,22 +389,68 @@ class FRAPGillespieState : public TimedGillespieState
 
         };
 
+        void shrink_end(unsigned int p_index) override {
+            TimedGillespieState::shrink_end(p_index);
+            if (this->is_fluorescent[p_index].back()) {
+                this->fluorescent_monomers--;
+
+                write_fluorescence();
+            }
+            this->is_fluorescent[p_index].pop_back();
+        };
+
         void nucleate() override {
             TimedGillespieState::nucleate();
             this->is_fluorescent.push_back(std::vector<uint8_t>());
             this->is_fluorescent.back().push_back(1);
-            this->fluorescent_monomers++;
+            this->is_fluorescent.back().push_back(1);
+            this->fluorescent_monomers+=2;
             write_fluorescence();
         };
 
         void denucleate(unsigned int p_index) override {
             // capping monomers are not fluorescent, so check first if regular monomer type
-            if (this->is_fluorescent[p_index].front() == 1 && this->polymers[p_index].monomers.front()) {
-                this->fluorescent_monomers--;
-                write_fluorescence();
+            for (unsigned int i = 0; i < this->polymers[p_index].size(); i++) {
+                if (this->polymers[p_index].monomers[i] != 2) {
+                    this->fluorescent_monomers--;
+                    
+                }
             }
+            write_fluorescence();
 
             TimedGillespieState::denucleate(p_index);
+            this->is_fluorescent[p_index].clear();
             this->is_fluorescent.erase(this->is_fluorescent.begin() + p_index);
+        };
+
+        void split(unsigned int p_index, unsigned int m_index) override {
+            bool skip_fluorescence_handling = false;
+            // first make sure we even need to handle fluorescence, special cases are handled from witthin split()
+            if (
+                (m_index == this->polymers[p_index].size() - 1) || // impossible split location
+                (m_index == 0) || // splitting at start is just shrinkage
+                (m_index == this->polymers[p_index].size() - 2) || // splitting at end is just shrinkage
+                (this->polymers[p_index].size() == 2) // denucleation for size 2
+            ) {
+                skip_fluorescence_handling = true;
+            }
+
+            TimedGillespieState::split(p_index, m_index);
+            if (skip_fluorescence_handling) {
+                return;
+            }
+
+            // new polymer created, need to move fluorescence info
+            this->is_fluorescent.push_back(std::vector<uint8_t>());
+            for (unsigned int i = m_index + 1; i < this->is_fluorescent[p_index].size(); i++) {
+                uint8_t is_fluor = this->is_fluorescent[p_index][i];
+                this->is_fluorescent.back().push_back(is_fluor);
+            }
+            this->is_fluorescent[p_index].erase(
+                this->is_fluorescent[p_index].begin() + m_index + 1,
+                this->is_fluorescent[p_index].end()
+            );
+
+            write_fluorescence();
         };
 };

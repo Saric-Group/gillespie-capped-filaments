@@ -68,7 +68,7 @@ class Nucleation : public ReservoirReaction {
 class Denucleation : public ReservoirReaction {
     protected:
         unsigned int p_index {0};
-        unsigned int lenone_polymer_counter {0};
+        unsigned int lentwo_polymer_counter {0};
     public:
         using ReservoirReaction::ReservoirReaction;
         int react(BaseVState*, float*) override;
@@ -83,5 +83,16 @@ class RecoverGTP : public ReservoirReaction {
 class GTPReservoirStartShrinkage : public StartShrinkage{
     public:
         GTPReservoirStartShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : StartShrinkage(std::move(rate_calculator)) {};
+        int react(BaseVState*, float*) override;
+};
+
+class Splitting : public BaseReaction {
+    protected:
+        unsigned int site_index {0};
+        unsigned int m_index {0};
+        unsigned int p_index {0};
+        unsigned int n_sites {0};
+    public:
+        using BaseReaction::BaseReaction;
         int react(BaseVState*, float*) override;
 };

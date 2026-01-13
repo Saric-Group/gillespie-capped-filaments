@@ -158,6 +158,15 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        float splitting_rate = 0.F;
+        if (config.find("splitting_rate") == config.end()) {
+            printf("No splitting rate specified, no splitting reaction added.\n");
+        } else {
+            splitting_rate = config["splitting_rate"];
+            printf("Splitting rate defined at %f\n", splitting_rate);
+        }
+
+
         unsigned int capper_reservoir = 0;
         if (config.find("capper_reservoir") == config.end()) {
             printf("No capper reservoir specified.\n");
@@ -222,7 +231,7 @@ int main(int argc, char* argv[]) {
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
                 monomer_reservoir, capper_reservoir,
-                poly_mono_fraction,
+                poly_mono_fraction, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
                 monomer_lifetimes, lifetime_filename,
                 frap_time
@@ -233,7 +242,7 @@ int main(int argc, char* argv[]) {
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
                 monomer_reservoir, capper_reservoir,
-                poly_mono_fraction,
+                poly_mono_fraction, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
                 monomer_lifetimes, lifetime_filename
             );
