@@ -5,7 +5,7 @@ MultiFilament::MultiFilament(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction,
+    float poly_mono_fraction, float splitting_rate,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
     bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
@@ -23,7 +23,7 @@ MultiFilament::MultiFilament(
         addition_rate, capping_rate, 
         nucleation_rate, denucleation_rate,
         monomer_reservoir, capper_reservoir,
-        poly_mono_fraction,
+        poly_mono_fraction, splitting_rate,
         gtp_reservoir, gtp_recovery_rate,
         monomer_lifetimes, lifetime_filename
     );
@@ -34,7 +34,7 @@ void MultiFilament::populate_reactions(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction,
+    float poly_mono_fraction, float splitting_rate,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
     bool monomer_lifetimes, std::string lifetime_filename
 ) {
@@ -109,6 +109,12 @@ void MultiFilament::populate_reactions(
         }
         std::unique_ptr<EndCapping> capping = std::make_unique<EndCapping>(std::move(capping_rate_calculator));
         this->add_reaction(std::move(capping));
+    }
+
+    if (splitting_rate) {
+        std::unique_ptr<MonomerDependentRate> splitting_rate_calculator = std::make_unique<MonomerDependentRate>(splitting_rate);
+        std::unique_ptr<Splitting> splitting = std::make_unique<Splitting>(std::move(splitting_rate_calculator));
+        this->add_reaction(std::move(splitting));
     }
 
     if (gtp_reservoir) {

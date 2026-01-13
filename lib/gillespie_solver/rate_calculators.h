@@ -141,7 +141,7 @@ class GTPReservoirUncapped : public BaseReservoirCalculator {
 
 class DenucleationRate : public BaseReservoirCalculator {
     public:
-        unsigned int lenone_polymer_counter {0};
+        unsigned int lentwo_polymer_counter {0};
         using BaseReservoirCalculator::BaseReservoirCalculator;
         int calculate_rate(BaseVState*, float*) override;
 };
