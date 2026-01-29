@@ -106,6 +106,12 @@ int MonomerReservoirSecondOrder::calculate_rate(BaseVState* gillespie_state, flo
     return 1;
 }
 
+int CapperMonomerReservoirSecondOrder::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
+    *out_rate = this->rate * (float)(gillespie_state->monomer_reservoir - (gillespie_state->n_gdp + gillespie_state->n_gtp)) * this->poly_mono_fraction_rec;
+    this->multiply_capper_reservoir_rate(gillespie_state, out_rate);
+    return 1;
+}
+
 int MonomerGTPReservoirUncapped::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
     *out_rate = this->rate*(gillespie_state->polymers.size()-gillespie_state->n_cappers);
     this->multiply_monomer_reservoir_rate(gillespie_state, out_rate);

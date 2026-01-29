@@ -96,3 +96,9 @@ class Splitting : public BaseReaction {
         using BaseReaction::BaseReaction;
         int react(BaseVState*, float*) override;
 };
+
+class Sequestration : public ReservoirReaction {
+    public:
+        using ReservoirReaction::ReservoirReaction;
+        int react(BaseVState*, float*) override;
+};

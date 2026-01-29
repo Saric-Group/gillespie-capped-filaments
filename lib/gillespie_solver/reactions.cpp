@@ -149,6 +149,11 @@ int Denucleation::react(BaseVState* gillespie_state, float* randnum) {
     return 0;
 }
 
+int Sequestration::react(BaseVState* gillespie_state, float* randnum) {
+    gillespie_state->nucleate_capped();
+    return 1;
+}
+
 int RecoverGTP::react(BaseVState* gillespie_state, float* randnum) {
     // TODO: maybe it makes sense to do n at a time here? If yes also add to rate.
     gillespie_state->dehydrolysed_gtp--;

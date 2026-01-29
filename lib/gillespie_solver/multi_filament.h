@@ -16,7 +16,7 @@ public:
         float addition_rate, float capping_rate=0.F,
         float nucleation_rate=0.F, float denucleation_rate=0.F,
         unsigned int monomer_reservoir=0, unsigned int capper_reservoir=0,
-        float poly_mono_fraction=0.F, float splitting_rate=0.F,
+        float poly_mono_fraction=0.F, float sequestration_rate=0.F, float splitting_rate=0.F,
         unsigned int gtp_reservoir=0, float gtp_recovery_rate=0.F,
         bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin"
     );
@@ -27,7 +27,7 @@ public:
         float addition_rate, float capping_rate, 
         float nucleation_rate, float denucleation_rate,
         unsigned int monomer_reservoir, unsigned int capper_reservoir,
-        float poly_mono_fraction, float splitting_rate,
+        float poly_mono_fraction, float sequestration_rate, float splitting_rate,
         unsigned int gtp_reservoir, float gtp_recovery_rate,
         bool monomer_lifetimes, std::string lifetime_filename
     );
@@ -50,7 +50,7 @@ class FRAPSolver : public MultiFilament
             float addition_rate, float capping_rate=0.F,
             float nucleation_rate=0.F, float denucleation_rate=0.F,
             unsigned int monomer_reservoir=0, unsigned int capper_reservoir=0,
-            float poly_mono_fraction=0.F, float splitting_rate=0.F,
+            float poly_mono_fraction=0.F, float sequestration_rate=0.F, float splitting_rate=0.F,
             unsigned int gtp_reservoir=0, float gtp_recovery_rate=0.F,
             bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin",
             float frap_time=0.F
@@ -67,7 +67,7 @@ class FRAPSolver : public MultiFilament
                 addition_rate, capping_rate,
                 nucleation_rate, denucleation_rate,
                 monomer_reservoir, capper_reservoir,
-                poly_mono_fraction, splitting_rate,
+                poly_mono_fraction, sequestration_rate, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate,
                 monomer_lifetimes, lifetime_filename
             );
