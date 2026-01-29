@@ -43,6 +43,7 @@ public:
     virtual void hydrolyse(unsigned int p_index, unsigned int m_index) = 0;
     virtual void nucleate() = 0;
     virtual void denucleate(unsigned int p_index) = 0;
+    virtual void nucleate_capped() = 0;
     virtual void split(unsigned int p_index, unsigned int m_index) = 0;
 };
 
@@ -142,6 +143,15 @@ public:
 
         this->polymers[p_index].monomers.clear();
         this->polymers.erase(this->polymers.begin() + p_index);
+    }
+
+    void nucleate_capped() {
+        this->polymers.push_back(VPolymer());
+        this->polymers.back().monomers.push_back(0);
+        this->polymers.back().monomers.push_back(2);
+        this->n_cappers++;
+        this->n_gtp += 1;
+        this->polymers.back().n_gtp += 1;
     }
     
     void split(unsigned int p_index, unsigned int m_index) override {
@@ -291,6 +301,13 @@ public:
         GillespieState::denucleate(p_index);
     }
 
+    void nucleate_capped() {
+        GillespieState::nucleate_capped();
+        this->lifetimes.push_back(std::vector<float>());
+        this->lifetimes.back().push_back(this->time);
+        this->lifetimes.back().push_back(this->time);
+    }
+
     void split(unsigned int p_index, unsigned int m_index) override {
         bool skip_lifetime_handling = false;
         // first make sure we even need to handle lifetimes, special cases are handled from witthin split()
@@ -421,6 +438,15 @@ class FRAPGillespieState : public TimedGillespieState
             TimedGillespieState::denucleate(p_index);
             this->is_fluorescent[p_index].clear();
             this->is_fluorescent.erase(this->is_fluorescent.begin() + p_index);
+        };
+
+        void nucleate_capped() override {
+            TimedGillespieState::nucleate_capped();
+            this->is_fluorescent.push_back(std::vector<uint8_t>());
+            this->is_fluorescent.back().push_back(1);
+            this->is_fluorescent.back().push_back(0);
+            this->fluorescent_monomers+=1;
+            write_fluorescence();
         };
 
         void split(unsigned int p_index, unsigned int m_index) override {

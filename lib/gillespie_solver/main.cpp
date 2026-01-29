@@ -166,13 +166,25 @@ int main(int argc, char* argv[]) {
             printf("Splitting rate defined at %f\n", splitting_rate);
         }
 
-
         unsigned int capper_reservoir = 0;
         if (config.find("capper_reservoir") == config.end()) {
             printf("No capper reservoir specified.\n");
         } else {
             printf("Capper reservoir defined.\n");
             capper_reservoir = config["capper_reservoir"];
+        }
+
+        float sequestration_rate = 0.F;
+        if (config.find("sequestration_rate") == config.end()) {
+            printf("No sequestration rate specified, no sequestration reaction added.\n");
+        } else {
+            sequestration_rate = config["sequestration_rate"];
+            printf("Sequestration rate defined at %f\n", sequestration_rate);
+
+            if (!(capper_reservoir && monomer_reservoir)) {
+                printf("Sequestration reaction requires both monomer and capper reservoirs to be defined.\n");
+                return 1;
+            }
         }
 
         int rng_seed = 123;

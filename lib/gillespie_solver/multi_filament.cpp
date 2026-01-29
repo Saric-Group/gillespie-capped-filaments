@@ -5,7 +5,7 @@ MultiFilament::MultiFilament(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction, float splitting_rate,
+    float poly_mono_fraction, float sequestration_rate, float splitting_rate,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
     bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
@@ -23,7 +23,7 @@ MultiFilament::MultiFilament(
         addition_rate, capping_rate, 
         nucleation_rate, denucleation_rate,
         monomer_reservoir, capper_reservoir,
-        poly_mono_fraction, splitting_rate,
+        poly_mono_fraction, sequestration_rate, splitting_rate,
         gtp_reservoir, gtp_recovery_rate,
         monomer_lifetimes, lifetime_filename
     );
@@ -34,7 +34,7 @@ void MultiFilament::populate_reactions(
     float addition_rate, float capping_rate, 
     float nucleation_rate, float denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction, float splitting_rate,
+    float poly_mono_fraction, float sequestration_rate, float splitting_rate,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
     bool monomer_lifetimes, std::string lifetime_filename
 ) {
