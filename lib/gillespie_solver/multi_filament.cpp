@@ -111,6 +111,12 @@ void MultiFilament::populate_reactions(
         this->add_reaction(std::move(capping));
     }
 
+    if (sequestration_rate) {
+        std::unique_ptr<CapperMonomerReservoirSecondOrder> sequestration_rate_calculator = std::make_unique<CapperMonomerReservoirSecondOrder>(sequestration_rate);
+        std::unique_ptr<Sequestration> sequestration = std::make_unique<Sequestration>(std::move(sequestration_rate_calculator));
+        this->add_reaction(std::move(sequestration));
+    }
+
     if (splitting_rate) {
         std::unique_ptr<MonomerDependentRate> splitting_rate_calculator = std::make_unique<MonomerDependentRate>(splitting_rate);
         std::unique_ptr<Splitting> splitting = std::make_unique<Splitting>(std::move(splitting_rate_calculator));
