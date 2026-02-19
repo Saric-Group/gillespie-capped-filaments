@@ -64,9 +64,9 @@ class CGCAnalysis:
         return [len(frame) for frame in CGCAnalysis._get_frame_iterator(length_file_path)]
     
     @staticmethod
-    def extract_mean_length(length_file_path: Path) -> np.ndarray[float]:
+    def extract_mean_length(length_file_path: Path, min_length: int=0) -> np.ndarray[float]:
         return np.mean([
-            np.mean(lengths) if len(lengths) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
+            np.mean(lengths[lengths>=min_length]) if len(lengths[lengths>=min_length]) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
                 length_file_path
             )
         ])
