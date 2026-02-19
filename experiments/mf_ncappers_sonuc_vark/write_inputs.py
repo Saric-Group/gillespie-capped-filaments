@@ -46,7 +46,7 @@ def load_optimized_params(target_dir: Path) -> pd.DataFrame:
     return optimal_params_df
 
 def main():
-    optimisation_dir = Path(__file__).resolve().parent.parent / 'optimise_mf_lifetimes_sonuc'
+    optimisation_dir = Path(__file__).resolve().parent.parent / 'optimise_mf_lifetimes_vark_sonuc'
     simulation_dir = Path(__file__).resolve().parent
 
     log_dir = simulation_dir / 'logs'
