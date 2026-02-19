@@ -112,7 +112,7 @@ void MultiFilament::populate_reactions(
     }
 
     if (sequestration_rate) {
-        std::unique_ptr<CapperMonomerReservoirSecondOrder> sequestration_rate_calculator = std::make_unique<CapperMonomerReservoirSecondOrder>(sequestration_rate);
+        std::unique_ptr<CapperMonomerReservoirSecondOrder> sequestration_rate_calculator = std::make_unique<CapperMonomerReservoirSecondOrder>(sequestration_rate, poly_mono_fraction);
         std::unique_ptr<Sequestration> sequestration = std::make_unique<Sequestration>(std::move(sequestration_rate_calculator));
         this->add_reaction(std::move(sequestration));
     }

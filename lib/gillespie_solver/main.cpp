@@ -181,8 +181,8 @@ int main(int argc, char* argv[]) {
             sequestration_rate = config["sequestration_rate"];
             printf("Sequestration rate defined at %f\n", sequestration_rate);
 
-            if (!(capper_reservoir && monomer_reservoir)) {
-                printf("Sequestration reaction requires both monomer and capper reservoirs to be defined.\n");
+            if (!monomer_reservoir) {
+                printf("Sequestration requires definition of a monomer reservoir, which is currently not defined.\n");
                 return 1;
             }
         }
@@ -243,7 +243,7 @@ int main(int argc, char* argv[]) {
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
                 monomer_reservoir, capper_reservoir,
-                poly_mono_fraction, splitting_rate,
+                poly_mono_fraction, sequestration_rate, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
                 monomer_lifetimes, lifetime_filename,
                 frap_time
@@ -254,7 +254,7 @@ int main(int argc, char* argv[]) {
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
                 monomer_reservoir, capper_reservoir,
-                poly_mono_fraction, splitting_rate,
+                poly_mono_fraction, sequestration_rate, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
                 monomer_lifetimes, lifetime_filename
             );
