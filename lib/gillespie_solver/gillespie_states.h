@@ -427,10 +427,9 @@ class FRAPGillespieState : public TimedGillespieState
 
         void denucleate(unsigned int p_index) override {
             // capping monomers are not fluorescent, so check first if regular monomer type
-            for (unsigned int i = 0; i < this->polymers[p_index].size(); i++) {
-                if (this->polymers[p_index].monomers[i] != 2) {
+            for (unsigned int i = 0; i < this->is_fluorescent[p_index].size(); i++) {
+                if (this->is_fluorescent[p_index][i]) {
                     this->fluorescent_monomers--;
-                    
                 }
             }
             write_fluorescence();
