@@ -37,6 +37,7 @@ public:
     void finish(){};
 
     virtual void grow_end(unsigned int p_index) = 0;
+    virtual void grow_start(unsigned int p_index) = 0;
     virtual void shrink_start(unsigned int p_index) = 0;
     virtual void shrink_end(unsigned int p_index) = 0;
     virtual void cap_end(unsigned int p_index) = 0;
@@ -59,6 +60,12 @@ public:
 
     void grow_end(unsigned int p_index) override {
         this->polymers[p_index].monomers.push_back(0);
+        this->n_gtp++;
+        this->polymers[p_index].n_gtp++;
+    }
+
+    void grow_start(unsigned int p_index) override {
+        this->polymers[p_index].monomers.insert(this->polymers[p_index].monomers.begin(), 0);
         this->n_gtp++;
         this->polymers[p_index].n_gtp++;
     }
@@ -242,6 +249,11 @@ public:
         this->lifetimes[p_index].push_back(this->time);
     }
 
+    void grow_start(unsigned int p_index) override {
+        GillespieState::grow_start(p_index);
+        this->lifetimes[p_index].insert(this->lifetimes[p_index].begin(), this->time);
+    }
+
     void shrink_start(unsigned int p_index) override {
         // TODO: for clearity sake this could be a bytestream that the printer writes to file?
         this->last_lifetime = this->time - this->lifetimes[p_index].front();
@@ -381,6 +393,14 @@ class FRAPGillespieState : public TimedGillespieState
         void grow_end(unsigned int p_index) override {
             TimedGillespieState::grow_end(p_index);
             this->is_fluorescent[p_index].push_back(1);
+            this->fluorescent_monomers++;
+
+            write_fluorescence();
+        };
+
+        void grow_start(unsigned int p_index) override {
+            TimedGillespieState::grow_start(p_index);
+            this->is_fluorescent[p_index].insert(this->is_fluorescent[p_index].begin(), 1);
             this->fluorescent_monomers++;
 
             write_fluorescence();
