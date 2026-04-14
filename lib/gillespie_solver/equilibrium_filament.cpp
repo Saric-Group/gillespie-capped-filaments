@@ -47,7 +47,7 @@ int EqEndShrinkage::react(BaseVState* gillespie_state, float* randnum) {
     this->p_index = 0;
     this->uncapped_counter = 0;
 
-    randnum *= gillespie_state->polymers.size() - gillespie_state->n_cappers;
+    *randnum *= gillespie_state->polymers.size() - gillespie_state->n_cappers;
     while (this->p_index < gillespie_state->polymers.size()) {
         if (gillespie_state->polymers[this->p_index].monomers.back() != 2) {
             this->uncapped_counter++;
@@ -67,79 +67,97 @@ int EqEndShrinkage::react(BaseVState* gillespie_state, float* randnum) {
 
 // EquilibriumFilament constructor and initialization
 EquilibriumFilament::EquilibriumFilament(
-    float on_rate_bottom, float off_rate_bottom,
-    float frequency_factor, 
-    unsigned int gtp_reservoir,
+    float addition_rate, float dissociation_rate,
+    float wegner_multiplier, 
+    float capping_rate, 
+    unsigned int monomer_reservoir, unsigned int capper_reservoir,
+    float poly_mono_fraction,
     bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
     // Initialize state with GTP reservoir if provided
     if (monomer_lifetimes) {
-        this->gillespie_state = new TimedGillespieState(0, 0, gtp_reservoir, lifetime_filename);
+        this->gillespie_state = new TimedGillespieState(
+            monomer_reservoir, capper_reservoir, 0, lifetime_filename
+        );
     } else {
-        this->gillespie_state = new GillespieState(0, 0, gtp_reservoir);
+        this->gillespie_state = new GillespieState(monomer_reservoir, capper_reservoir, 0);
     }
-
-    // Initialize with a single filament dimer
-    VPolymer polymer;
-    polymer.monomers.push_back(0);  // GTP monomer
-    polymer.monomers.push_back(0);  // GTP monomer
-    polymer.n_gtp = 2;
-    
-    this->gillespie_state->polymers.push_back(polymer);
-    this->gillespie_state->n_gtp = 2;
 
     // Add reactions
     this->populate_reactions(
-        on_rate_bottom, off_rate_bottom,
-        frequency_factor,
-        gtp_reservoir,
+        addition_rate, dissociation_rate,
+        wegner_multiplier,
+        capping_rate,
+        monomer_reservoir, capper_reservoir,
+        poly_mono_fraction,
         monomer_lifetimes, lifetime_filename
     );
 }
 
-EquilibriumFilament::EquilibriumFilament() : GillespieSolver() {
-    this->gillespie_state = new GillespieState(0, 0, 0);
-    VPolymer polymer;
-    polymer.monomers.push_back(0);
-    polymer.monomers.push_back(0);
-    polymer.n_gtp = 2;
-    this->gillespie_state->polymers.push_back(polymer);
-    this->gillespie_state->n_gtp = 2;
-}
-
 void EquilibriumFilament::populate_reactions(
-    float on_rate_bottom, float off_rate_bottom,
-    float frequency_factor,
-    unsigned int gtp_reservoir,
+    float addition_rate, float dissociation_rate,
+    float wegner_multiplier,
+    float capping_rate, 
+    unsigned int monomer_reservoir, unsigned int capper_reservoir,
+    float poly_mono_fraction,
     bool monomer_lifetimes, std::string lifetime_filename
 ) {
+    float start_growth_rate = addition_rate / wegner_multiplier;
+    float end_shrinkage_rate = dissociation_rate / wegner_multiplier;
+    
+    // Nucleation only dependent on reservoir
+    std::unique_ptr<BaseRateCalulator> nucleation_rate_calculator;
+    if (poly_mono_fraction != 0.F) {
+            nucleation_rate_calculator = std::make_unique<MonomerReservoirSecondOrder>(addition_rate, poly_mono_fraction);
+    } else {
+        nucleation_rate_calculator = std::make_unique<MonomerReservoir>(addition_rate);
+    }
+    std::unique_ptr<Nucleation> nucleation = std::make_unique<Nucleation>(std::move(nucleation_rate_calculator));
+    this->add_reaction(std::move(nucleation));
+
+    // Denucleation is not added explicitely, it is handled by shrinkages
+
     // Start binding only depends on number of filaments, caps cannot attach here
     std::unique_ptr<MonomerReservoirPolymerRate> top_binding_rate = 
-        std::make_unique<MonomerReservoirPolymerRate>(on_rate_bottom * frequency_factor, frequency_factor);
+        std::make_unique<MonomerReservoirPolymerRate>(start_growth_rate);
     std::unique_ptr<StartGrowth> top_binding = 
         std::make_unique<StartGrowth>(std::move(top_binding_rate));
     this->add_reaction(std::move(top_binding));
 
-    // Start shrinkage - should always be possible unless you're a dimer
+    // Start shrinkage - should always be possible, unless you're a dimer
     std::unique_ptr<PolymerDependentRate> top_unbinding_rate = 
-        std::make_unique<PolymerDependentRate>(off_rate_bottom * frequency_factor);
+        std::make_unique<PolymerDependentRate>(dissociation_rate);
     std::unique_ptr<StartShrinkage> top_unbinding = 
         std::make_unique<StartShrinkage>(std::move(top_unbinding_rate));
     this->add_reaction(std::move(top_unbinding));
 
-    // End growth at buttom, regular reservoir-dependent reaction
+    // End growth at bottom, regular reservoir-dependent reaction
     std::unique_ptr<MonomerReservoirUncapped> bottom_binding_rate = 
-        std::make_unique<MonomerReservoirUncapped>(on_rate_bottom);
+        std::make_unique<MonomerReservoirUncapped>(addition_rate);
     std::unique_ptr<EndGrowth> bottom_binding = 
         std::make_unique<EndGrowth>(std::move(bottom_binding_rate));
     this->add_reaction(std::move(bottom_binding));
 
-    // End unbinding, this can only happen for uncapped filaments 
+    // End unbinding, this can only happen for uncapped filaments
     std::unique_ptr<UncappedEndRate> bottom_unbinding_rate = 
-        std::make_unique<UncappedEndRate>(off_rate_bottom);
-    std::unique_ptr<BottomUnbinding> bottom_unbinding = 
-        std::make_unique<BottomUnbinding>(std::move(bottom_unbinding_rate));
+        std::make_unique<UncappedEndRate>(end_shrinkage_rate);
+    // Also handle denucleation in this reaction, 
+    // since if the filament is reduced to a dimer it should be removed
+    std::unique_ptr<EqEndShrinkage> bottom_unbinding = 
+        std::make_unique<EqEndShrinkage>(std::move(bottom_unbinding_rate));
     this->add_reaction(std::move(bottom_unbinding));
+
+    // add capping if required
+    if (capping_rate) {
+        std::unique_ptr<BaseRateCalulator> capping_rate_calculator;
+        if (capper_reservoir) {
+            capping_rate_calculator = std::make_unique<CapperReservoirUncapped>(capping_rate);
+        } else {
+            capping_rate_calculator = std::make_unique<ConstantRateCalculator>(capping_rate);
+        }
+        std::unique_ptr<EndCapping> capping = std::make_unique<EndCapping>(std::move(capping_rate_calculator));
+        this->add_reaction(std::move(capping));
+    }
 }
 
 EquilibriumFilament::~EquilibriumFilament() {
