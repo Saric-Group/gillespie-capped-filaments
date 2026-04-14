@@ -1,12 +1,12 @@
 #include "equilibrium_filament.h"
 
 int MonomerReservoirPolymerRate::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
-    PolymerDependentRate::calculate_rate(gillespie_state, out_rate);
+    *out_rate = this->rate*gillespie_state->polymers.size();
     this->multiply_monomer_reservoir_rate(gillespie_state, out_rate);
     return 1;
 }
 
-int StartGrowth::react(BaseVState* gillespie_state, float* randnum) {
+int EqStartGrowth::react(BaseVState* gillespie_state, float* randnum) {
     this->p_index = 0;
     this->uncapped_counter = 0;
 
@@ -61,6 +61,7 @@ int EqEndShrinkage::react(BaseVState* gillespie_state, float* randnum) {
                 }
             }
         }
+        this->p_index++;
     }
     return 0;
 }
@@ -120,15 +121,15 @@ void EquilibriumFilament::populate_reactions(
     // Start binding only depends on number of filaments, caps cannot attach here
     std::unique_ptr<MonomerReservoirPolymerRate> top_binding_rate = 
         std::make_unique<MonomerReservoirPolymerRate>(start_growth_rate);
-    std::unique_ptr<StartGrowth> top_binding = 
-        std::make_unique<StartGrowth>(std::move(top_binding_rate));
+    std::unique_ptr<EqStartGrowth> top_binding = 
+        std::make_unique<EqStartGrowth>(std::move(top_binding_rate));
     this->add_reaction(std::move(top_binding));
 
     // Start shrinkage - should always be possible, unless you're a dimer
     std::unique_ptr<PolymerDependentRate> top_unbinding_rate = 
         std::make_unique<PolymerDependentRate>(dissociation_rate);
-    std::unique_ptr<StartShrinkage> top_unbinding = 
-        std::make_unique<StartShrinkage>(std::move(top_unbinding_rate));
+    std::unique_ptr<EqStartShrinkage> top_unbinding = 
+        std::make_unique<EqStartShrinkage>(std::move(top_unbinding_rate));
     this->add_reaction(std::move(top_unbinding));
 
     // End growth at bottom, regular reservoir-dependent reaction

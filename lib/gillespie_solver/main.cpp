@@ -401,7 +401,19 @@ int main(int argc, char* argv[]) {
         
         sv_solver->initialize_rng(rng_seed);
 
-    
+         // create printer class that prints only every once every print interval
+        sv_solver->printer = std::make_unique<PrintGillespieState>(print_interval);
+
+        if (! sv_solver->run(sim_time)) {
+            printf("Simulation failed on run.\n");
+            return 1;
+        };
+        printf("Ran multi filament simulation\n");
+        printf("Polymers: %d\n", (int)sv_solver->gillespie_state->polymers.size());
+        printf("GTP: %d\n", sv_solver->gillespie_state->n_gtp);
+        printf("GDP: %d\n", sv_solver->gillespie_state->n_gdp);
+        printf("Cappers: %d\n", sv_solver->gillespie_state->n_cappers);
+        return 0;
     } else {
         printf("Unknown run mode\n");
         return 1;

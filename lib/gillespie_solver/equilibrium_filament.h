@@ -6,18 +6,18 @@
 #include "rate_calculators.h"
 #include "reactions.h"
 
-class MonomerReservoirPolymerRate : public PolymerDependentRate, public BaseReservoirCalculator {
+class MonomerReservoirPolymerRate :  public BaseReservoirCalculator {
     public:
-        using BaseReservoirCalculator::BaseReservoirCalculator;
+        MonomerReservoirPolymerRate(float rate) : BaseReservoirCalculator(rate) {};
         int calculate_rate(BaseVState*, float*) override;
 };
 
-class StartGrowth : public BaseReaction {
+class EqStartGrowth : public BaseReaction {
     protected:
         unsigned int p_index {0};
         unsigned int uncapped_counter {0};
     public:
-        using BaseReaction::BaseReaction;
+        EqStartGrowth(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
         int react(BaseVState*, float*) override;
 };
 
@@ -25,7 +25,7 @@ class EqStartShrinkage : public BaseReaction {
     protected:
         unsigned int p_index {0};
     public:
-        using BaseReaction::BaseReaction;
+        EqStartShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
         int react(BaseVState*, float*) override;
 };
 
@@ -34,7 +34,7 @@ class EqEndShrinkage : public BaseReaction {
         unsigned int p_index {0};
         unsigned int uncapped_counter {0};
     public:
-        using BaseReaction::BaseReaction;
+        EqEndShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
         int react(BaseVState*, float*) override;
 };
 
