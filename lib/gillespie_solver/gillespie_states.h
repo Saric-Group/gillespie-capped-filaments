@@ -44,7 +44,7 @@ public:
     virtual void hydrolyse(unsigned int p_index, unsigned int m_index) = 0;
     virtual void nucleate() = 0;
     virtual void denucleate(unsigned int p_index) = 0;
-    virtual void nucleate_capped() = 0;
+    virtual void nucleate_capped(bool is_sequestration=false) = 0;
     virtual void split(unsigned int p_index, unsigned int m_index) = 0;
 };
 
@@ -152,7 +152,7 @@ public:
         this->polymers.erase(this->polymers.begin() + p_index);
     }
 
-    void nucleate_capped() {
+    void nucleate_capped(bool is_sequestration=false) override {
         this->polymers.push_back(VPolymer());
         this->polymers.back().monomers.push_back(0);
         this->polymers.back().monomers.push_back(2);
@@ -297,7 +297,7 @@ public:
     void denucleate(unsigned int p_index) override {
         // check all lifetimes for this polymer and write to file
         for (unsigned int i=0; i < this->lifetimes[p_index].size(); i++) {
-            this->last_lifetime = this->time - this->polymers[p_index].monomers[i];
+            this->last_lifetime = this->time - this->lifetimes[p_index][i];
 
             if (this->polymers[p_index].monomers[i] != 2) {
                 // only print non-capper lifetimes
@@ -313,8 +313,8 @@ public:
         GillespieState::denucleate(p_index);
     }
 
-    void nucleate_capped() {
-        GillespieState::nucleate_capped();
+    void nucleate_capped(bool is_sequestration=false) override {
+        GillespieState::nucleate_capped(is_sequestration);
         this->lifetimes.push_back(std::vector<float>());
         this->lifetimes.back().push_back(this->time);
         this->lifetimes.back().push_back(this->time);
@@ -459,13 +459,20 @@ class FRAPGillespieState : public TimedGillespieState
             this->is_fluorescent.erase(this->is_fluorescent.begin() + p_index);
         };
 
-        void nucleate_capped() override {
-            TimedGillespieState::nucleate_capped();
+        void nucleate_capped(bool is_sequestration=false) override {
+            TimedGillespieState::nucleate_capped(is_sequestration);
             this->is_fluorescent.push_back(std::vector<uint8_t>());
-            this->is_fluorescent.back().push_back(1);
-            this->is_fluorescent.back().push_back(0);
-            this->fluorescent_monomers+=1;
-            write_fluorescence();
+            if (is_sequestration) {
+                // if this is a sequestration nucleation, the monomer is not fluorescent    
+                this->is_fluorescent.back().push_back(0);
+                this->is_fluorescent.back().push_back(0);
+            } else {
+                // otherwise only the tail monomer fluoresces
+                this->is_fluorescent.back().push_back(1);
+                this->is_fluorescent.back().push_back(0);
+                this->fluorescent_monomers+=1;
+                write_fluorescence();
+            }
         };
 
         void split(unsigned int p_index, unsigned int m_index) override {

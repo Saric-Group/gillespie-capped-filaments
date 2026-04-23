@@ -150,7 +150,7 @@ int Denucleation::react(BaseVState* gillespie_state, float* randnum) {
 }
 
 int Sequestration::react(BaseVState* gillespie_state, float* randnum) {
-    gillespie_state->nucleate_capped();
+    gillespie_state->nucleate_capped(true); // mark as sequestration using true
     return 1;
 }
 

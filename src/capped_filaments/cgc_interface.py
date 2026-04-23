@@ -72,9 +72,9 @@ class CGCAnalysis:
         ])
     
     @staticmethod
-    def extract_monomers_per_frame(length_file_path: Path) -> np.ndarray[int]:
+    def extract_monomers_per_frame(length_file_path: Path, min_length: int=0) -> np.ndarray[int]:
         return np.array([
-            np.sum(lengths) if len(lengths) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
+            np.sum(lengths[lengths >= min_length]) if len(lengths[lengths >= min_length]) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
                 length_file_path
             )
         ], dtype=np.int32)
