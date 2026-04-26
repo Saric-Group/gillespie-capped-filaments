@@ -314,7 +314,9 @@ int main(int argc, char* argv[]) {
 
         unsigned int monomer_reservoir = 0;
         if (config.find("monomer_reservoir") == config.end()) {
-            printf("No monomer reservoir specified.\n");
+            printf("Equilibrium filaments require a monomer to be set, but it is set to 0.\n");
+            printf("Provide a value for 'monomer_reservoir' in input json.\n");
+            return 1;
         } else {
             printf("Monomer reservoir defined.\n");
             monomer_reservoir = config["monomer_reservoir"];
@@ -408,7 +410,7 @@ int main(int argc, char* argv[]) {
             printf("Simulation failed on run.\n");
             return 1;
         };
-        printf("Ran multi filament simulation\n");
+        printf("Ran equilibrium filament simulation\n");
         printf("Polymers: %d\n", (int)sv_solver->gillespie_state->polymers.size());
         printf("GTP: %d\n", sv_solver->gillespie_state->n_gtp);
         printf("GDP: %d\n", sv_solver->gillespie_state->n_gdp);
