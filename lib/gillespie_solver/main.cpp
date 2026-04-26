@@ -5,6 +5,7 @@ using json = nlohmann::json;
 
 # include "single_filament.h"
 # include "multi_filament.h"
+# include "equilibrium_filament.h"
 
 # include <string>
 
@@ -270,6 +271,146 @@ int main(int argc, char* argv[]) {
             return 1;
         };
         printf("Ran multi filament simulation\n");
+        printf("Polymers: %d\n", (int)sv_solver->gillespie_state->polymers.size());
+        printf("GTP: %d\n", sv_solver->gillespie_state->n_gtp);
+        printf("GDP: %d\n", sv_solver->gillespie_state->n_gdp);
+        printf("Cappers: %d\n", sv_solver->gillespie_state->n_cappers);
+        return 0;
+    } else if (run_mode == "equilibrium_filament") {
+        float addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
+        float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
+        
+        float wegner_multiplier = 10.F;
+        if (config.find("wegner_multiplier") != config.end()) {
+            wegner_multiplier = config["wegner_multiplier"];
+            printf("Wegner multiplier defined at %f\n", wegner_multiplier);
+        } else {
+            printf("No Wegner multiplier specified, using default 10.\n");
+        }
+
+        float capping_rate = 0; // fraction of cappers
+        if (config.find("capping_rate") == config.end()) {
+            printf("No capping rate specified, set to 0.\n");
+        } else {
+            printf("Capping rate defined.\n");
+            capping_rate = config["capping_rate"];
+        }
+
+        float nucleation_rate = 0.F;
+        if (config.find("nucleation_rate") == config.end()) {
+            printf("No nucleation rate specified, set to addition rate.\n");
+        } else {
+            printf("Nucleation rate defined.\n");
+            nucleation_rate = config["nucleation_rate"];
+        }
+
+        float denucleation_rate = 0.F;
+        if (config.find("denucleation_rate") == config.end()) {
+            printf("No denucleation rate specified, set dissociation rate.\n");
+        } else {
+            printf("Denucleation rate defined.\n");
+            denucleation_rate = config["denucleation_rate"];
+        }
+
+        unsigned int monomer_reservoir = 0;
+        if (config.find("monomer_reservoir") == config.end()) {
+            printf("Equilibrium filaments require a monomer to be set, but it is set to 0.\n");
+            printf("Provide a value for 'monomer_reservoir' in input json.\n");
+            return 1;
+        } else {
+            printf("Monomer reservoir defined.\n");
+            monomer_reservoir = config["monomer_reservoir"];
+        }
+
+        float poly_mono_fraction = 0.F;
+        if (config.find("poly_mono_fraction") == config.end()) {
+            printf("No polymer to monomer fraction specified, using first order nucleation.\n");
+        } else {
+            poly_mono_fraction = config["poly_mono_fraction"];
+            printf("Second order nucleation defined using polymer to monomer fraction %f\n", poly_mono_fraction);
+        }
+
+        unsigned int capper_reservoir = 0;
+        if (config.find("capper_reservoir") == config.end()) {
+            printf("No capper reservoir specified.\n");
+        } else {
+            printf("Capper reservoir defined.\n");
+            capper_reservoir = config["capper_reservoir"];
+        }
+
+        int rng_seed = 123;
+        if (config.find("rng_seed") != config.end()) {
+            rng_seed = config["rng_seed"];
+        } else {
+            printf("No RNG seed specified, using 123.\n");
+        }
+
+        float print_interval = 0.F;
+        if (config.find("print_interval") == config.end()) {
+            printf("No print interval specified, set to print every step\n");
+        } else {
+            printf("Print interval defined.\n");
+            print_interval = config["print_interval"];
+        }
+
+        float frap_time = 0.F;
+        if (config.find("frap_time") != config.end()) {
+            frap_time = config["frap_time"];
+            printf("FRAP time defined at %f\n", frap_time);
+        }
+
+        bool monomer_lifetimes = false;
+        if (config.find("monomer_lifetimes") != config.end()) {
+            monomer_lifetimes = config["monomer_lifetimes"];
+        }
+        if (monomer_lifetimes) {
+            printf("Tracking monomer lifetimes.\n");
+        } else {
+            printf("No tracking of monomer lifetimes.\n");
+        }
+
+        std::string lifetime_filename = "gillespie_monomer_lifetimes.bin";
+        if (config.find("lifetime_filename") != config.end()) {
+            printf("Lifetime filename specified.\n");
+            lifetime_filename = config["lifetime_filename"];
+        } else {
+            printf("No lifetime filename specified, using default 'gillespie_monomer_lifetimes.bin'.\n");
+        }
+
+        float sim_time = config["sim_time"];
+        
+        EquilibriumFilament *sv_solver;
+        if (frap_time > 0.F) {
+            sv_solver = new EquilibriumFilamentFRAP(
+                addition_rate, dissociation_rate,
+                wegner_multiplier,
+                capping_rate,
+                monomer_reservoir, capper_reservoir,
+                poly_mono_fraction,
+                monomer_lifetimes, lifetime_filename,
+                frap_time
+            );
+        } else {
+            sv_solver = new EquilibriumFilament(
+                addition_rate, dissociation_rate,
+                wegner_multiplier,
+                capping_rate,
+                monomer_reservoir, capper_reservoir,
+                poly_mono_fraction,
+                monomer_lifetimes, lifetime_filename
+            );
+        }
+        
+        sv_solver->initialize_rng(rng_seed);
+
+         // create printer class that prints only every once every print interval
+        sv_solver->printer = std::make_unique<PrintGillespieState>(print_interval);
+
+        if (! sv_solver->run(sim_time)) {
+            printf("Simulation failed on run.\n");
+            return 1;
+        };
+        printf("Ran equilibrium filament simulation\n");
         printf("Polymers: %d\n", (int)sv_solver->gillespie_state->polymers.size());
         printf("GTP: %d\n", sv_solver->gillespie_state->n_gtp);
         printf("GDP: %d\n", sv_solver->gillespie_state->n_gdp);

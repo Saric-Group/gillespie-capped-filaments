@@ -72,9 +72,9 @@ class CGCAnalysis:
         ])
     
     @staticmethod
-    def extract_monomers_per_frame(length_file_path: Path) -> np.ndarray[int]:
+    def extract_monomers_per_frame(length_file_path: Path, min_length: int=0) -> np.ndarray[int]:
         return np.array([
-            np.sum(lengths) if len(lengths) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
+            np.sum(lengths[lengths >= min_length]) if len(lengths[lengths >= min_length]) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
                 length_file_path
             )
         ], dtype=np.int32)
@@ -139,26 +139,57 @@ class MultiFilamentParameters:
     dissociation_rate: float
     sim_time: float
     
-    capping_rate: float = None
-    nucleation_rate: float = None
-    denucleation_rate: float = None
+    capping_rate: None |float = None
+    nucleation_rate: None |float = None
+    denucleation_rate: None |float = None
 
-    monomer_reservoir: int = None
-    capper_reservoir: float = None
-    poly_mono_fraction: float = None
-    sequestration_rate: float = None
-    splitting_rate: float = None
-    gtp_reservoir: int = None
-    gtp_recovery_rate: float = None
+    monomer_reservoir: None |int = None
+    capper_reservoir: None |float = None
+    poly_mono_fraction: None |float = None
+    sequestration_rate: None |float = None
+    splitting_rate: None |float = None
+    gtp_reservoir: None |int = None
+    gtp_recovery_rate: None |float = None
 
-    rng_seed: int = None
-    print_interval: float = None
-    monomer_lifetimes: bool = None
-    lifetime_filename: str = None
+    rng_seed: None |int = None
+    print_interval: None |float = None
+    monomer_lifetimes: None |bool = None
+    lifetime_filename: None |str = None
+    frap_time: None | float = None
 
     run_mode: str = 'multi_filament'
 
-    frap_time: float = None
+    def to_dict(self):
+        return {k: v for k, v in asdict(self).items() if v is not None}
+    
+    @classmethod
+    def from_file(cls, file_path: Path):
+        with open(file_path, 'r') as file:
+            param_dict = json.load(file)
+        
+        return cls(**param_dict)
+
+@dataclass
+class EquilibriumFilamentParameters:
+    addition_rate: float
+    dissociation_rate: float
+    monomer_reservoir: int
+    sim_time: float
+
+    wegner_multiplier: None | float = None # mult between on-rates on growing/shrinking end
+    capping_rate: None | float = None # deactivates capping if not set or 0.
+    nucleation_rate: None | float = None # automatically sets to addition rate if not set
+    denucleation_rate: None | float = None # sets to dissociation rate automatically
+    poly_mono_fraction: None | float = None # uses first order nucleation if no multiplicative factor is given
+    capper_reservoir: None | int = None
+
+    rng_seed: None | int = None
+    print_interval: None | float = None
+    monomer_lifetimes: None | bool = None
+    lifetime_filename: None | str = None
+    frap_time: None | float = None
+
+    run_mode: str = 'equilibrium_filament'
 
     def to_dict(self):
         return {k: v for k, v in asdict(self).items() if v is not None}

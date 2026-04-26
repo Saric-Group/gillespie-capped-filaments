@@ -1,5 +1,6 @@
 add_library(
     GillespieSolver
+    equilibrium_filament.cpp
     gillespie_solver.cpp
     gillespie_states.cpp
     multi_filament.cpp

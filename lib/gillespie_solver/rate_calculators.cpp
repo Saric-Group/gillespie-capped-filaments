@@ -75,6 +75,11 @@ int GTPReservoir::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
 }
 
 int MonomerReservoir::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
+    if (gillespie_state->monomer_reservoir - (gillespie_state->n_gdp + gillespie_state->n_gtp) == 1) {
+        // special case in second order nucleation, where nucleating here would cause an underflow in the monomer reservoir, so we set the rate to zero instead of a negative number
+        *out_rate = 0.F;
+        return 1;
+    }
     *out_rate = this->rate;
     this->multiply_monomer_reservoir_rate(gillespie_state, out_rate);
     return 1;
@@ -101,6 +106,11 @@ int CapperGTPReservoir::calculate_rate(BaseVState* gillespie_state, float* out_r
 }
 
 int MonomerReservoirSecondOrder::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
+    if (gillespie_state->monomer_reservoir - (gillespie_state->n_gdp + gillespie_state->n_gtp) == 1) {
+        // special case in second order nucleation, where nucleating here would cause an underflow in the monomer reservoir, so we set the rate to zero instead of a negative number
+        *out_rate = 0.F;
+        return 1;
+    }
     *out_rate = this->rate * (float)(gillespie_state->monomer_reservoir - (gillespie_state->n_gdp + gillespie_state->n_gtp)) * this->poly_mono_fraction_rec;
     this->multiply_monomer_reservoir_rate(gillespie_state, out_rate);
     return 1;
