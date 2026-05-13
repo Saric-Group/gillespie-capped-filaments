@@ -4,6 +4,7 @@ from pathlib import Path
 import ctypes
 
 import numpy as np
+import pandas as pd
 
 class CGCAnalysis:
     def __init__(self):
@@ -219,3 +220,191 @@ class EquilibriumFilamentParameters:
             param_dict = json.load(file)
         
         return cls(**param_dict)
+
+class AnalysisDirective:
+    def __init__(
+        self,
+        name: str, analysis_function: callable,
+        result = None, recalculate: bool = False, save: bool = True,
+        **kwargs
+    ):
+        self.name = name
+        self.analysis_function = analysis_function
+        self.result = result
+        self.recalculate = recalculate
+        self.save = save
+        self.func_kwargs = kwargs
+        save: bool = True
+
+    def __setattr__(self, name, value):
+        if name in self.func_kwargs:
+            self.func_kwargs[name] = value
+        else:
+            super().__setattr__(name, value)
+
+    def __getattr__(self, name):
+        if name in self.func_kwargs:
+            return self.func_kwargs[name]
+        else:
+            return super().__getattribute__(name)
+class BaseRunProcessor:
+    def __init__(self):
+        self._directives: dict[str, AnalysisDirective] = {}
+
+    def add_directive(self, directive: AnalysisDirective | None, *args, **kwargs):
+        if directive is None:
+            directive = AnalysisDirective(*args, **kwargs)
+
+        if directive.name not in self._directives.keys():
+            self._directives[directive.name] = directive
+        else:
+            raise AttributeError(f"Directive with name {directive.name} already exists.")
+
+    def add_result(self, name: str, result):
+        directive = AnalysisDirective(
+            name=name, analysis_function=None,
+            result=result, recalculate=False, save=True
+        )
+
+        self.add_directive(directive)
+
+    def __getattr__(self, name):
+        '''Attribute getter.
+        
+        Check first if we are looking for a result from within directives, if yes get it from there.
+        If not, simply look within self for that attribute.
+        '''
+        if name in self._directives:
+            result = self._directives[name].result
+            if result is not None:
+                return result
+            else:
+                raise AttributeError(f"Result for {name} has not been calculated yet.")
+        else:
+            return super().__getattribute__(name)
+
+    def __setattr__(self, name, value):
+        if name in self._directives:
+            self._directives[name].result = value
+        else:
+            super().__setattr__(name, value)
+
+    def _process_directives(self, run_directory: Path, saveflag: bool | None = None):
+        """Process the directives in self.directives.
+
+        Make sure directives are marked to be recalculated or empty, otherwise they are should have been loaded.
+        saveflag allows for switching between processing all directives or only those that are marked to be saved.
+        Applies since this function is used twice, once after loading and before saving and once more after loading.
+
+        Args:
+            run_directory (Path): Target directory path.
+            saveflag (bool | None, optional): switching between processing all directives or only those that are marked to be saved. Defaults to None.
+
+        Raises:
+            ValueError: For directives that are instructed to be loaded but don't have defined analysis functions.
+        """
+        for directive in self._directives.values():
+            # run if it should be reculcated or if it is empty
+            # also check if we want to run this right now, determined by saveflag
+            if (
+                (directive.recalculate or (directive.result is None)) and 
+                ((saveflag and directive.save) or (saveflag is None))
+            ):
+                if directive.analysis_function is None:
+                    raise ValueError(f"Directive {directive.name} has no analysis function defined.")
+
+                print(f"Calculating {directive.name}...")
+                directive.result = directive.analysis_function(run_directory, **directive.func_kwargs)
+
+    def load_result_file(self, file_path: Path):
+        directory_results = pd.read_pickle(file_path)
+        
+        for name, result in directory_results.items():
+            if name in self._directives:
+                self._directives[name].result = result
+            else:
+                print(f"Warning: Result {name} not found in defined directives.")
+                self.add_directive(
+                    AnalysisDirective(name=name, analysis_function=None, result=result, recalculate=False)
+                )
+
+    def load_params(self, param_file_path: Path):
+        with open(param_file_path, 'r') as file:
+            param_dict = json.load(file)
+        
+        for param_name, param_value in param_dict.items():
+            self.add_result(param_name, param_value)
+    
+    def process_directory(self, run_directory: Path, result_file_name: str = 'results_dataframe.pkl', param_file_name: str = 'cgc_input.json'):
+        results_file_path = run_directory / result_file_name
+        param_file_path = run_directory / param_file_name
+
+        print(f"Loading parameters from {param_file_path}...")
+        self.load_params(param_file_path)
+
+        if results_file_path.exists():
+            print(f"Loading results from {results_file_path}...")
+            self.load_result_file(results_file_path)
+
+        self._process_directives(run_directory, saveflag=True)
+
+        print(f"Saving results to {results_file_path}...")
+        results_df = pd.DataFrame({name: directive.result for name, directive in self._directives.items()}, index=[0])
+        results_df.to_pickle(results_file_path)
+
+        self._process_directives(run_directory, saveflag=False)
+
+        return results_df
+
+class MultiFilamentProcessor(BaseRunProcessor):
+    def __init__(self):
+        super().__init__()
+
+        self.add_directive(
+            'mean_vis_monomers',
+            self._monomer_statistics,
+            save=True, recalculate=False,
+            min_length=4
+        )
+
+        self.add_directive(
+            'effective_rates',
+            self._gtpase_activity,
+            save=True, recalculate=False,
+
+        )
+
+    def _monomer_statistics(self, run_directory: Path, min_length: int = 0):
+        length_file_path = run_directory / 'gillespie_lengths.bin'
+        
+        self.mean_vis_monomers = np.mean(CGCAnalysis.extract_monomers_per_frame(length_file_path, min_length=min_length))
+        polymer_counts = CGCAnalysis.extract_polymer_counts(length_file_path)
+        self.add_result('mean_polymer_count', np.mean(polymer_counts))
+        self.add_result('std_polymer_count', np.std(polymer_counts))
+        self.add_result('mean_length', CGCAnalysis.extract_mean_length(length_file_path))
+
+        extended_lengths = CGCAnalysis.load_length_file(length_file_path)
+        print(f"Number of frames for length binning: {len(extended_lengths)}")
+        flat_lengths = np.array(
+            [polymer_length for polymers in extended_lengths for polymer_length in polymers]
+        ).astype(int) # this flattens the list of list, since there is only one filament
+
+        max_length = np.max(flat_lengths)
+
+        self.add_result('polymer_bins', np.arange(-0.5, max(polymer_counts)+0.5))
+        polymer_hist, _ = np.histogram(polymer_counts, bins=self.polymer_bins, density=True)
+        self.add_result('polymer_hist', polymer_hist)
+
+        self.add_result('length_bin_edges', np.arange(-0.5, max_length+0.5))
+        length_hist, _ = np.histogram(flat_lengths, bins=self.length_bin_edges, density=True)
+        self.add_result('length_hist', length_hist)
+
+        self.add_result('mean_length', np.mean(flat_lengths))
+        self.add_result('std_length', np.std(flat_lengths))
+
+    def _gtpase_activity(self, run_directory: Path, n_last=None):
+        timesteps_path = run_directory / 'timestep.bin'
+        reactions_path = run_directory / 'processes.bin'
+
+        effective_rates = CGCAnalysis.gtpase_activity(timesteps_path, reactions_path, n_last=n_last)
+        self.effective_rates = effective_rates
