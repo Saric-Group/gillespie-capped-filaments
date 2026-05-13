@@ -13,9 +13,11 @@ def main():
         log_dir.mkdir()
 
     dissociation_rate = 1. # make dissociation rate time unit
+    
     monomer_reservoir = 2000
+    capper_fractions = logspace(-6, 0, 7, base=2)
+    capper_fractions = append([0.], capper_fractions)
 
-    capper_fractions = append([0.], logspace(-10, -3, 8, base=2))
     addition_rates = logspace(0, 3, 7, base=10)
 
     mf_params = EquilibriumFilamentParameters(
