@@ -1,6 +1,8 @@
 name: capped_filaments
 channels:
   - conda-forge
+  - bioconda
+  - nodefaults
 dependencies:
   - matplotlib
   - numpy
@@ -9,3 +11,4 @@ dependencies:
   - ipykernel
   - nlohmann_json
   - bayesian-optimization
+  - bioconda::snakemake
