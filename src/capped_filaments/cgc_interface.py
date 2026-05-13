@@ -114,6 +114,25 @@ class CGCAnalysis:
         print(f"Progress: {current_step:.2f} / {max_time:.2f} ({(current_step/max_time)*100:.2f}%)")
         print(f"Mean step time: {mean_step:.2f} seconds")
     
+    @staticmethod
+    def gtpase_activity(timesteps_path: Path, reactions_path: Path, n_last=None):
+        dts = CGCAnalysis._get_timestep_mmap(timesteps_path)
+        reactions = CGCAnalysis._get_process_mmap(reactions_path)
+
+        if n_last is not None:
+            dts = dts[-n_last:]
+            reactions = reactions[-n_last:]
+        
+        n_reactions = np.max(reactions)+1
+        effective_rates = np.zeros(n_reactions, dtype=np.float64)
+        for reaction_index in range(n_reactions):
+            effective_rates[reaction_index] = 1/np.mean(
+                np.diff(np.cumsum(
+                    dts
+                )[reactions == reaction_index]
+            ))
+        
+        return effective_rates
 @dataclass
 class SingleFilamentParameters:
     hydrolysis_rate: float
