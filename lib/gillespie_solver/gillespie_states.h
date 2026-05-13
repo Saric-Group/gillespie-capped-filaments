@@ -34,7 +34,7 @@ public:
     std::vector<VPolymer> polymers;
 
     virtual ~BaseVState() = default;
-    void finish(){};
+    virtual void finish(){};
 
     virtual void grow_end(unsigned int p_index) = 0;
     virtual void grow_start(unsigned int p_index) = 0;
@@ -239,7 +239,7 @@ public:
         this->lifetime_file = std::ofstream(lifetime_filename, std::ios::binary);
     };
 
-    void finish() {
+    void finish() override {
         this->lifetime_file.flush();
         this->lifetime_file.close();
     };
@@ -357,7 +357,7 @@ class FRAPGillespieState : public TimedGillespieState
         std::ofstream frap_file, frap_times_file;
 
         FRAPGillespieState(std::string lifetime_filename) : TimedGillespieState(lifetime_filename) {
-            this->frap_file = std::ofstream("gillespie_frap_fluorescence.bin", std::ios::binary);
+            this->frap_file = std::ofstream("gillespie_frap.bin", std::ios::binary);
             this->frap_times_file = std::ofstream("gillespie_frap_times.bin", std::ios::binary);
         };
         
@@ -371,7 +371,7 @@ class FRAPGillespieState : public TimedGillespieState
             this->frap_times_file = std::ofstream("gillespie_frap_times.bin", std::ios::binary);
         };
 
-        void finish() {
+        void finish() override {
             TimedGillespieState::finish();
             this->frap_file.flush();
             this->frap_file.close();
@@ -463,7 +463,7 @@ class FRAPGillespieState : public TimedGillespieState
             TimedGillespieState::nucleate_capped(is_sequestration);
             this->is_fluorescent.push_back(std::vector<uint8_t>());
             if (is_sequestration) {
-                // if this is a sequestration nucleation, the monomer is not fluorescent    
+                // if this is a sequestration nucleation, the monomer is not fluorescent
                 this->is_fluorescent.back().push_back(0);
                 this->is_fluorescent.back().push_back(0);
             } else {

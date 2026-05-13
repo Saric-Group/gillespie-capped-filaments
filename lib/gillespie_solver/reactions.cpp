@@ -139,7 +139,7 @@ int Denucleation::react(BaseVState* gillespie_state, float* randnum) {
             this->lentwo_polymer_counter++;
             if (*randnum < this->lentwo_polymer_counter) {
                 gillespie_state->denucleate(this->p_index);
-                gillespie_state->dehydrolysed_gtp+=2;
+                // gillespie_state->dehydrolysed_gtp+=2;
                 return 1;
             }
         }
