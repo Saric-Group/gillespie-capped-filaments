@@ -8,3 +8,4 @@ dependencies:
   - python
   - ipykernel
   - nlohmann_json
+  - bayesian-optimization
