@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import ctypes
 
+import click
 import numpy as np
 import pandas as pd
 
@@ -116,7 +117,23 @@ class CGCAnalysis:
         print(f"Mean step time: {mean_step:.2f} seconds")
     
     @staticmethod
-    def gtpase_activity(timesteps_path: Path, reactions_path: Path, n_last=None):
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d',
+        type=click.Path(exists=True, file_okay=False),
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True,
+        default=True,
+        help='Dump results to a CSV file.'
+    )
+    def calculate_effective_rates(run_directory: Path, n_last=None, dump: bool = False):
+        run_directory = Path(run_directory)
+
+        timesteps_path = run_directory / 'gillespie_timesteps.bin'
+        reactions_path = run_directory / 'gillespie_process.bin'
         dts = CGCAnalysis._get_timestep_mmap(timesteps_path)
         reactions = CGCAnalysis._get_process_mmap(reactions_path)
 
@@ -133,7 +150,211 @@ class CGCAnalysis:
                 )[reactions == reaction_index]
             ))
         
+        if dump:
+            eval_dir = run_directory / 'evaluations'
+            if not eval_dir.exists():
+                eval_dir.mkdir(exist_ok=True)
+            np.savetxt(
+                eval_dir / 'effective_rates.csv',
+                effective_rates, delimiter=',', header='effective_rates', comments=''
+            )
+        
         return effective_rates
+
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d', 
+        type=click.Path(exists=True, file_okay=False), 
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'vis_polymer_min_length', '--vis_polymer_min_length', '-vpm',
+        type=int,
+        default=2,
+        help='Minimum length of polymer when visible.'
+    )
+    @click.option(
+        'vis_monomer_min_length', '--vis_monomer_min_length', '-vmm',
+        type=int,
+        default=2,
+        help='Minimum length of visible polymers for counting monomers.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True, default=True,
+        help='Dump results to a JSON file.'
+    )
+    def calculate_statistics(run_directory: Path, vis_polymer_min_length: int = 2, vis_monomer_min_length: int = 2, dump: bool = False):
+        run_directory = Path(run_directory)
+
+        length_file_path = run_directory / 'gillespie_lengths.bin'
+        count_per_frame = CGCAnalysis.extract_polymer_counts(length_file_path)
+        mean_polymer_count = np.mean(count_per_frame)
+        std_polymer_count = np.std(count_per_frame)
+        mean_vis_monomers = np.mean(CGCAnalysis.extract_monomers_per_frame(length_file_path, min_length=vis_monomer_min_length))
+        mean_length = CGCAnalysis.extract_mean_length(length_file_path)
+        mean_vis_length = CGCAnalysis.extract_mean_length(length_file_path, min_length=vis_polymer_min_length)
+
+        results_dict = {
+            'mean_polymer_count': mean_polymer_count,
+            'std_polymer_count': std_polymer_count,
+            'mean_length': mean_length,
+            'mean_vis_monomers': mean_vis_monomers,
+            'mean_vis_length': mean_vis_length
+        }
+        
+        if dump:
+            eval_dir = run_directory / 'evaluations'
+            if not eval_dir.exists():
+                eval_dir.mkdir(exist_ok=True)
+            with open(eval_dir / 'statistics.json', 'w') as file:
+                json.dump(results_dict, file, indent=4)
+
+        return results_dict
+
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d', 
+        type=click.Path(exists=True, file_okay=False), 
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'verbose', '--verbose', '-v',
+        is_flag=True,
+        help='Print verbose output.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True,
+        default=True,
+        help='Dump results to CSV files.'
+    )
+    def calculate_mf_distributions(run_directory: Path, verbose: bool = False, dump: bool = False):
+        run_directory = Path(run_directory)
+        length_file_path = run_directory / 'gillespie_lengths.bin'
+        extended_lengths = CGCAnalysis.load_length_file(length_file_path)
+        count_per_frame = CGCAnalysis.extract_polymer_counts(length_file_path)
+
+        if verbose:
+            click.echo(f"Number of frames for length binning: {len(extended_lengths)}")
+    
+        flat_lengths = np.array(
+            [polymer_length for polymers in extended_lengths for polymer_length in polymers]
+        ).astype(int) # this flattens the list of list, since there is only one filament
+
+        max_length = np.max(flat_lengths)
+
+        polymer_bin_edges = np.arange(-0.5, max(count_per_frame)+0.5)
+        polymer_hist, _ = np.histogram(count_per_frame, bins=polymer_bin_edges, density=True)
+
+        length_bin_edges = np.arange(-0.5, max_length+0.5)
+        length_hist, _ = np.histogram(flat_lengths, bins=length_bin_edges, density=True)
+
+        if dump:
+            eval_dir = run_directory / 'evaluations'
+            if not eval_dir.exists():
+                eval_dir.mkdir(exist_ok=True)
+            np.savetxt(
+                eval_dir / 'polymer_bin_edges.csv',
+                polymer_bin_edges, delimiter=',', header='polymer_bin_edges', comments=''
+            )
+            np.savetxt(
+                eval_dir / 'polymer_hist.csv',
+                polymer_hist, delimiter=',', header='polymer_count_probability', comments=''
+            )
+            np.savetxt(
+                eval_dir / 'length_bin_edges.csv',
+                length_bin_edges, delimiter=',', header='length_bin_edges', comments=''
+            )
+            np.savetxt(
+                eval_dir / 'length_hist.csv',
+                length_hist, delimiter=',', header='length_probability', comments=''
+            )
+
+        return polymer_bin_edges, polymer_hist, length_bin_edges, length_hist
+
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d',
+        type=click.Path(exists=True, file_okay=False),
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'verbose', '--verbose', '-v',
+        is_flag=True,
+        help='Print verbose output.'
+    )
+    @click.option(
+        'pre_frap_bins', '--pre_frap_bins', '-b',
+        type=click.INT,
+        default=100,
+        help='Number of bins to consider before each FRAP event.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True,
+        help='Dump results to CSV files.'
+    )
+    def evaluate_frap(run_directory: Path, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = False):
+        run_directory = Path(run_directory)
+
+        if frap_time is None:
+            parameters = json.load((run_directory / 'cgc_input.json').open('r'))
+            if 'frap_time' not in parameters.keys():
+                raise ValueError("frap_time not provided as argument and not found in parameters.")
+            frap_time = parameters['frap_time']
+            if verbose:
+                click.echo(f"Using frap_time from parameters: {frap_time}")
+
+        fluorescence_mmap = np.memmap(run_directory / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
+        fluorescence_times_mmap = np.memmap(run_directory / "gillespie_frap_times.bin", mode='r', dtype=ctypes.c_longdouble)
+
+        n_fraps: int = 0
+        last_frap_time: float = 0.
+        find_recovery_index: bool = False
+        frap_times = []
+        half_recovery_times = []
+        for ii_value in range(fluorescence_mmap.shape[0]):
+            time = fluorescence_times_mmap[ii_value]
+            fluorescences = fluorescence_mmap[ii_value]
+
+            if fluorescences == 0 and time - last_frap_time >= frap_time and not find_recovery_index: # frap event found
+                pre_frap = np.mean(fluorescence_mmap[ii_value-pre_frap_bins:ii_value])
+                n_fraps += 1
+                last_frap_time = time
+                find_recovery_index = True
+            elif find_recovery_index:
+                if fluorescences >= pre_frap/2.: # has recovered half the fluorescence
+                    recovery_time = time - last_frap_time
+                    half_recovery_times.append(float(recovery_time))
+                    frap_times.append(float(last_frap_time))
+                    find_recovery_index = False
+            else:
+                continue
+
+        if verbose:
+            click.echo(f"Found {n_fraps} FRAP events at {frap_times}")
+            click.echo(f"Half recovery times: {half_recovery_times}")
+
+        frap_times = np.asarray(frap_times)
+        half_recovery_times = np.asarray(half_recovery_times)
+
+        if dump:
+            eval_dir = run_directory / 'evaluations'
+            if not eval_dir.exists():
+                eval_dir.mkdir(exist_ok=True)
+            with open(eval_dir / 'half_recovery_times.csv', 'w') as f:
+                np.savetxt(f,
+                    np.column_stack((frap_times, half_recovery_times)), 
+                    delimiter=',', header='frap_time,half_recovery_time', 
+                    comments=''
+                )
+
+        return frap_times, half_recovery_times
+
 @dataclass
 class SingleFilamentParameters:
     hydrolysis_rate: float
@@ -408,3 +629,12 @@ class MultiFilamentProcessor(BaseRunProcessor):
 
         effective_rates = CGCAnalysis.gtpase_activity(timesteps_path, reactions_path, n_last=n_last)
         self.effective_rates = effective_rates
+
+@click.group()
+def cli():
+    """CGC Filaments CLI."""
+
+cli.add_command(CGCAnalysis.calculate_effective_rates)
+cli.add_command(CGCAnalysis.calculate_statistics)
+cli.add_command(CGCAnalysis.calculate_mf_distributions)
+cli.add_command(CGCAnalysis.evaluate_frap)

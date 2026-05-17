@@ -13,3 +13,6 @@ authors = [
 [tool.setuptools]
 packages = ["capped_filaments"]
 package-dir = {"" = "src"}
+
+[project.scripts]
+cgc_interface = "capped_filaments.cgc_interface:cli"

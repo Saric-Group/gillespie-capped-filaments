@@ -29,5 +29,7 @@ settings.json
 **/experiments/**/*.json
 **/experiments/**/*.txt
 **/experiments/**/logs/*
+**/experiments/**/evaluations/*.csv
+**/experiments/**/evaluations/*.json
 data/*
 notebooks/*.csv

@@ -10,5 +10,6 @@ dependencies:
   - python
   - ipykernel
   - nlohmann_json
-  - bayesian-optimization
+  - bayesian-optimization<3.0
   - bioconda::snakemake
+  - bioconda::snakemake-executor-plugin-slurm
