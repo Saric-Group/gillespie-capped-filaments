@@ -12,4 +12,7 @@ dependencies:
   - nlohmann_json
   - bayesian-optimization<3.0
   - bioconda::snakemake
-  - bioconda::snakemake-executor-plugin-slurm
+  - pip
+  - pip: # there is some package mismatch in conda, install via pip
+    - snakemake-executor-plugin-slurm>=2.6.1,<2.7.0
+    - snakemake-executor-plugin-slurm-jobstep>=0.6.0,<0.7.0

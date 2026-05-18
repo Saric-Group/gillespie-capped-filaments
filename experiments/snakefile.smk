@@ -14,11 +14,13 @@ checkpoint make_experiment_directories:
         "{experiment}/write_inputs.py"
     output:
         "{experiment}/created.txt"
+    log:
+        "logs/{experiment}/make_experiment_directories.log" 
     threads: 1
     resources:
         mem_mb=2000
     shell:
-        "touch {output}; python {input} > {output}"
+        "touch {output}; python {input} > {log} 2>&1"
 
 def expected_outputs(wildcards):
     """Run the checkpoint to generate run directories and return
@@ -69,14 +71,13 @@ rule statistics:
     output:
         "mf_{experiment}/{run_directory}/evaluations/statistics.json"
     log:
-        "logs/{experiment}/{run_directory}_statistics.log"
-    group: "analysis"
+        "logs/mf_{experiment}/{run_directory}_statistics.log"
+    # group: "analysis"
     threads: 1
     resources:
         mem_mb=10000
     shell:
         "cgc_interface calculate-statistics -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1"
-
 
 
 rule distributions:
@@ -89,8 +90,8 @@ rule distributions:
         "mf_{experiment}/{run_directory}/evaluations/length_bin_edges.csv",
         "mf_{experiment}/{run_directory}/evaluations/length_hist.csv"
     log:
-        "logs/{experiment}/{run_directory}_distributions.log"
-    group: "analysis"
+        "logs/mf_{experiment}/{run_directory}_distributions.log"
+    # group: "analysis"
     threads: 1
     resources:
         mem_mb=10000
@@ -106,8 +107,8 @@ rule effective_rates:
     output:
         "mf_{experiment}/{run_directory}/evaluations/effective_rates.csv"
     log:
-        "logs/{experiment}/{run_directory}_effective_rates.log"
-    group: "analysis"
+        "logs/mf_{experiment}/{run_directory}_effective_rates.log"
+    # group: "analysis"
     threads: 1
     resources:
         mem_mb=10000
@@ -123,8 +124,8 @@ rule evaluate_frap:
     output:
         "mf_{experiment}/{run_directory}/evaluations/half_recovery_times.csv"
     log:
-        "logs/{experiment}/{run_directory}_evaluate_frap.log"
-    group: "analysis"
+        "logs/mf_{experiment}/{run_directory}_evaluate_frap.log"
+    # group: "analysis"
     threads: 1
     resources:
         mem_mb=10000
@@ -144,11 +145,14 @@ rule finish_all:
         "mf_{experiment}/{run_directory}/evaluations/half_recovery_times.csv"
     output:
         "mf_{experiment}/{run_directory}/finished/finished.txt"
+    log:
+        "logs/mf_{experiment}/{run_directory}_finish_all.log"
+    threads: 1
     resources:
-        max_runtime=1, # minute to move files and create finished.txt
-        mem_mb=100
+        max_runtime=10, # minute to move files and create finished.txt
+        mem_mb=2000
     shell:
-        "mkdir -p mf_{wildcards.experiment}/{wildcards.run_directory}/finished; touch {output}"
+        "mkdir -pv mf_{wildcards.experiment}/{wildcards.run_directory}/finished && touch {output}"
 
 rule finish_experiment:
     input:
