@@ -1,0 +1,11 @@
+default-resources:
+    slurm_partition: "defaultp"
+    mem_mb_per_cpu: 2000
+    runtime: 1440 # in minutes a day
+    max_runtime: 1440 # in minutes a day
+    max_nodes: 8
+    max_jobs_per_node: 2
+    max_threads: 1
+use-conda: false
+latency-wait: 60
+executor: slurm

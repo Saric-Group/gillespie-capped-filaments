@@ -33,3 +33,6 @@ settings.json
 **/experiments/**/evaluations/*.json
 data/*
 notebooks/*.csv
+
+# snakemake
+**/.snakemake/

@@ -2,6 +2,8 @@ rule all:
     # for now, this will create experiment directories and run all
     input:
         config['experiment_directory'] + "/all_finished.txt"
+    conda:
+        "../environment.yml"        
 
 checkpoint make_experiment_directories:
     # this is a checkpoint because it creates the run directories for each experiment
@@ -55,7 +57,8 @@ rule run_single_multifilament:
         change_dir = "mf_{experiment}/{run_directory}"
     threads: 1
     resources:
-        mem_mb=1000
+        max_runtime=1440, # in minutes, a day
+        mem_mb=2000
     shell:
         "cd {params.change_dir}; ../../../build/cgcfilaments -in cgc_input.json"
 
@@ -92,7 +95,7 @@ rule distributions:
     resources:
         mem_mb=10000
     conda:
-        "capped_filaments"
+        "../environment.yml"
     shell:
         "cgc_interface calculate-mf-distributions -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1"
 
@@ -109,7 +112,7 @@ rule effective_rates:
     resources:
         mem_mb=10000
     conda:
-        "capped_filaments"
+        "../environment.yml"
     shell:
         "cgc_interface calculate-effective-rates -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1"
 
@@ -126,9 +129,9 @@ rule evaluate_frap:
     resources:
         mem_mb=10000
     conda:
-        "capped_filaments"
+        "../environment.yml"
     shell:
-        "cgc_interface evaluate-frap -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1"
+        "cgc_interface evaluate-frap -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1"
 
 rule finish_all:
     input:
@@ -141,6 +144,9 @@ rule finish_all:
         "mf_{experiment}/{run_directory}/evaluations/half_recovery_times.csv"
     output:
         "mf_{experiment}/{run_directory}/finished/finished.txt"
+    resources:
+        max_runtime=1, # minute to move files and create finished.txt
+        mem_mb=100
     shell:
         "mkdir -p mf_{wildcards.experiment}/{wildcards.run_directory}/finished; touch {output}"
 
@@ -149,5 +155,10 @@ rule finish_experiment:
         expected_outputs
     output:
         "{experiment}/all_finished.txt"
+    conda:
+        "../environment.yml"
+    resources:
+        max_runtime=1, # aggregation should not take long
+        mem_mb=100
     shell:
         "touch {output}"
