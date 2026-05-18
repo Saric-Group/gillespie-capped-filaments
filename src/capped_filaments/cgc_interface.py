@@ -296,6 +296,7 @@ class CGCAnalysis:
     @click.option(
         'dump', '--dump', '-D',
         is_flag=True,
+        default=True,
         help='Dump results to CSV files.'
     )
     def evaluate_frap(run_directory: Path, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = False):
