@@ -20,7 +20,7 @@ checkpoint make_experiment_directories:
     resources:
         mem_mb=2000
     shell:
-        "touch {output}; python {input} > {log} 2>&1"
+        "python {input} > {log} 2>&1; touch {output}; sync"
 
 def expected_outputs(wildcards):
     """Run the checkpoint to generate run directories and return
@@ -28,9 +28,10 @@ def expected_outputs(wildcards):
     # After checkpoint runs, discover run directories that have finished
     checkpoints.make_experiment_directories.get(**wildcards).output
 
-    with open("expected_outputs.txt", "w") as f:
-        f.write("Wildcards: {}\n".format(wildcards))
-        f.write("Expected outputs for experiment {}:\n".format(wildcards.experiment))
+    # with open("expected_outputs.txt", "w") as f:
+    #     f.write("Wildcards: {}\n".format(wildcards))
+    #     f.write("Expected outputs for experiment {}:\n".format(wildcards.experiment))
+    
     import glob, os
     pattern = os.path.join("{}".format(wildcards.experiment), "*", "cgc_input.json")    
     outputs = sorted(glob.glob(pattern))
@@ -62,7 +63,7 @@ rule run_single_multifilament:
         max_runtime=1440, # in minutes, a day
         mem_mb=2000
     shell:
-        "cd {params.change_dir}; ../../../build/cgcfilaments -in cgc_input.json"
+        "cd {params.change_dir}; ../../../build/cgcfilaments -in cgc_input.json; sync"
 
 rule statistics:
     input:
@@ -77,7 +78,7 @@ rule statistics:
     resources:
         mem_mb=10000
     shell:
-        "cgc_interface calculate-statistics -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1"
+        "cgc_interface calculate-statistics -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1; sync"
 
 
 rule distributions:
@@ -98,7 +99,7 @@ rule distributions:
     conda:
         "../environment.yml"
     shell:
-        "cgc_interface calculate-mf-distributions -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1"
+        "cgc_interface calculate-mf-distributions -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1; sync"
 
 rule effective_rates:
     input:
@@ -115,7 +116,7 @@ rule effective_rates:
     conda:
         "../environment.yml"
     shell:
-        "cgc_interface calculate-effective-rates -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1"
+        "cgc_interface calculate-effective-rates -n 100000 -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1; sync"
 
 rule evaluate_frap:
     input:
@@ -132,7 +133,7 @@ rule evaluate_frap:
     conda:
         "../environment.yml"
     shell:
-        "cgc_interface evaluate-frap -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1"
+        "cgc_interface evaluate-frap -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1; sync"
 
 rule finish_all:
     input:
@@ -149,10 +150,10 @@ rule finish_all:
         "logs/mf_{experiment}/{run_directory}_finish_all.log"
     threads: 1
     resources:
-        max_runtime=10, # minute to move files and create finished.txt
+        max_runtime=5, # minutes to move files and create finished.txt
         mem_mb=2000
     shell:
-        "mkdir -pv mf_{wildcards.experiment}/{wildcards.run_directory}/finished && touch {output}"
+            "mkdir -pv mf_{wildcards.experiment}/{wildcards.run_directory}/finished && touch {output} && sync"
 
 rule finish_experiment:
     input:
@@ -162,7 +163,7 @@ rule finish_experiment:
     conda:
         "../environment.yml"
     resources:
-        max_runtime=1, # aggregation should not take long
+        max_runtime=5, # aggregation should not take long
         mem_mb=100
     shell:
-        "touch {output}"
+        "touch {output} && sync"

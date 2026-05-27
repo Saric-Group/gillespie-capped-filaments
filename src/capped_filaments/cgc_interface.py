@@ -1,11 +1,17 @@
 from dataclasses import dataclass, asdict
 import json
+import os
 from pathlib import Path
 import ctypes
 
 import click
 import numpy as np
 import pandas as pd
+
+
+def _flush_file(file_handle):
+    file_handle.flush()
+    os.fsync(file_handle.fileno())
 
 class CGCAnalysis:
     def __init__(self):
@@ -129,18 +135,29 @@ class CGCAnalysis:
         default=True,
         help='Dump results to a CSV file.'
     )
+    @click.option(
+        'n_last', '--n_last', '-n',
+        type=int,
+        default=None,
+        help='Number of last reactions to consider for effective rate calculation. If None, consider all reactions.'
+    )
     def calculate_effective_rates(run_directory: Path, n_last=None, dump: bool = False):
         run_directory = Path(run_directory)
+        click.echo('Found directory, loading data...')
 
         timesteps_path = run_directory / 'gillespie_timesteps.bin'
         reactions_path = run_directory / 'gillespie_process.bin'
         dts = CGCAnalysis._get_timestep_mmap(timesteps_path)
+        click.echo('Data loaded, calculating effective rates...')
         reactions = CGCAnalysis._get_process_mmap(reactions_path)
+        click.echo('opening reactions file')
+
 
         if n_last is not None:
             dts = dts[-n_last:]
             reactions = reactions[-n_last:]
         
+        click.echo('Calculating effective rates...')
         n_reactions = np.max(reactions)+1
         effective_rates = np.zeros(n_reactions, dtype=np.float64)
         for reaction_index in range(n_reactions):
@@ -149,15 +166,18 @@ class CGCAnalysis:
                     dts
                 )[reactions == reaction_index]
             ))
-        
+        click.echo('dumping')
         if dump:
             eval_dir = run_directory / 'evaluations'
             if not eval_dir.exists():
                 eval_dir.mkdir(exist_ok=True)
-            np.savetxt(
-                eval_dir / 'effective_rates.csv',
-                effective_rates, delimiter=',', header='effective_rates', comments=''
-            )
+            with open(eval_dir / 'effective_rates.csv', 'w') as file:
+                np.savetxt(
+                    file,
+                    effective_rates, delimiter=',', header='effective_rates', comments=''
+                )
+                _flush_file(file)
+        click.echo('done')
         
         return effective_rates
 
@@ -210,6 +230,7 @@ class CGCAnalysis:
                 eval_dir.mkdir(exist_ok=True)
             with open(eval_dir / 'statistics.json', 'w') as file:
                 json.dump(results_dict, file, indent=4)
+                _flush_file(file)
 
         return results_dict
 
@@ -256,22 +277,30 @@ class CGCAnalysis:
             eval_dir = run_directory / 'evaluations'
             if not eval_dir.exists():
                 eval_dir.mkdir(exist_ok=True)
-            np.savetxt(
-                eval_dir / 'polymer_bin_edges.csv',
-                polymer_bin_edges, delimiter=',', header='polymer_bin_edges', comments=''
-            )
-            np.savetxt(
-                eval_dir / 'polymer_hist.csv',
-                polymer_hist, delimiter=',', header='polymer_count_probability', comments=''
-            )
-            np.savetxt(
-                eval_dir / 'length_bin_edges.csv',
-                length_bin_edges, delimiter=',', header='length_bin_edges', comments=''
-            )
-            np.savetxt(
-                eval_dir / 'length_hist.csv',
-                length_hist, delimiter=',', header='length_probability', comments=''
-            )
+            with open(eval_dir / 'polymer_bin_edges.csv', 'w') as file:
+                np.savetxt(
+                    file,
+                    polymer_bin_edges, delimiter=',', header='polymer_bin_edges', comments=''
+                )
+                _flush_file(file)
+            with open(eval_dir / 'polymer_hist.csv', 'w') as file:
+                np.savetxt(
+                    file,
+                    polymer_hist, delimiter=',', header='polymer_count_probability', comments=''
+                )
+                _flush_file(file)
+            with open(eval_dir / 'length_bin_edges.csv', 'w') as file:
+                np.savetxt(
+                    file,
+                    length_bin_edges, delimiter=',', header='length_bin_edges', comments=''
+                )
+                _flush_file(file)
+            with open(eval_dir / 'length_hist.csv', 'w') as file:
+                np.savetxt(
+                    file,
+                    length_hist, delimiter=',', header='length_probability', comments=''
+                )
+                _flush_file(file)
 
         return polymer_bin_edges, polymer_hist, length_bin_edges, length_hist
 
@@ -353,6 +382,8 @@ class CGCAnalysis:
                     delimiter=',', header='frap_time,half_recovery_time', 
                     comments=''
                 )
+                _flush_file(f)
+
 
         return frap_times, half_recovery_times
 
@@ -572,7 +603,9 @@ class BaseRunProcessor:
 
         print(f"Saving results to {results_file_path}...")
         results_df = pd.DataFrame({name: directive.result for name, directive in self._directives.items()}, index=[0])
-        results_df.to_pickle(results_file_path)
+        with open(results_file_path, 'wb') as file:
+            results_df.to_pickle(file)
+            _flush_file(file)
 
         self._process_directives(run_directory, saveflag=False)
 
