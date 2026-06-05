@@ -123,41 +123,28 @@ class CGCAnalysis:
         print(f"Mean step time: {mean_step:.2f} seconds")
     
     @staticmethod
-    @click.command()
-    @click.option(
-        'run_directory', '--run_directory', '-d',
-        type=click.Path(exists=True, file_okay=False),
-        help='Path to the directory containing the cgc_filaments output files.'
-    )
-    @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True,
-        default=True,
-        help='Dump results to a CSV file.'
-    )
-    @click.option(
-        'n_last', '--n_last', '-n',
-        type=int,
-        default=None,
-        help='Number of last reactions to consider for effective rate calculation. If None, consider all reactions.'
-    )
     def calculate_effective_rates(run_directory: Path, n_last=None, dump: bool = False):
+        """Calculate effective rates from gillespie simulation output.
+        
+        Args:
+            run_directory (Path): Directory containing gillespie_timesteps.bin and gillespie_process.bin
+            n_last (int, optional): Number of last reactions to consider. Defaults to None (all reactions).
+            dump (bool, optional): Whether to save results to CSV. Defaults to False.
+            
+        Returns:
+            np.ndarray: Array of effective rates per reaction type.
+        """
         run_directory = Path(run_directory)
-        click.echo('Found directory, loading data...')
 
         timesteps_path = run_directory / 'gillespie_timesteps.bin'
         reactions_path = run_directory / 'gillespie_process.bin'
         dts = CGCAnalysis._get_timestep_mmap(timesteps_path)
-        click.echo('Data loaded, calculating effective rates...')
         reactions = CGCAnalysis._get_process_mmap(reactions_path)
-        click.echo('opening reactions file')
-
 
         if n_last is not None:
             dts = dts[-n_last:]
             reactions = reactions[-n_last:]
         
-        click.echo('Calculating effective rates...')
         n_reactions = np.max(reactions)+1
         effective_rates = np.zeros(n_reactions, dtype=np.float64)
         for reaction_index in range(n_reactions):
@@ -166,7 +153,7 @@ class CGCAnalysis:
                     dts
                 )[reactions == reaction_index]
             ))
-        click.echo('dumping')
+        
         if dump:
             eval_dir = run_directory / 'evaluations'
             if not eval_dir.exists():
@@ -177,35 +164,22 @@ class CGCAnalysis:
                     effective_rates, delimiter=',', header='effective_rates', comments=''
                 )
                 _flush_file(file)
-        click.echo('done')
         
         return effective_rates
 
     @staticmethod
-    @click.command()
-    @click.option(
-        'run_directory', '--run_directory', '-d', 
-        type=click.Path(exists=True, file_okay=False), 
-        help='Path to the directory containing the cgc_filaments output files.'
-    )
-    @click.option(
-        'vis_polymer_min_length', '--vis_polymer_min_length', '-vpm',
-        type=int,
-        default=2,
-        help='Minimum length of polymer when visible.'
-    )
-    @click.option(
-        'vis_monomer_min_length', '--vis_monomer_min_length', '-vmm',
-        type=int,
-        default=2,
-        help='Minimum length of visible polymers for counting monomers.'
-    )
-    @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True, default=True,
-        help='Dump results to a JSON file.'
-    )
     def calculate_statistics(run_directory: Path, vis_polymer_min_length: int = 2, vis_monomer_min_length: int = 2, dump: bool = False):
+        """Calculate statistics from polymer length file.
+        
+        Args:
+            run_directory (Path): Directory containing gillespie_lengths.bin
+            vis_polymer_min_length (int, optional): Minimum length for visible polymers. Defaults to 2.
+            vis_monomer_min_length (int, optional): Minimum length for counting monomers. Defaults to 2.
+            dump (bool, optional): Whether to save results to JSON. Defaults to False.
+            
+        Returns:
+            dict: Dictionary containing mean_polymer_count, std_polymer_count, mean_length, mean_vis_monomers, mean_vis_length.
+        """
         run_directory = Path(run_directory)
 
         length_file_path = run_directory / 'gillespie_lengths.bin'
@@ -235,31 +209,28 @@ class CGCAnalysis:
         return results_dict
 
     @staticmethod
-    @click.command()
-    @click.option(
-        'run_directory', '--run_directory', '-d', 
-        type=click.Path(exists=True, file_okay=False), 
-        help='Path to the directory containing the cgc_filaments output files.'
-    )
-    @click.option(
-        'verbose', '--verbose', '-v',
-        is_flag=True,
-        help='Print verbose output.'
-    )
-    @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True,
-        default=True,
-        help='Dump results to CSV files.'
-    )
-    def calculate_mf_distributions(run_directory: Path, verbose: bool = False, dump: bool = False):
+    def calculate_mf_distributions(run_directory: Path, verbose: bool = False, dump: bool = False, echo_func=None):
+        """Calculate polymer and length distributions.
+        
+        Args:
+            run_directory (Path): Directory containing gillespie_lengths.bin
+            verbose (bool, optional): Whether to print verbose output. Defaults to False.
+            dump (bool, optional): Whether to save results to CSV. Defaults to False.
+            echo_func (callable, optional): Function to use for output. Defaults to print.
+            
+        Returns:
+            tuple: (polymer_bin_edges, polymer_hist, length_bin_edges, length_hist)
+        """
+        if echo_func is None:
+            echo_func = print
+            
         run_directory = Path(run_directory)
         length_file_path = run_directory / 'gillespie_lengths.bin'
         extended_lengths = CGCAnalysis.load_length_file(length_file_path)
         count_per_frame = CGCAnalysis.extract_polymer_counts(length_file_path)
 
         if verbose:
-            click.echo(f"Number of frames for length binning: {len(extended_lengths)}")
+            echo_func(f"Number of frames for length binning: {len(extended_lengths)}")
     
         flat_lengths = np.array(
             [polymer_length for polymers in extended_lengths for polymer_length in polymers]
@@ -305,30 +276,23 @@ class CGCAnalysis:
         return polymer_bin_edges, polymer_hist, length_bin_edges, length_hist
 
     @staticmethod
-    @click.command()
-    @click.option(
-        'run_directory', '--run_directory', '-d',
-        type=click.Path(exists=True, file_okay=False),
-        help='Path to the directory containing the cgc_filaments output files.'
-    )
-    @click.option(
-        'verbose', '--verbose', '-v',
-        is_flag=True,
-        help='Print verbose output.'
-    )
-    @click.option(
-        'pre_frap_bins', '--pre_frap_bins', '-b',
-        type=click.INT,
-        default=100,
-        help='Number of bins to consider before each FRAP event.'
-    )
-    @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True,
-        default=True,
-        help='Dump results to CSV files.'
-    )
-    def evaluate_frap(run_directory: Path, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = False):
+    def evaluate_frap(run_directory: Path, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = False, echo_func=None):
+        """Evaluate FRAP (Fluorescence Recovery After Photobleaching) events.
+        
+        Args:
+            run_directory (Path): Directory containing FRAP binary files
+            frap_time (float, optional): Time between FRAP events. Defaults to None (read from cgc_input.json).
+            pre_frap_bins (int, optional): Number of bins before FRAP event to average. Defaults to 100.
+            verbose (bool, optional): Whether to print verbose output. Defaults to False.
+            dump (bool, optional): Whether to save results to CSV. Defaults to False.
+            echo_func (callable, optional): Function to use for output. Defaults to print.
+            
+        Returns:
+            tuple: (frap_times, half_recovery_times)
+        """
+        if echo_func is None:
+            echo_func = print
+            
         run_directory = Path(run_directory)
 
         if frap_time is None:
@@ -337,7 +301,7 @@ class CGCAnalysis:
                 raise ValueError("frap_time not provided as argument and not found in parameters.")
             frap_time = parameters['frap_time']
             if verbose:
-                click.echo(f"Using frap_time from parameters: {frap_time}")
+                echo_func(f"Using frap_time from parameters: {frap_time}")
 
         fluorescence_mmap = np.memmap(run_directory / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
         fluorescence_times_mmap = np.memmap(run_directory / "gillespie_frap_times.bin", mode='r', dtype=ctypes.c_longdouble)
@@ -366,8 +330,8 @@ class CGCAnalysis:
                 continue
 
         if verbose:
-            click.echo(f"Found {n_fraps} FRAP events at {frap_times}")
-            click.echo(f"Half recovery times: {half_recovery_times}")
+            echo_func(f"Found {n_fraps} FRAP events at {frap_times}")
+            echo_func(f"Half recovery times: {half_recovery_times}")
 
         frap_times = np.asarray(frap_times)
         half_recovery_times = np.asarray(half_recovery_times)
@@ -384,8 +348,135 @@ class CGCAnalysis:
                 )
                 _flush_file(f)
 
-
         return frap_times, half_recovery_times
+
+class CGCAnalysisCLI:
+    """Command-line interface for CGCAnalysis methods using Click."""
+    
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d',
+        type=click.Path(exists=True, file_okay=False),
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True,
+        default=True,
+        help='Dump results to a CSV file.'
+    )
+    @click.option(
+        'n_last', '--n_last', '-n',
+        type=int,
+        default=None,
+        help='Number of last reactions to consider for effective rate calculation. If None, consider all reactions.'
+    )
+    def calculate_effective_rates(run_directory: str, n_last=None, dump: bool = False):
+        """Calculate effective rates from gillespie simulation output."""
+        click.echo('Found directory, loading data...')
+        click.echo('Data loaded, calculating effective rates...')
+        click.echo('opening reactions file')
+        
+        result = CGCAnalysis.calculate_effective_rates(Path(run_directory), n_last=n_last, dump=dump)
+        
+        click.echo('done')
+        return result
+
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d', 
+        type=click.Path(exists=True, file_okay=False), 
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'vis_polymer_min_length', '--vis_polymer_min_length', '-vpm',
+        type=int,
+        default=2,
+        help='Minimum length of polymer when visible.'
+    )
+    @click.option(
+        'vis_monomer_min_length', '--vis_monomer_min_length', '-vmm',
+        type=int,
+        default=2,
+        help='Minimum length of visible polymers for counting monomers.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True, default=True,
+        help='Dump results to a JSON file.'
+    )
+    def calculate_statistics(run_directory: str, vis_polymer_min_length: int = 2, vis_monomer_min_length: int = 2, dump: bool = False):
+        """Calculate statistics from polymer length file."""
+        return CGCAnalysis.calculate_statistics(
+            Path(run_directory), 
+            vis_polymer_min_length=vis_polymer_min_length,
+            vis_monomer_min_length=vis_monomer_min_length,
+            dump=dump
+        )
+
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d', 
+        type=click.Path(exists=True, file_okay=False), 
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'verbose', '--verbose', '-v',
+        is_flag=True,
+        help='Print verbose output.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True,
+        default=True,
+        help='Dump results to CSV files.'
+    )
+    def calculate_mf_distributions(run_directory: str, verbose: bool = False, dump: bool = False):
+        """Calculate polymer and length distributions."""
+        return CGCAnalysis.calculate_mf_distributions(
+            Path(run_directory), 
+            verbose=verbose,
+            dump=dump,
+            echo_func=click.echo
+        )
+
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d',
+        type=click.Path(exists=True, file_okay=False),
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'verbose', '--verbose', '-v',
+        is_flag=True,
+        help='Print verbose output.'
+    )
+    @click.option(
+        'pre_frap_bins', '--pre_frap_bins', '-b',
+        type=click.INT,
+        default=100,
+        help='Number of bins to consider before each FRAP event.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True,
+        default=True,
+        help='Dump results to CSV files.'
+    )
+    def evaluate_frap(run_directory: str, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = True):
+        """Evaluate FRAP (Fluorescence Recovery After Photobleaching) events."""
+        return CGCAnalysis.evaluate_frap(
+            Path(run_directory),
+            frap_time=frap_time,
+            pre_frap_bins=pre_frap_bins,
+            verbose=verbose,
+            dump=dump,
+            echo_func=click.echo
+        )
 
 @dataclass
 class SingleFilamentParameters:
@@ -668,7 +759,8 @@ class MultiFilamentProcessor(BaseRunProcessor):
 def cli():
     """CGC Filaments CLI."""
 
-cli.add_command(CGCAnalysis.calculate_effective_rates)
-cli.add_command(CGCAnalysis.calculate_statistics)
-cli.add_command(CGCAnalysis.calculate_mf_distributions)
-cli.add_command(CGCAnalysis.evaluate_frap)
+cli.add_command(CGCAnalysisCLI.calculate_effective_rates)
+cli.add_command(CGCAnalysisCLI.calculate_statistics)
+cli.add_command(CGCAnalysisCLI.calculate_mf_distributions)
+cli.add_command(CGCAnalysisCLI.evaluate_frap)
+cli.add_command(CGCAnalysisCLI.evaluate_frap)
