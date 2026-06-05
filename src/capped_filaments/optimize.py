@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 import subprocess
 import json
 from pathlib import Path
@@ -116,11 +117,23 @@ class SPSA:
         
         return self._theta
 
+@dataclass
+class TreadmillingSpeedParams:
+    target_speed: float
+    lambda_: float = 1.0
+    n_last: int | None = None
+
+@dataclass
+class FRAPParams:
+    target_half_recovery_time: float
+    lambda_: float = 1.0
+    pre_frap_bins: int = 100
+
 class CGCOptimizer:
     def __init__(
-            self, 
+            self,
             initial_params: Union[SingleFilamentParameters, MultiFilamentParameters], 
-            target_distribution: np.ndarray, 
+            target_distribution: np.ndarray,
             optimise_params: list[str],
             solver_path: Path = None,
             working_dir: Path = None,
@@ -186,7 +199,6 @@ class CGCOptimizer:
             print(f"Error running the solver: {e}")
             return
 
-
     def get_lifetime_distribution(self, bins=100, n_last: int=None):
         """
         Calculate the length distribution of polymers from the solver's output.
@@ -203,6 +215,40 @@ class CGCOptimizer:
         lifetime_distribution, lifetime_bins_edges = np.histogram(monomer_lifetimes, bins=bins, density=True)
 
         return lifetime_distribution, lifetime_bins_edges
+
+    def get_treadmilling_speed(self):
+        """Extract the treadmilling speed in units of nm/s from the effective on-rate of the system
+
+        Returns:
+            _type_: _description_
+        """
+        
+        parameters = MultiFilamentParameters(**self._current_param_dict)
+
+        length_file_path = self.working_dir / "gillespie_lengths.bin"
+        mean_vis_monomers = np.mean(CGCAnalysis.extract_monomers_per_frame(length_file_path))
+        on_rate = self._current_ka if self.ka_units else parameters.addition_rate
+        effective_on_rate = on_rate * (1 - mean_vis_monomers / parameters.monomer_reservoir)
+        treadmilling_speed = effective_on_rate * 5 # effective on-rate in monomers/s, convert to nm/s by multiplying with 5 nm/monomer
+
+        return treadmilling_speed
+    
+    def get_half_recovery_time(self, pre_frap_bins: int = 100):
+        """Calculate the half recovery time from a FRAP experiment.
+        """
+        current_params = MultiFilamentParameters(**self._current_param_dict)
+
+        if current_params.frap_time is None:
+            raise ValueError("FRAP time must be provided in the parameters to calculate the half recovery time.")
+
+        frap_times, half_recovery_times = CGCAnalysis.evaluate_frap(self.working_dir, frap_time=current_params.frap_time, pre_frap_bins=pre_frap_bins, verbose=False, dump=False)
+        half_recovery_times = np.array(half_recovery_times)
+        
+        # convert to seconds if system is in units of addition rate
+        if self.ka_units:
+            half_recovery_times /= self._current_ka
+
+        return np.mean(half_recovery_times)
 
 class KBOptimizer(CGCOptimizer):
     def __init__(
@@ -226,12 +272,7 @@ class KBOptimizer(CGCOptimizer):
 
         self.history: list[dict] = []
 
-    def lifetime_kb(self, *values):
-        """
-        Function to minimize. The function is the sum of squares of the difference
-        between the target lifetime distribution and the simulated lifetime distribution.
-        """
-        self.run_solver(*values)
+    def _lifetime_kb(self):
         lifetime_dist, bin_edges = self.get_lifetime_distribution(bins=self.target_bins, n_last=self.n_lifetimes)
         
         where_nan = np.isnan(lifetime_dist)
@@ -261,11 +302,80 @@ class KBOptimizer(CGCOptimizer):
         kb_divergence[np.isnan(kb_divergence)] = 0.0
         cost = np.trapezoid(kb_divergence, self.target_bin_centers)
 
+        return cost, simulated_bin_centers, lifetime_dist
+
+    def lifetime_kb(self, *values):
+        """
+        Function to minimize. The function is the sum of squares of the difference
+        between the target lifetime distribution and the simulated lifetime distribution.
+        """
+        self.run_solver(*values)
+
+        cost, simulated_bin_centers, lifetime_dist = self._lifetime_kb()
+
         self.history.append({
             'bins': simulated_bin_centers,
             'lifetime_dist': lifetime_dist,
             'values': values,
             'cost': cost
         })
+
+        return cost
+    
+class MultiParamOptimizer(KBOptimizer):
+    def __init__(
+        self,
+        *args,
+        **kwargs
+    ):
+        super().__init__(*args, **kwargs)
+        if not isinstance(self.initial_params, MultiFilamentParameters):
+            raise ValueError("MultiParamOptimizer requires MultiFilamentParameters as initial parameters.")
+
+        self.speed_params: TreadmillingSpeedParams | None = None
+        self.frap_params: FRAPParams | None = None
+        self.kb_lambda: float = 1.0
+
+    def set_target_speed(self, target_speed: float, lambda_: float = 1.0, n_last: int | None = None):
+        self.speed_params = TreadmillingSpeedParams(target_speed=target_speed, lambda_=lambda_, n_last=n_last)
+
+    def set_target_half_recovery_time(self, target_half_recovery_time: float, lambda_: float = 1.0, pre_frap_bins: int = 100):
+        self.frap_params = FRAPParams(target_half_recovery_time=target_half_recovery_time, lambda_=lambda_, pre_frap_bins=pre_frap_bins)
+
+    def cost(self, *values):
+        self.run_solver(*values)
+
+        cost = 0.0
+        history_entry = {'values': values}
+
+        speed = self.get_treadmilling_speed()
+        if self.speed_params is not None:
+            speed_cost = ((speed - self.speed_params.target_speed)/self.speed_params.target_speed) ** 2
+            cost += speed_cost * self.speed_params.lambda_
+        else:
+            speed_cost = 0.
+        
+        history_entry['speed'] = speed
+        history_entry['speed_cost'] = speed_cost
+
+        if self.frap_params is not None:
+            half_recovery_time = self.get_half_recovery_time(pre_frap_bins=self.frap_params.pre_frap_bins)
+            frap_cost = ((half_recovery_time - self.frap_params.target_half_recovery_time)/self.frap_params.target_half_recovery_time) ** 2
+            cost += frap_cost * self.frap_params.lambda_
+            history_entry['half_recovery_time'] = half_recovery_time
+        else:
+            half_recovery_time = 0.
+            frap_cost = 0.
+        
+        history_entry['half_recovery_time'] = half_recovery_time
+        history_entry['frap_cost'] = frap_cost
+
+        kb_cost, kb_bins, kb_lifetime_dist = self._lifetime_kb()
+        cost += self.kb_lambda * kb_cost
+        history_entry['kb_cost'] = kb_cost
+        history_entry['kb_bins'] = kb_bins
+        history_entry['kb_lifetime_dist'] = kb_lifetime_dist
+
+        history_entry['cost'] = cost
 
         return cost
