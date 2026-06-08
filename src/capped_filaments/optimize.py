@@ -322,7 +322,7 @@ class KBOptimizer(CGCOptimizer):
 
         return cost
     
-class MultiParamOptimizer(KBOptimizer):
+class MultiTargetOptimizer(KBOptimizer):
     def __init__(
         self,
         *args,
@@ -330,7 +330,7 @@ class MultiParamOptimizer(KBOptimizer):
     ):
         super().__init__(*args, **kwargs)
         if not isinstance(self.initial_params, MultiFilamentParameters):
-            raise ValueError("MultiParamOptimizer requires MultiFilamentParameters as initial parameters.")
+            raise ValueError("MultiTargetOptimizer requires MultiFilamentParameters as initial parameters.")
 
         self.speed_params: TreadmillingSpeedParams | None = None
         self.frap_params: FRAPParams | None = None
@@ -350,7 +350,8 @@ class MultiParamOptimizer(KBOptimizer):
 
         speed = self.get_treadmilling_speed()
         if self.speed_params is not None:
-            speed_cost = ((speed - self.speed_params.target_speed)/self.speed_params.target_speed) ** 2
+            speed_cost = np.abs(speed - self.speed_params.target_speed)/self.speed_params.target_speed
+            speed_cost = np.abs(np.log(self.speed_params.target_speed/speed))
             cost += speed_cost * self.speed_params.lambda_
         else:
             speed_cost = 0.
@@ -360,7 +361,8 @@ class MultiParamOptimizer(KBOptimizer):
 
         if self.frap_params is not None:
             half_recovery_time = self.get_half_recovery_time(pre_frap_bins=self.frap_params.pre_frap_bins)
-            frap_cost = ((half_recovery_time - self.frap_params.target_half_recovery_time)/self.frap_params.target_half_recovery_time) ** 2
+            frap_cost = np.abs(half_recovery_time - self.frap_params.target_half_recovery_time)/self.frap_params.target_half_recovery_time
+            frap_cost = np.abs(np.log(self.frap_params.target_half_recovery_time/half_recovery_time))
             cost += frap_cost * self.frap_params.lambda_
             history_entry['half_recovery_time'] = half_recovery_time
         else:
@@ -377,5 +379,7 @@ class MultiParamOptimizer(KBOptimizer):
         history_entry['kb_lifetime_dist'] = kb_lifetime_dist
 
         history_entry['cost'] = cost
+
+        self.history.append(history_entry)
 
         return cost
