@@ -13,14 +13,14 @@ checkpoint make_experiment_directories:
     input:
         "{experiment}/write_inputs.py"
     output:
-        "{experiment}/created.txt"
+        touch("{experiment}/created.txt")
     log:
         "logs/{experiment}/make_experiment_directories.log" 
     threads: 1
     resources:
         mem_mb=2000
     shell:
-        "python {input} > {log} 2>&1; touch {output}; sync"
+        "python {input} > {log} 2>&1; sync"
 
 def expected_outputs(wildcards):
     """Run the checkpoint to generate run directories and return
@@ -55,7 +55,8 @@ rule run_single_multifilament:
         "mf_{experiment}/{run_directory}/gillespie_lengths.bin",
         "mf_{experiment}/{run_directory}/gillespie_frap.bin",
         "mf_{experiment}/{run_directory}/gillespie_frap_times.bin",
-        "mf_{experiment}/{run_directory}/gillespie_monomer_lifetimes.bin"
+        "mf_{experiment}/{run_directory}/gillespie_monomer_lifetimes.bin",
+        touch("mf_{experiment}/{run_directory}/gillespie.finished")
     params:
         change_dir = "mf_{experiment}/{run_directory}"
     threads: 1
@@ -67,6 +68,7 @@ rule run_single_multifilament:
 
 rule statistics:
     input:
+        "mf_{experiment}/{run_directory}/gillespie.finished",
         "mf_{experiment}/{run_directory}/gillespie_timesteps.bin",
         "mf_{experiment}/{run_directory}/gillespie_lengths.bin"
     output:
@@ -83,6 +85,7 @@ rule statistics:
 
 rule distributions:
     input:
+        "mf_{experiment}/{run_directory}/gillespie.finished",
         "mf_{experiment}/{run_directory}/gillespie_timesteps.bin",
         "mf_{experiment}/{run_directory}/gillespie_lengths.bin"
     output:
@@ -103,6 +106,7 @@ rule distributions:
 
 rule effective_rates:
     input:
+        "mf_{experiment}/{run_directory}/gillespie.finished",
         "mf_{experiment}/{run_directory}/gillespie_timesteps.bin",
         "mf_{experiment}/{run_directory}/gillespie_process.bin"
     output:
@@ -120,6 +124,7 @@ rule effective_rates:
 
 rule evaluate_frap:
     input:
+        "mf_{experiment}/{run_directory}/gillespie.finished",
         "mf_{experiment}/{run_directory}/gillespie_timesteps.bin",
         "mf_{experiment}/{run_directory}/gillespie_process.bin",
     output:
@@ -135,7 +140,7 @@ rule evaluate_frap:
     shell:
         "cgc_interface evaluate-frap -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1; sync"
 
-rule finish_all:
+rule aggregate_evaluations:
     input:
         "mf_{experiment}/{run_directory}/evaluations/statistics.json",
         "mf_{experiment}/{run_directory}/evaluations/polymer_hist.csv",
@@ -145,25 +150,27 @@ rule finish_all:
         "mf_{experiment}/{run_directory}/evaluations/effective_rates.csv",
         "mf_{experiment}/{run_directory}/evaluations/half_recovery_times.csv"
     output:
-        "mf_{experiment}/{run_directory}/finished/finished.txt"
+        touch("mf_{experiment}/{run_directory}/finished/finished.txt")
     log:
-        "logs/mf_{experiment}/{run_directory}_finish_all.log"
+        "logs/mf_{experiment}/{run_directory}_aggregate_evaluations.log"
+    # group: "aggregate"
     threads: 1
     resources:
         max_runtime=5, # minutes to move files and create finished.txt
         mem_mb=2000
     shell:
-            "mkdir -pv mf_{wildcards.experiment}/{wildcards.run_directory}/finished && touch {output} && sync"
+            "mkdir -pv mf_{wildcards.experiment}/{wildcards.run_directory}/finished && sync"
 
 rule finish_experiment:
     input:
         expected_outputs
     output:
-        "{experiment}/all_finished.txt"
+        touch("{experiment}/all_finished.txt")
     conda:
         "../environment.yml"
+    # group: "aggregate"
     resources:
         max_runtime=5, # aggregation should not take long
         mem_mb=100
     shell:
-        "touch {output} && sync"
+        "true"
