@@ -57,7 +57,7 @@ def main():
     optimal_params_df = load_optimized_params(optimisation_dir)
     poly_mono_fractions = optimal_params_df['poly_mono_fraction'].unique()
     
-    monomer_reservoir = 10_000
+    monomer_reservoir = 5_000
     capper_fractions = logspace(-6, 0, 7, base=2)
     capper_fractions = append([0.], capper_fractions)
 

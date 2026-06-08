@@ -57,7 +57,7 @@ def main():
     optimal_params_df = load_optimized_params(optimisation_dir)
     poly_mono_fractions = optimal_params_df['poly_mono_fraction'].unique()
     
-    monomer_reservoir = 10_000
+    monomer_reservoir = 5_000
     capper_fractions = logspace(-6, 0, 7, base=2)
     capper_fractions = append([0.], capper_fractions)
 
@@ -81,7 +81,7 @@ def main():
             poly_mono_fraction=float(poly_mono_fraction),
             capper_reservoir=int(n_cappers),
             sequestration_rate=float(capper_fraction * addition_rate), # multiply by poly_mono_fraction to also sequester filaments in non-binding state
-            sim_time=3_000, # [s] 10 hour experiment # 1e4/hydrolysis_rate,
+            sim_time=3_000, # [s] 1 hour experiment # 1e4/hydrolysis_rate,
             print_interval=1., # [s] print once per sec # (1/hydrolysis_rate)*10,
             monomer_lifetimes=True
         )
