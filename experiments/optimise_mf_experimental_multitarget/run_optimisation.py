@@ -15,11 +15,14 @@ class CGCCost:
         self.cgc_optimizer = cgc_optimizer
 
     def __call__(self, *values, **kwargs):
-        return -self.cgc_optimizer.lifetime_kb(
+        return -self.cgc_optimizer.cost(
             10**float(kwargs['hydrolysis_rate']), 
             10**float(kwargs['dissociation_rate']), 
             10**float(kwargs['addition_rate']),
             10**float(kwargs['poly_mono_fraction']),
+            3000, # TODO: run this for reasonable times
+            3,
+            300
         )
 
 def backup_optimizer(event, instance):
@@ -47,35 +50,43 @@ def main():
         right=0.
     )
 
-    sim_time = 1000. # simulate for 1000s
-    cgc_optimizer = MultiTargetOptimizer(
-        initial_params=MultiFilamentParameters(
+    sim_time = 3000. # simulate for 3000s
+    initial_params = MultiFilamentParameters(
             hydrolysis_rate=0.,
             addition_rate=0.,
             dissociation_rate=0.,
-            sim_time=1000., # simulate for 1000s
-            monomer_reservoir=2000,
+            sim_time=sim_time, # simulate for 1000s
+            monomer_reservoir=5000,
             print_interval=sim_time/5000., # print 5000 frames
             poly_mono_fraction=1.,
             monomer_lifetimes=True,
-            frap_time=sim_time/20.
-        ),
+            frap_time=sim_time/10.
+        )
+
+    cgc_optimizer = MultiTargetOptimizer(
+        initial_params=initial_params,
         target_distribution=probabilities,
         optimise_params=[
             'hydrolysis_rate', 
             'dissociation_rate',
             'addition_rate',
             'poly_mono_fraction',
+            'sim_time',
+            'print_interval',
+            'frap_time'
         ],
         working_dir=Path("cgc_optimizer_run"),
         pad_mode='random',
-        ka_units=False, # work in real units now
+        ka_units=True, # work in real units now
         n_lifetimes=50000
     )
 
     # write initial parameters to file
     with open(cgc_optimizer.working_dir / 'standard_cgc_input.json', 'w') as f:
         json.dump(cgc_optimizer.initial_params.to_dict(), f, indent=4)
+
+    with open('initial_params.json', 'w') as f:
+        json.dump(initial_params.to_dict(), f, indent=4)
 
     # set targets for optimisation
     cgc_optimizer.set_target_distribution(experimental_target_bins, interp_experimental_target)
@@ -89,9 +100,9 @@ def main():
         f=cgc_cost,
         pbounds={
             'hydrolysis_rate': (-2, 2),
-            'dissociation_rate': (-2, 2),
-            'addition_rate': (-2, 2),
-            'poly_mono_fraction': (0, 4)
+            'dissociation_rate': (-1, 3),
+            'addition_rate': (0, 4),
+            'poly_mono_fraction': (0, 3) # higher p/m fractions lead to no equilibration in reasonable timescale
         },
         random_state=1234,
         acquisition_function=acquisition_function
@@ -110,6 +121,9 @@ def main():
     )
 
     optimizer.maximize(init_points=30, n_iter=300)
+
+    with open('history.json', 'w') as f:
+        json.dump(cgc_optimizer.history, f, indent=4)
 
 if __name__ == "__main__":
     main()

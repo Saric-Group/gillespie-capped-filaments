@@ -242,6 +242,10 @@ class CGCOptimizer:
             raise ValueError("FRAP time must be provided in the parameters to calculate the half recovery time.")
 
         frap_times, half_recovery_times = CGCAnalysis.evaluate_frap(self.working_dir, frap_time=current_params.frap_time, pre_frap_bins=pre_frap_bins, verbose=False, dump=False)
+        if len(half_recovery_times) == 0:
+            print("WARNING: No half recovery times found, returning 2 * frap_time.")
+            return 2 * current_params.frap_time
+
         half_recovery_times = np.array(half_recovery_times)
         
         # convert to seconds if system is in units of addition rate
@@ -356,30 +360,30 @@ class MultiTargetOptimizer(KBOptimizer):
         else:
             speed_cost = 0.
         
-        history_entry['speed'] = speed
-        history_entry['speed_cost'] = speed_cost
+        history_entry['speed'] = float(speed)
+        history_entry['speed_cost'] = float(speed_cost)
 
         if self.frap_params is not None:
             half_recovery_time = self.get_half_recovery_time(pre_frap_bins=self.frap_params.pre_frap_bins)
             frap_cost = np.abs(half_recovery_time - self.frap_params.target_half_recovery_time)/self.frap_params.target_half_recovery_time
             frap_cost = np.abs(np.log(self.frap_params.target_half_recovery_time/half_recovery_time))
             cost += frap_cost * self.frap_params.lambda_
-            history_entry['half_recovery_time'] = half_recovery_time
         else:
             half_recovery_time = 0.
             frap_cost = 0.
         
-        history_entry['half_recovery_time'] = half_recovery_time
-        history_entry['frap_cost'] = frap_cost
+        history_entry['half_recovery_time'] = float(half_recovery_time)
+        history_entry['frap_cost'] = float(frap_cost)
 
         kb_cost, kb_bins, kb_lifetime_dist = self._lifetime_kb()
         cost += self.kb_lambda * kb_cost
-        history_entry['kb_cost'] = kb_cost
-        history_entry['kb_bins'] = kb_bins
-        history_entry['kb_lifetime_dist'] = kb_lifetime_dist
+        history_entry['kb_cost'] = float(kb_cost)
+        history_entry['kb_bins'] = kb_bins.tolist()
+        history_entry['kb_lifetime_dist'] = kb_lifetime_dist.tolist()
 
-        history_entry['cost'] = cost
+        history_entry['cost'] = float(cost)
 
+        print(history_entry)
         self.history.append(history_entry)
 
         return cost
