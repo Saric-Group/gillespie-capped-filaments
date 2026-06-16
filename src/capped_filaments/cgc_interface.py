@@ -276,36 +276,9 @@ class CGCAnalysis:
         return polymer_bin_edges, polymer_hist, length_bin_edges, length_hist
 
     @staticmethod
-    def evaluate_frap(run_directory: Path, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = False, echo_func=None):
-        """Evaluate FRAP (Fluorescence Recovery After Photobleaching) events.
-        
-        Args:
-            run_directory (Path): Directory containing FRAP binary files
-            frap_time (float, optional): Time between FRAP events. Defaults to None (read from cgc_input.json).
-            pre_frap_bins (int, optional): Number of bins before FRAP event to average. Defaults to 100.
-            verbose (bool, optional): Whether to print verbose output. Defaults to False.
-            dump (bool, optional): Whether to save results to CSV. Defaults to False.
-            echo_func (callable, optional): Function to use for output. Defaults to print.
-            
-        Returns:
-            tuple: (frap_times, half_recovery_times)
-        """
-        if echo_func is None:
-            echo_func = print
-            
-        run_directory = Path(run_directory)
-
-        if frap_time is None:
-            parameters = json.load((run_directory / 'cgc_input.json').open('r'))
-            if 'frap_time' not in parameters.keys():
-                raise ValueError("frap_time not provided as argument and not found in parameters.")
-            frap_time = parameters['frap_time']
-            if verbose:
-                echo_func(f"Using frap_time from parameters: {frap_time}")
-
-        fluorescence_mmap = np.memmap(run_directory / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
-        fluorescence_times_mmap = np.memmap(run_directory / "gillespie_frap_times.bin", mode='r', dtype=ctypes.c_longdouble)
-
+    def _evaluate_frap_file(
+        fluorescence_mmap: np.memmap, fluorescence_times_mmap: np.memmap, frap_time: float, pre_frap_bins: int, verbose: bool = False, echo_func=None
+    ):
         n_fraps: int = 0
         last_frap_time: float = 0.
         find_recovery_index: bool = False
@@ -336,19 +309,72 @@ class CGCAnalysis:
         frap_times = np.asarray(frap_times)
         half_recovery_times = np.asarray(half_recovery_times)
 
-        if dump:
-            eval_dir = run_directory / 'evaluations'
-            if not eval_dir.exists():
-                eval_dir.mkdir(exist_ok=True)
-            with open(eval_dir / 'half_recovery_times.csv', 'w') as f:
-                np.savetxt(f,
-                    np.column_stack((frap_times, half_recovery_times)), 
-                    delimiter=',', header='frap_time,half_recovery_time', 
-                    comments=''
-                )
-                _flush_file(f)
-
         return frap_times, half_recovery_times
+
+
+    @staticmethod
+    def evaluate_frap(run_directory: Path, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = False, echo_func=None):
+        """Evaluate FRAP (Fluorescence Recovery After Photobleaching) events.
+        
+        Args:
+            run_directory (Path): Directory containing FRAP binary files
+            frap_time (float, optional): Time between FRAP events. Defaults to None (read from cgc_input.json).
+            pre_frap_bins (int, optional): Number of bins before FRAP event to average. Defaults to 100.
+            verbose (bool, optional): Whether to print verbose output. Defaults to False.
+            dump (bool, optional): Whether to save results to CSV. Defaults to False.
+            echo_func (callable, optional): Function to use for output. Defaults to print.
+            
+        Returns:
+            tuple: (frap_times, half_recovery_times)
+        """
+        if echo_func is None:
+            echo_func = print
+            
+        run_directory = Path(run_directory)
+
+        if frap_time is None:
+            parameters = json.load((run_directory / 'cgc_input.json').open('r'))
+            if 'frap_time' not in parameters.keys():
+                raise ValueError("frap_time not provided as argument and not found in parameters.")
+        
+            frap_time = parameters['frap_time']
+            if verbose:
+                echo_func(f"Using frap_time from parameters: {frap_time}")
+
+        fluorescence_times_mmap = np.memmap(run_directory / "gillespie_frap_times.bin", mode='r', dtype=ctypes.c_longdouble)
+
+        all_frap_files = list(run_directory.glob("gillespie_frap*.bin"))
+        if verbose:
+            echo_func(f"Found {len(all_frap_files)} FRAP files.")
+        
+        length_limits = []
+        all_fluorescence_times = []
+        all_half_recovery_times = []
+        for target_frap_file in run_directory.glob("gillespie_frap*.bin"):
+            suffix = target_frap_file.stem.split("gillespie_frap")[-1]
+
+            fluorescence_mmap = np.memmap(target_frap_file, mode='r', dtype=ctypes.c_uint32)
+            frap_times, half_recovery_times = CGCAnalysis._evaluate_frap_file(
+                fluorescence_mmap, fluorescence_times_mmap, frap_time, pre_frap_bins, verbose=verbose, echo_func=echo_func
+            )
+
+            length_limits.append(int(suffix) if suffix else 0)
+            all_fluorescence_times.append(frap_times)
+            all_half_recovery_times.append(half_recovery_times)
+
+            if dump:
+                eval_dir = run_directory / 'evaluations'
+                if not eval_dir.exists():
+                    eval_dir.mkdir(exist_ok=True)
+                with open(eval_dir / f'half_recovery_times{suffix}.csv', 'w') as f:
+                    np.savetxt(f,
+                        np.column_stack((frap_times, half_recovery_times)), 
+                        delimiter=',', header='frap_time,half_recovery_time', 
+                        comments=''
+                    )
+                    _flush_file(f)
+
+        return length_limits, all_fluorescence_times, all_half_recovery_times
 
 class CGCAnalysisCLI:
     """Command-line interface for CGCAnalysis methods using Click."""
@@ -520,6 +546,7 @@ class MultiFilamentParameters:
     monomer_lifetimes: None |bool = None
     lifetime_filename: None |str = None
     frap_time: None | float = None
+    fluorescence_limits: None | list[int] = None
 
     run_mode: str = 'multi_filament'
 
@@ -552,7 +579,8 @@ class EquilibriumFilamentParameters:
     monomer_lifetimes: None | bool = None
     lifetime_filename: None | str = None
     frap_time: None | float = None
-
+    fluorescence_limits: None | list[int] = None
+    
     run_mode: str = 'equilibrium_filament'
 
     def to_dict(self):
@@ -762,5 +790,4 @@ def cli():
 cli.add_command(CGCAnalysisCLI.calculate_effective_rates)
 cli.add_command(CGCAnalysisCLI.calculate_statistics)
 cli.add_command(CGCAnalysisCLI.calculate_mf_distributions)
-cli.add_command(CGCAnalysisCLI.evaluate_frap)
 cli.add_command(CGCAnalysisCLI.evaluate_frap)
