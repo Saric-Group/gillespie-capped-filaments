@@ -356,6 +356,9 @@ class FRAPGillespieState : public TimedGillespieState
         std::vector<std::vector<uint8_t>> is_fluorescent;
         std::ofstream frap_file, frap_times_file;
 
+        std::vector<unsigned int> fluorescence_limits;
+        std::vector<std::ofstream> fluorescence_limit_files;
+
         FRAPGillespieState(std::string lifetime_filename) : TimedGillespieState(lifetime_filename) {
             this->frap_file = std::ofstream("gillespie_frap.bin", std::ios::binary);
             this->frap_times_file = std::ofstream("gillespie_frap_times.bin", std::ios::binary);
@@ -371,12 +374,46 @@ class FRAPGillespieState : public TimedGillespieState
             this->frap_times_file = std::ofstream("gillespie_frap_times.bin", std::ios::binary);
         };
 
+        void add_fluorescence_limit(unsigned int limit) {
+            this->fluorescence_limits.push_back(limit);
+            std::ofstream new_file(
+                "gillespie_frap_limit" + std::to_string(limit) + ".bin",
+                std::ios::binary
+            );
+            this->fluorescence_limit_files.push_back(std::move(new_file));
+        };
+
         void finish() override {
             TimedGillespieState::finish();
             this->frap_file.flush();
             this->frap_file.close();
             this->frap_times_file.flush();
             this->frap_times_file.close();
+
+            for (unsigned int i = 0; i < this->fluorescence_limit_files.size(); i++) {
+                this->fluorescence_limit_files[i].flush();
+                this->fluorescence_limit_files[i].close();
+            }
+        };
+
+        void write_limit_fluorescence(unsigned int limit_index) {
+            unsigned int limit = this->fluorescence_limits[limit_index];
+            unsigned int count = 0;
+            for (unsigned int j = 0; j < this->is_fluorescent.size(); j++) {
+                if (this->polymers[j].size() >= limit) {
+                    for (unsigned int k = 0; k < this->is_fluorescent[j].size(); k++) {
+                        if (this->is_fluorescent[j][k]) {
+                            count++;
+                        }
+                    }
+                }
+            }
+            this->fluorescence_limit_files[limit_index].write(
+                reinterpret_cast<char*>(&count),
+                sizeof count
+            );
+
+            std::printf("Wrote fluorescence limit %d count %d at time %Lf\n", limit, count, this->time);
         };
 
         void write_fluorescence() {
@@ -388,6 +425,10 @@ class FRAPGillespieState : public TimedGillespieState
                 reinterpret_cast<char*>(&this->fluorescent_monomers),
                 sizeof this->fluorescent_monomers
             );
+
+            for (unsigned int i = 0; i < this->fluorescence_limits.size(); i++) {
+                this->write_limit_fluorescence(i);
+            }
         };
 
         void grow_end(unsigned int p_index) override {

@@ -211,12 +211,29 @@ int main(int argc, char* argv[]) {
             print_interval = config["print_interval"];
         }
 
+        // FRAP settings
         float frap_time = 0.F;
         if (config.find("frap_time") != config.end()) {
             frap_time = config["frap_time"];
             printf("FRAP time defined at %f\n", frap_time);
         }
 
+        std::vector<unsigned int> fluorescence_limits;
+        if (config.find("fluorescence_limits") != config.end()) {
+            fluorescence_limits = config["fluorescence_limits"].get<std::vector<unsigned int>>();
+            printf("Fluorescence limits defined at:");
+            for (auto & limit : fluorescence_limits) {
+                printf(" %d", limit);
+            }
+            printf("\n");
+        }
+
+        if (!frap_time && fluorescence_limits.size() > 0) {
+            printf("Define a FRAP time to also use fluorescence limits.\n");
+            return 1;
+        }
+
+        // lifetime settings
         bool monomer_lifetimes = false;
         if (config.find("monomer_lifetimes") != config.end()) {
             monomer_lifetimes = config["monomer_lifetimes"];
@@ -239,7 +256,7 @@ int main(int argc, char* argv[]) {
 
         MultiFilament *sv_solver;
         if (frap_time > 0.F) {
-            sv_solver = new FRAPSolver(
+            FRAPSolver* frap_solver = new FRAPSolver(
                 hydrolysis_rate, dissociation_rate,
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
@@ -249,6 +266,11 @@ int main(int argc, char* argv[]) {
                 monomer_lifetimes, lifetime_filename,
                 frap_time
             );
+
+            for (auto & limit : fluorescence_limits) {
+                frap_solver->frap_state->add_fluorescence_limit(limit);
+            }
+            sv_solver = frap_solver;
         } else {
             sv_solver = new MultiFilament(
                 hydrolysis_rate, dissociation_rate,
