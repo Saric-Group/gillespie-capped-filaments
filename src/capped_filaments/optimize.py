@@ -135,8 +135,9 @@ class CGCOptimizer:
             initial_params: Union[SingleFilamentParameters, MultiFilamentParameters], 
             target_distribution: np.ndarray,
             optimise_params: list[str],
-            solver_path: Path = None,
-            working_dir: Path = None,
+            solver_path: Path | None = None,
+            working_dir: Path | None = None,
+            log_file: Path | None = None,
             ka_units: bool = False
         ):
         """
@@ -147,6 +148,7 @@ class CGCOptimizer:
         self.optimise_params = optimise_params
         self.solver_path = solver_path
         self.working_dir = working_dir
+        self.log_file = log_file
         self.ka_units = ka_units
 
         self._current_param_dict: dict = self.initial_params.to_dict()
@@ -164,6 +166,9 @@ class CGCOptimizer:
 
         if self.working_dir is None:
             self.working_dir = Path(os.getcwd()).resolve() / 'cgcfilaments_optimize'
+
+        if self.log_file is None:
+            self.log_file = self.working_dir.resolve() / 'optimisation.log'
 
         self.working_input_file = "cgc_input.json"
 
@@ -189,15 +194,19 @@ class CGCOptimizer:
         with open(self.working_dir/self.working_input_file, "w") as f:
             json.dump(self._current_param_dict, f, indent=4)
         
+        logf = open(self.log_file, "w")
         try:
             res = subprocess.run(
                 [str(self.solver_path), "-in", str(self.working_input_file)], 
                 check=True, cwd=self.working_dir,
-                stdout=subprocess.DEVNULL
+                stdout=logf,
+                stderr=logf
             )
         except subprocess.CalledProcessError as e:
             print(f"Error running the solver: {e}")
             return
+        finally:
+            logf.close()
 
     def get_lifetime_distribution(self, bins=100, n_last: int=None):
         """
@@ -241,7 +250,11 @@ class CGCOptimizer:
         if current_params.frap_time is None:
             raise ValueError("FRAP time must be provided in the parameters to calculate the half recovery time.")
 
-        frap_times, half_recovery_times = CGCAnalysis.evaluate_frap(self.working_dir, frap_time=current_params.frap_time, pre_frap_bins=pre_frap_bins, verbose=False, dump=False)
+        frap_times, half_recovery_times = CGCAnalysis.evaluate_frap(
+            self.working_dir, frap_time=current_params.frap_time, 
+            pre_frap_bins=pre_frap_bins, verbose=False, dump=False
+        )[0]
+        
         if len(half_recovery_times) == 0:
             print("WARNING: No half recovery times found, returning 2 * frap_time.")
             return 2 * current_params.frap_time

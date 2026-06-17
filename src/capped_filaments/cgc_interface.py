@@ -313,7 +313,12 @@ class CGCAnalysis:
 
 
     @staticmethod
-    def evaluate_frap(run_directory: Path, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = False, echo_func=None):
+    def evaluate_frap(
+        run_directory: Path, 
+        frap_time: float | None = None, pre_frap_bins: int = 100, 
+        verbose: bool = False, dump: bool = False, 
+        echo_func=None
+    ) -> dict[int, tuple[np.ndarray, np.ndarray]]:
         """Evaluate FRAP (Fluorescence Recovery After Photobleaching) events.
         
         Args:
@@ -325,7 +330,7 @@ class CGCAnalysis:
             echo_func (callable, optional): Function to use for output. Defaults to print.
             
         Returns:
-            tuple: (frap_times, half_recovery_times)
+            dict[int, tuple[np.ndarray, np.ndarray]]: A dictionary mapping length limits to tuples of FRAP time points and half recovery times.
         """
         if echo_func is None:
             echo_func = print
@@ -347,20 +352,19 @@ class CGCAnalysis:
         if verbose:
             echo_func(f"Found {len(all_frap_files)} FRAP files.")
         
-        length_limits = []
-        all_fluorescence_times = []
-        all_half_recovery_times = []
-        for target_frap_file in run_directory.glob("gillespie_frap*.bin"):
-            suffix = target_frap_file.stem.split("gillespie_frap")[-1]
+        results_dict = {}
+        target_file_list = [run_directory / "gillespie_frap.bin"] + list(run_directory.glob("gillespie_frap_limit*.bin"))
+        for target_frap_file in target_file_list:
+            suffix = target_frap_file.stem.split("gillespie_frap_limit")[-1] if "gillespie_frap_limit" in target_frap_file.stem else ""
 
             fluorescence_mmap = np.memmap(target_frap_file, mode='r', dtype=ctypes.c_uint32)
             frap_times, half_recovery_times = CGCAnalysis._evaluate_frap_file(
                 fluorescence_mmap, fluorescence_times_mmap, frap_time, pre_frap_bins, verbose=verbose, echo_func=echo_func
             )
 
-            length_limits.append(int(suffix) if suffix else 0)
-            all_fluorescence_times.append(frap_times)
-            all_half_recovery_times.append(half_recovery_times)
+            length_limit = int(suffix) if suffix else 0
+
+            results_dict[length_limit] = (frap_times, half_recovery_times)
 
             if dump:
                 eval_dir = run_directory / 'evaluations'
@@ -374,7 +378,7 @@ class CGCAnalysis:
                     )
                     _flush_file(f)
 
-        return length_limits, all_fluorescence_times, all_half_recovery_times
+        return results_dict
 
 class CGCAnalysisCLI:
     """Command-line interface for CGCAnalysis methods using Click."""
