@@ -508,6 +508,56 @@ class CGCAnalysisCLI:
             echo_func=click.echo
         )
 
+class CGCAnalysisUtilities:
+    @staticmethod
+    def load_evaluations(results_dir, nlast_fluorescence: int = 50000, verbose: bool = True):
+        results = {}
+
+        evaluations_path = Path(results_dir) / "evaluations"
+        if not evaluations_path.exists():
+            print(f"Evaluations directory not found in {results_dir}, skipping loading evaluations.")
+            return results
+        
+        with open(evaluations_path / 'statistics.json', 'r') as f:
+            statistics = json.load(f)
+            results.update(statistics)
+            f.close()
+        
+        mf_stats = ['polymer_bin_edges', 'polymer_hist', 'length_bin_edges', 'length_hist']
+        for mf_stat in mf_stats:
+            stat_path = evaluations_path / f"{mf_stat}.csv"
+            results[mf_stat] = np.loadtxt(stat_path, skiprows=1, delimiter=',')
+        
+        effective_rates_path = evaluations_path / "effective_rates.csv"
+        results['effective_rates'] = np.loadtxt(effective_rates_path, skiprows=1, delimiter=',')
+
+        length_limits = []
+        for hrt_file in evaluations_path.glob("half_recovery_times*.csv"):
+            length_limit = hrt_file.stem.split("half_recovery_times")[-1]
+            int_length = int(length_limit) if length_limit.isdigit() else 0
+            length_limits.append(int_length)
+
+            frap_results = np.loadtxt(hrt_file, delimiter=',', skiprows=1)
+            results[f'frap_times{length_limit}'] = frap_results[:, 0]
+            results[f'half_recovery_times{length_limit}'] = frap_results[:, 1]
+
+        # load fluorescence data
+        fluorescence_mmap = np.memmap(results_dir / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
+        results['mean_fluorescence'] = np.mean(fluorescence_mmap[-nlast_fluorescence:])
+        for frap_file in (results_dir).glob("gillespie_frap_limit*.bin"):
+            if "times" in frap_file.stem:
+                continue
+        
+            length_limit = frap_file.stem.split("gillespie_frap_limit")[-1]
+            int_length = int(length_limit) if length_limit.isdigit() else 0
+            results[f'mean_fluorescence{length_limit}'] = np.mean(np.memmap(
+                frap_file, mode='r', dtype=ctypes.c_uint32)[-nlast_fluorescence:]
+            )
+            if verbose:
+                print(f"Loaded mean FRAP fluorescence for length limit {length_limit}: {results[f'mean_fluorescence{length_limit}']:.2e}")
+
+        return results
+
 @dataclass
 class SingleFilamentParameters:
     hydrolysis_rate: float
