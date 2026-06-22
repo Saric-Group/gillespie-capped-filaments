@@ -78,7 +78,8 @@ def main():
             sequestration_rate=0., # float(capper_fraction * addition_rate * capping_multiplier), # multiply by poly_mono_fraction to also sequester filaments in non-binding state
             sim_time=3_000, # [s] 10 hour experiment # 1e4/hydrolysis_rate,
             print_interval=1., # [s] print once per sec # (1/hydrolysis_rate)*10,
-            monomer_lifetimes=True
+            monomer_lifetimes=True,
+            fluorescence_limits=[3, 5, 10, 20]
         )
         mf_params.frap_time = mf_params.sim_time / 40.
 
