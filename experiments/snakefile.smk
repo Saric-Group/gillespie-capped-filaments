@@ -1,7 +1,16 @@
+def experiment_directories():
+    directories = config.get("experiment_directory", config.get("experiment_directories"))
+    if directories is None:
+        raise ValueError("config must define experiment_directory or experiment_directories")
+    if isinstance(directories, str):
+        return [directories]
+    return list(directories)
+
+
 rule all:
     # for now, this will create experiment directories and run all
     input:
-        config['experiment_directory'] + "/all_finished.txt"
+        expand("{experiment}/all_finished.txt", experiment=experiment_directories())
     conda:
         "../environment.yml"        
 
@@ -27,19 +36,17 @@ def expected_outputs(wildcards):
     a list of finished.txt files for that experiment."""
     # After checkpoint runs, discover run directories that have finished
     checkpoints.make_experiment_directories.get(**wildcards).output
-
-    # with open("expected_outputs.txt", "w") as f:
-    #     f.write("Wildcards: {}\n".format(wildcards))
-    #     f.write("Expected outputs for experiment {}:\n".format(wildcards.experiment))
     
     import glob, os
     pattern = os.path.join("{}".format(wildcards.experiment), "*", "cgc_input.json")    
     outputs = sorted(glob.glob(pattern))
     outputs = [output.replace("cgc_input.json", "finished/finished.txt") for output in outputs]
-    # write to static file:
-    with open("expected_outputs.txt", "a") as f:
-        for output in outputs:
-            f.write(output + "\n")
+
+    # write to static file for debugging
+    # with open("expected_outputs.txt", "w") as f:
+    #     for output in outputs:
+    #         f.write(output + "\n")
+
     return outputs
 
 rule run_single_multifilament:
