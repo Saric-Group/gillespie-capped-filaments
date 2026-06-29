@@ -1,0 +1,13 @@
+{
+    "hydrolysis_rate": 34.33775249467269,
+    "addition_rate": 44.023126161362676,
+    "dissociation_rate": 7.027686182443509,
+    "sim_time": 3000,
+    "capping_rate": 0,
+    "monomer_reservoir": 5000,
+    "poly_mono_fraction": 756.5098784117687,
+    "print_interval": 1.0,
+    "monomer_lifetimes": true,
+    "frap_time": 300.0,
+    "run_mode": "multi_filament"
+}
