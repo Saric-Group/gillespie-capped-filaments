@@ -20,9 +20,9 @@ class CGCCost:
             10**float(kwargs['dissociation_rate']), 
             10**float(kwargs['addition_rate']),
             10**float(kwargs['poly_mono_fraction']),
-            3000, # TODO: run this for reasonable times
-            3,
-            300
+            1e3 * 10**float(kwargs['addition_rate']), # 1000s of sim time per addition rate unit
+            1e0 * 10**float(kwargs['addition_rate']), # print every second
+            1e2 * 10**float(kwargs['addition_rate']), # frap every 100s
         )
 
 def backup_optimizer(event, instance):
@@ -56,7 +56,7 @@ def main():
             addition_rate=0.,
             dissociation_rate=0.,
             sim_time=sim_time, # simulate for 1000s
-            monomer_reservoir=5000,
+            monomer_reservoir=3000,
             print_interval=sim_time/5000., # print 5000 frames
             poly_mono_fraction=1.,
             monomer_lifetimes=True,
