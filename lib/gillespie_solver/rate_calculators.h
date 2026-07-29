@@ -57,6 +57,12 @@ class HydrolysisRate : public BaseRateCalulator {
         int calculate_rate(BaseVState*, float*) override;
 };
 
+class SplittingRate : public BaseRateCalulator {
+    public:
+        using BaseRateCalulator::BaseRateCalulator;
+        int calculate_rate(BaseVState*, float*) override;
+};
+
 // classes for reservoir state
 class BaseReservoirCalculator : public BaseRateCalulator {
     public:

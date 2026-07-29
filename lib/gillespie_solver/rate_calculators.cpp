@@ -52,6 +52,12 @@ int HydrolysisRate::calculate_rate(BaseVState* gillespie_state, float* out_rate)
     return 1;
 }
 
+int SplittingRate::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
+    // number of sites given as all connections between monomers, therefore number of monomers minus number of polymers
+    *out_rate = this->rate*((gillespie_state->n_gtp+gillespie_state->n_gdp+gillespie_state->n_cappers)-gillespie_state->polymers.size());
+    return 1;
+}
+
 // methods for reservoir classes
 int BaseReservoirCalculator::multiply_gtp_reservoir_rate(BaseVState* gillespie_state, float* out_rate) {
     *out_rate *= (float)(gillespie_state->gtp_reservoir-(gillespie_state->n_gtp+gillespie_state->dehydrolysed_gtp+gillespie_state->n_cappers))/(float)gillespie_state->gtp_reservoir;

@@ -118,7 +118,7 @@ void MultiFilament::populate_reactions(
     }
 
     if (splitting_rate) {
-        std::unique_ptr<MonomerDependentRate> splitting_rate_calculator = std::make_unique<MonomerDependentRate>(splitting_rate);
+        std::unique_ptr<SplittingRate> splitting_rate_calculator = std::make_unique<SplittingRate>(splitting_rate);
         std::unique_ptr<Splitting> splitting = std::make_unique<Splitting>(std::move(splitting_rate_calculator));
         this->add_reaction(std::move(splitting));
     }

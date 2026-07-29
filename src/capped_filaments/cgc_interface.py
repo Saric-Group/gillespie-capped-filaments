@@ -59,6 +59,18 @@ class CGCAnalysis:
         return [
             frame for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)) if ((ii_frame%step) == 0)
         ]
+
+    @staticmethod
+    def load_capper_file(file_path: Path, step: int=1) -> list[list[int]]:
+        return [
+            frame for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)) if ((ii_frame%step) == 0)
+        ]
+
+    @staticmethod
+    def load_sequestration_file(file_path: Path, step: int=1) -> list[list[int]]:
+        return [
+            frame for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)) if ((ii_frame%step) == 0)
+        ]
     
     @staticmethod
     def load_single_filament_length_file(file_path: Path, start: int=0, stop: int=None, step: int=1) -> list[int]:
@@ -86,8 +98,19 @@ class CGCAnalysis:
                 length_file_path
             )
         ], dtype=np.int32)
+
+    @staticmethod
+    def extract_cappers_per_frame(cappers_file_path: Path) -> np.ndarray[int]:
+        return np.array([
+            len(frame) for frame in CGCAnalysis._get_frame_iterator(cappers_file_path)
+        ], dtype=np.int32)
     
     @staticmethod
+    def extract_sequestrated_per_frame(sequestrated_file_path: Path) -> np.ndarray[int]:
+        return np.array([
+            len(frame) for frame in CGCAnalysis._get_frame_iterator(sequestrated_file_path)
+        ], dtype=np.int32)
+
     def _get_timestep_mmap(file_path: Path):
         return np.memmap(file_path, dtype=ctypes.c_float)
 
@@ -190,12 +213,30 @@ class CGCAnalysis:
         mean_length = CGCAnalysis.extract_mean_length(length_file_path)
         mean_vis_length = CGCAnalysis.extract_mean_length(length_file_path, min_length=vis_polymer_min_length)
 
+        capper_file_path = run_directory / 'gillespie_cappers.bin'
+        mean_cappers = 0
+        std_cappers = 0
+        if capper_file_path.exists():
+            mean_cappers = np.mean(CGCAnalysis.extract_cappers_per_frame(capper_file_path))
+            std_cappers = np.std(CGCAnalysis.extract_cappers_per_frame(capper_file_path))
+
+        sequestrated_file_path = run_directory / 'gillespie_sequestrated.bin'
+        mean_sequestrated = 0
+        std_sequestrated = 0
+        if sequestrated_file_path.exists():
+            mean_sequestrated = np.mean(CGCAnalysis.extract_sequestrated_per_frame(sequestrated_file_path))
+            std_sequestrated = np.std(CGCAnalysis.extract_sequestrated_per_frame(sequestrated_file_path))
+
         results_dict = {
             'mean_polymer_count': mean_polymer_count,
             'std_polymer_count': std_polymer_count,
             'mean_length': mean_length,
             'mean_vis_monomers': mean_vis_monomers,
-            'mean_vis_length': mean_vis_length
+            'mean_vis_length': mean_vis_length,
+            'mean_cappers': mean_cappers,
+            'std_cappers': std_cappers,
+            'mean_sequestrated': mean_sequestrated,
+            'std_sequestrated': std_sequestrated
         }
         
         if dump:
@@ -544,6 +585,7 @@ class CGCAnalysisUtilities:
         # load fluorescence data
         fluorescence_mmap = np.memmap(results_dir / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
         results['mean_fluorescence'] = np.mean(fluorescence_mmap[-nlast_fluorescence:])
+        results['std_fluorescence'] = np.std(fluorescence_mmap[-nlast_fluorescence:])
         for frap_file in (results_dir).glob("gillespie_frap_limit*.bin"):
             if "times" in frap_file.stem:
                 continue

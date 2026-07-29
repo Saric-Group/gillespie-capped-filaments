@@ -10,6 +10,7 @@ public:
     // TODO: could be interesting to instead collect the state vector as sets or something
     unsigned int n_gtp {0};
     unsigned int n_gdp {0};
+    bool is_sequestrated {false};
     std::vector<int> monomers;
     VPolymer(/* args */){};
     ~VPolymer(){};
@@ -24,6 +25,7 @@ public:
     unsigned int n_gtp {0}; // TODO: maybe also save n_denucleable (len 1)
     unsigned int n_gdp {0};
     unsigned int n_cappers {0};
+    unsigned int n_sequestrated {0};
 
     unsigned int monomer_reservoir{0};
     unsigned int capper_reservoir{0};
@@ -145,7 +147,10 @@ public:
                 printf("Error, unknown monomer type in denucleate\n");
                 printf("Should only find 0, 1 or 2 but found %d\n", m_type);
                 return;
-            }
+            };
+        }
+        if (this->polymers[p_index].is_sequestrated) {
+            this->n_sequestrated--;
         }
 
         this->polymers[p_index].monomers.clear();
@@ -159,6 +164,8 @@ public:
         this->n_cappers++;
         this->n_gtp += 1;
         this->polymers.back().n_gtp += 1;
+        this->n_sequestrated += is_sequestration ? 1 : 0;
+        this->polymers.back().is_sequestrated = is_sequestration;
     }
     
     void split(unsigned int p_index, unsigned int m_index) override {

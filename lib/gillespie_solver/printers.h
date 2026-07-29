@@ -21,10 +21,13 @@ private:
     long double last_print{0};
     long unsigned int length_buffer{0};
     float dt_buffer{0};
+    long unsigned int p_index_buffer{0};
     std::ofstream times_file;
     std::ofstream interval_times_file;
     std::ofstream lengths_file;
     std::ofstream process_file;
+    std::ofstream cappers_file;
+    std::ofstream sequestrated_file;
 public:
     PrintGillespieState(float print_interval=0.F);
     ~PrintGillespieState() override;
