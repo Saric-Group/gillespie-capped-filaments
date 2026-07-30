@@ -52,14 +52,16 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
         this->lengths_file.write(reinterpret_cast<char*>(&this->length_buffer), sizeof length_buffer);
         
         // write number of cappers to file
+        this->length_buffer = gillespie_solver->gillespie_state->n_cappers;
         this->cappers_file.write(
-            reinterpret_cast<char *>(&gillespie_solver->gillespie_state->n_cappers), 
-            sizeof gillespie_solver->gillespie_state->n_cappers
+            reinterpret_cast<char *>(&this->length_buffer), 
+            sizeof this->length_buffer
         );
-
+        
+        this->length_buffer = gillespie_solver->gillespie_state->n_sequestrated;
         this->sequestrated_file.write(
-            reinterpret_cast<char *>(&gillespie_solver->gillespie_state->n_sequestrated), 
-            sizeof gillespie_solver->gillespie_state->n_sequestrated
+            reinterpret_cast<char *>(&this->length_buffer), 
+            sizeof this->length_buffer
         );
 
         // for each polymer write length to length file and index to cappers file if capped
