@@ -420,7 +420,7 @@ class FRAPGillespieState : public TimedGillespieState
                 sizeof count
             );
 
-            std::printf("Wrote fluorescence limit %d count %d at time %Lf\n", limit, count, this->time);
+            // std::printf("Wrote fluorescence limit %d count %d at time %Lf\n", limit, count, this->time);
         };
 
         void write_fluorescence() {

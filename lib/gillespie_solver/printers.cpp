@@ -36,9 +36,8 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
     if ((gillespie_solver->gillespie_state->time - this->last_print) >= this->print_interval) {
         // as a little help, print the current time, percentage of simulation time and size of timestep to console
         std::printf(
-            "Time: %Lf, Percentage: %f, dt: %f\n", 
+            "Time: %Lf, dt: %f\n", 
             gillespie_solver->gillespie_state->time, 
-            gillespie_solver->gillespie_state->time / gillespie_solver->get_dt(), 
             gillespie_solver->get_dt()
         );
     
