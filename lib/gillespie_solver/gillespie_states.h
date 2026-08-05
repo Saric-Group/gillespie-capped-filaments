@@ -262,9 +262,9 @@ public:
     }
 
     void shrink_start(unsigned int p_index) override {
-        // TODO: for clearity sake this could be a bytestream that the printer writes to file?
+        // TODO: for clarity sake this could be a bytestream that the printer writes to file?
         this->last_lifetime = this->time - this->lifetimes[p_index].front();
-        if (this->polymers[p_index].monomers.front() != 2) {
+        if (this->polymers[p_index].monomers.front() != 2 && !(this->polymers[p_index].is_sequestrated)) {
             this->lifetime_file.write(
                 reinterpret_cast<char*>(&this->last_lifetime),
                 sizeof this->last_lifetime
@@ -278,7 +278,7 @@ public:
     void shrink_end(unsigned int p_index) override {
         this->last_lifetime = this->time - this->lifetimes[p_index].back();
 
-        if (this->polymers[p_index].monomers.back() != 2) {
+        if (this->polymers[p_index].monomers.back() != 2 && !(this->polymers[p_index].is_sequestrated)) {
             this->lifetime_file.write(
                 reinterpret_cast<char*>(&this->last_lifetime),
                 sizeof this->last_lifetime
@@ -306,7 +306,7 @@ public:
         for (unsigned int i=0; i < this->lifetimes[p_index].size(); i++) {
             this->last_lifetime = this->time - this->lifetimes[p_index][i];
 
-            if (this->polymers[p_index].monomers[i] != 2) {
+            if (this->polymers[p_index].monomers[i] != 2 && !(this->polymers[p_index].is_sequestrated)) {
                 // only print non-capper lifetimes
                 this->lifetime_file.write(
                     reinterpret_cast<char*>(&this->last_lifetime),
@@ -329,7 +329,7 @@ public:
 
     void split(unsigned int p_index, unsigned int m_index) override {
         bool skip_lifetime_handling = false;
-        // first make sure we even need to handle lifetimes, special cases are handled from witthin split()
+        // first make sure we even need to handle lifetimes, special cases are handled from within split()
         if (
             (m_index == this->polymers[p_index].size() - 1) || // impossible split location
             (m_index == 0) || // splitting at start is just shrinkage
@@ -448,10 +448,16 @@ class FRAPGillespieState : public TimedGillespieState
 
         void grow_start(unsigned int p_index) override {
             TimedGillespieState::grow_start(p_index);
-            this->is_fluorescent[p_index].insert(this->is_fluorescent[p_index].begin(), 1);
-            this->fluorescent_monomers++;
+            // differentiate between regular start growth (usually not included)
+            // and the second order start growth of a sequestrated polymer (which should not add to fluorescence)
+            if (!this->polymers[p_index].is_sequestrated) {
+                this->is_fluorescent[p_index].insert(this->is_fluorescent[p_index].begin(), 1);
+                this->fluorescent_monomers++;
 
-            write_fluorescence();
+                write_fluorescence();
+            } else {
+                this->is_fluorescent[p_index].insert(this->is_fluorescent[p_index].begin(), 0);
+            }
         };
 
         void cap_end(unsigned int p_index) override {
