@@ -205,3 +205,16 @@ int Splitting::react(BaseVState* gillespie_state, float* randnum) {
     std::printf("Splitting failed\n");
     return 0;
 }
+
+int StartGrowth::react(BaseVState* gillespie_state, float* randnum) {
+    // this->p_index = 0;
+
+    // number of available sites for growth
+    *randnum *= (float)(gillespie_state->polymers.size());
+    gillespie_state->grow_start((unsigned int)*randnum);
+    return 1;
+
+    // this is only here for historical reasons:
+    std::printf("StartGrowth failed\n");
+    return 0;
+}

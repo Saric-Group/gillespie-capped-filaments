@@ -115,6 +115,17 @@ class MonomerReservoirSecondOrder: public BaseReservoirCalculator {
         int calculate_rate(BaseVState*, float*) override;
 };
 
+class StartGrowthSecondOrder: public BaseReservoirCalculator {
+    // rate of growth at the start of a polymer, therefore nucleation of a monomer at the start of a polymer
+    // second order dependence on monomer concentration, rate equal to monomer_fraction * n_monomers * k_on / K
+    // where K is the multiplicative factor fraction of free polymer-state monomers vs. monomer-state monomers
+    // so that K = n_free_mono / n_free_poly, K is called poly_mono_fraction, the reciprocal is stored since it's used for multiplication
+    public:
+        float poly_mono_fraction_rec;
+        StartGrowthSecondOrder(float rate, float poly_mono_fraction): BaseReservoirCalculator(rate), poly_mono_fraction_rec(1./poly_mono_fraction) {}
+        int calculate_rate(BaseVState*, float*) override;
+};
+
 class CapperMonomerReservoirSecondOrder: public BaseReservoirCalculator {
     // rate of sequestration, therefore nucleation of a capper-bound monomer
     // see also: MonomerReservoirSecondOrder

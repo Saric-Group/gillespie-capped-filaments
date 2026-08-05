@@ -102,3 +102,11 @@ class Sequestration : public ReservoirReaction {
         using ReservoirReaction::ReservoirReaction;
         int react(BaseVState*, float*) override;
 };
+
+class StartGrowth : public BaseReaction {
+    // protected:
+    //     unsigned int p_index {0};
+    public:
+        StartGrowth(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
+        int react(BaseVState*, float*) override;
+};

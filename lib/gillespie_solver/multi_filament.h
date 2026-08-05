@@ -18,6 +18,7 @@ public:
         unsigned int monomer_reservoir=0, unsigned int capper_reservoir=0,
         float poly_mono_fraction=0.F, float sequestration_rate=0.F, float splitting_rate=0.F,
         unsigned int gtp_reservoir=0, float gtp_recovery_rate=0.F,
+        bool second_order_start_growth=false,
         bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin"
     );
     ~MultiFilament();
@@ -29,6 +30,7 @@ public:
         unsigned int monomer_reservoir, unsigned int capper_reservoir,
         float poly_mono_fraction, float sequestration_rate, float splitting_rate,
         unsigned int gtp_reservoir, float gtp_recovery_rate,
+        bool second_order_start_growth,
         bool monomer_lifetimes, std::string lifetime_filename
     );
 };
@@ -52,6 +54,7 @@ class FRAPSolver : public MultiFilament
             unsigned int monomer_reservoir=0, unsigned int capper_reservoir=0,
             float poly_mono_fraction=0.F, float sequestration_rate=0.F, float splitting_rate=0.F,
             unsigned int gtp_reservoir=0, float gtp_recovery_rate=0.F,
+            bool second_order_start_growth=false,
             bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin",
             float frap_time=0.F
         ) : frap_time(frap_time) {
@@ -69,6 +72,7 @@ class FRAPSolver : public MultiFilament
                 monomer_reservoir, capper_reservoir,
                 poly_mono_fraction, sequestration_rate, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate,
+                second_order_start_growth,
                 monomer_lifetimes, lifetime_filename
             );
         };

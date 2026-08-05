@@ -633,6 +633,7 @@ class MultiFilamentParameters:
     capper_reservoir: None |float = None
     poly_mono_fraction: None |float = None
     sequestration_rate: None |float = None
+    second_order_start_growth: None |bool = None
     splitting_rate: None |float = None
     gtp_reservoir: None |int = None
     gtp_recovery_rate: None |float = None

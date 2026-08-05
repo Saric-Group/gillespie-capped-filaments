@@ -7,6 +7,7 @@ MultiFilament::MultiFilament(
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
     float poly_mono_fraction, float sequestration_rate, float splitting_rate,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
+    bool second_order_start_growth,
     bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
     if (monomer_lifetimes) {
@@ -25,7 +26,7 @@ MultiFilament::MultiFilament(
         monomer_reservoir, capper_reservoir,
         poly_mono_fraction, sequestration_rate, splitting_rate,
         gtp_reservoir, gtp_recovery_rate,
-        monomer_lifetimes, lifetime_filename
+        second_order_start_growth, monomer_lifetimes, lifetime_filename
     );
 }
 
@@ -36,7 +37,7 @@ void MultiFilament::populate_reactions(
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
     float poly_mono_fraction, float sequestration_rate, float splitting_rate,
     unsigned int gtp_reservoir, float gtp_recovery_rate,
-    bool monomer_lifetimes, std::string lifetime_filename
+    bool second_order_start_growth, bool monomer_lifetimes, std::string lifetime_filename
 ) {
     if (nucleation_rate <= 0.F) {nucleation_rate = addition_rate;};
     if (denucleation_rate <= 0.F) {denucleation_rate = dissociation_rate;};
@@ -93,6 +94,12 @@ void MultiFilament::populate_reactions(
     } else {
         std::unique_ptr<StartShrinkage> start_shrinkage = std::make_unique<StartShrinkage>(std::move(hydrolised_start_rate));
         this->add_reaction(std::move(start_shrinkage));
+    }
+
+    if (second_order_start_growth) {
+        std::unique_ptr<StartGrowthSecondOrder> start_growth_rate_calculator = std::make_unique<StartGrowthSecondOrder>(addition_rate, poly_mono_fraction);
+        std::unique_ptr<StartGrowth> start_growth = std::make_unique<StartGrowth>(std::move(start_growth_rate_calculator));
+        this->add_reaction(std::move(start_growth));
     }
     
     // add capping if required

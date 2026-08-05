@@ -159,6 +159,24 @@ int main(int argc, char* argv[]) {
             }
         }
 
+        bool second_order_start_growth = false;
+        if (config.find("second_order_start_growth") == config.end()) {
+            printf("No second order start growth specified.\n");
+        } else {
+            second_order_start_growth = config["second_order_start_growth"];
+        }
+        if (second_order_start_growth) {
+            printf("Second order start growth defined.\n");
+
+            if (poly_mono_fraction == 0.F) {
+                printf("Second order start growth requires definition of poly_mono_fraction, which is currently not defined.\n");
+                return 1;
+            }
+        } else {
+            printf("No second order start growth specified.\n");
+        }
+        
+
         float splitting_rate = 0.F;
         if (config.find("splitting_rate") == config.end()) {
             printf("No splitting rate specified, no splitting reaction added.\n");
@@ -263,6 +281,7 @@ int main(int argc, char* argv[]) {
                 monomer_reservoir, capper_reservoir,
                 poly_mono_fraction, sequestration_rate, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
+                second_order_start_growth,
                 monomer_lifetimes, lifetime_filename,
                 frap_time
             );
@@ -279,6 +298,7 @@ int main(int argc, char* argv[]) {
                 monomer_reservoir, capper_reservoir,
                 poly_mono_fraction, sequestration_rate, splitting_rate,
                 gtp_reservoir, gtp_recovery_rate, // gtp recovery rate = hydrolysis rate
+                second_order_start_growth,
                 monomer_lifetimes, lifetime_filename
             );
         }
