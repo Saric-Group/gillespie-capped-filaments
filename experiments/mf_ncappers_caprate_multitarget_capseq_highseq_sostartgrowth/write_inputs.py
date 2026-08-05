@@ -98,7 +98,5 @@ def main():
             }
             json.dump(extra_params, f, indent=4)
 
-        return
-
 if __name__ == "__main__":
     main()
