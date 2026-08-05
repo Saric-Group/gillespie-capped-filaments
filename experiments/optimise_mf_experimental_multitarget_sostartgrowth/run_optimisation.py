@@ -31,7 +31,7 @@ def backup_optimizer(event, instance):
 
 def main():
     # get lifetime file from somehwere in notebooks
-    lifetime_path = Path(__file__).resolve().parent.parent.parent / 'notebooks' / 'lifetime_probabilities_rad6.csv'
+    lifetime_path = Path(__file__).resolve().parent.parent.parent / 'notebooks' / 'experimental_data' / 'lifetime_probabilities_rad6.csv'
     lifetime_dist = pd.read_csv(lifetime_path)
     probabilities = lifetime_dist['count'].values
     lifetime_bin_centers = lifetime_dist['TRACK_DURATION'].values
