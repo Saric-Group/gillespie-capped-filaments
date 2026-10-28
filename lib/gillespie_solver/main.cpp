@@ -8,6 +8,20 @@ using json = nlohmann::json;
 # include "equilibrium_filament.h"
 
 # include <string>
+# include <memory>
+# include <stdexcept>
+
+std::unique_ptr<BasePrinter> printer_from_config(const json& config) {
+    float print_interval = config.value("print_interval", 0.F);
+    std::string print_mode = config.value("print_mode", std::string("standard"));
+    printf("Print mode: %s, print interval: %f\n", print_mode.c_str(), print_interval);
+    try {
+        return make_printer(parse_print_mode(print_mode), print_interval);
+    } catch (const std::invalid_argument& e) {
+        printf("%s\n", e.what());
+        return nullptr;
+    }
+}
 
 int main(int argc, char* argv[]) {
     std::string json_path = "";
@@ -47,14 +61,6 @@ int main(int argc, char* argv[]) {
             printf("Capping rate defined.\n");
             capping_rate = config["capping_rate"];
         }
-
-        float print_interval = 0.F;
-        if (config.find("print_interval") == config.end()) {
-            printf("No print interval specified, set to print every step\n");
-        } else {
-            printf("Print interval defined.\n");
-            print_interval = config["print_interval"];
-        }
         
         float sim_time = config["sim_time"]; // 5e5/k_h # as in SI
         int rng_seed = 123;
@@ -89,6 +95,11 @@ int main(int argc, char* argv[]) {
             monomer_lifetimes, lifetime_filename
         );
         sv_solver.initialize_rng(rng_seed);
+
+        sv_solver.printer = printer_from_config(config);
+        if (!sv_solver.printer) {
+            return 1;
+        }
 
         if (! sv_solver.run(sim_time)) {
             printf("Simulation failed on run.\n");
@@ -128,7 +139,6 @@ int main(int argc, char* argv[]) {
             printf("Denucleation rate defined.\n");
             denucleation_rate = config["denucleation_rate"];
         }
-
 
         unsigned int monomer_reservoir = 0;
         if (config.find("monomer_reservoir") == config.end()) {
@@ -221,14 +231,6 @@ int main(int argc, char* argv[]) {
             gtp_recovery_rate = config["gtp_recovery_rate"];
         }
 
-        float print_interval = 0.F;
-        if (config.find("print_interval") == config.end()) {
-            printf("No print interval specified, set to print every step\n");
-        } else {
-            printf("Print interval defined.\n");
-            print_interval = config["print_interval"];
-        }
-
         // FRAP settings
         float frap_time = 0.F;
         if (config.find("frap_time") != config.end()) {
@@ -272,9 +274,9 @@ int main(int argc, char* argv[]) {
 
         float sim_time = config["sim_time"];
 
-        MultiFilament *sv_solver;
+        std::unique_ptr<MultiFilament> sv_solver;
         if (frap_time > 0.F) {
-            FRAPSolver* frap_solver = new FRAPSolver(
+            auto frap_solver = std::make_unique<FRAPSolver>(
                 hydrolysis_rate, dissociation_rate,
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
@@ -289,9 +291,9 @@ int main(int argc, char* argv[]) {
             for (auto & limit : fluorescence_limits) {
                 frap_solver->frap_state->add_fluorescence_limit(limit);
             }
-            sv_solver = frap_solver;
+            sv_solver = std::move(frap_solver);
         } else {
-            sv_solver = new MultiFilament(
+            sv_solver = std::make_unique<MultiFilament>(
                 hydrolysis_rate, dissociation_rate,
                 addition_rate, capping_rate, // capping rate 0
                 nucleation_rate, denucleation_rate, // determine nucleation and denucleation automatically
@@ -305,8 +307,10 @@ int main(int argc, char* argv[]) {
         
         sv_solver->initialize_rng(rng_seed);
 
-        // create printer class that prints only every once every print interval
-        sv_solver->printer = std::make_unique<PrintGillespieState>(print_interval);
+        sv_solver->printer = printer_from_config(config);
+        if (!sv_solver->printer) {
+            return 1;
+        }
 
         if (! sv_solver->run(sim_time)) {
             printf("Simulation failed on run.\n");
@@ -336,22 +340,6 @@ int main(int argc, char* argv[]) {
         } else {
             printf("Capping rate defined.\n");
             capping_rate = config["capping_rate"];
-        }
-
-        float nucleation_rate = 0.F;
-        if (config.find("nucleation_rate") == config.end()) {
-            printf("No nucleation rate specified, set to addition rate.\n");
-        } else {
-            printf("Nucleation rate defined.\n");
-            nucleation_rate = config["nucleation_rate"];
-        }
-
-        float denucleation_rate = 0.F;
-        if (config.find("denucleation_rate") == config.end()) {
-            printf("No denucleation rate specified, set dissociation rate.\n");
-        } else {
-            printf("Denucleation rate defined.\n");
-            denucleation_rate = config["denucleation_rate"];
         }
 
         unsigned int monomer_reservoir = 0;
@@ -387,14 +375,6 @@ int main(int argc, char* argv[]) {
             printf("No RNG seed specified, using 123.\n");
         }
 
-        float print_interval = 0.F;
-        if (config.find("print_interval") == config.end()) {
-            printf("No print interval specified, set to print every step\n");
-        } else {
-            printf("Print interval defined.\n");
-            print_interval = config["print_interval"];
-        }
-
         float frap_time = 0.F;
         if (config.find("frap_time") != config.end()) {
             frap_time = config["frap_time"];
@@ -421,9 +401,9 @@ int main(int argc, char* argv[]) {
 
         float sim_time = config["sim_time"];
         
-        EquilibriumFilament *sv_solver;
+        std::unique_ptr<EquilibriumFilament> sv_solver;
         if (frap_time > 0.F) {
-            sv_solver = new EquilibriumFilamentFRAP(
+            sv_solver = std::make_unique<EquilibriumFilamentFRAP>(
                 addition_rate, dissociation_rate,
                 wegner_multiplier,
                 capping_rate,
@@ -433,7 +413,7 @@ int main(int argc, char* argv[]) {
                 frap_time
             );
         } else {
-            sv_solver = new EquilibriumFilament(
+            sv_solver = std::make_unique<EquilibriumFilament>(
                 addition_rate, dissociation_rate,
                 wegner_multiplier,
                 capping_rate,
@@ -445,8 +425,11 @@ int main(int argc, char* argv[]) {
         
         sv_solver->initialize_rng(rng_seed);
 
-         // create printer class that prints only every once every print interval
-        sv_solver->printer = std::make_unique<PrintGillespieState>(print_interval);
+        // create printer class that prints only every once every print interval
+        sv_solver->printer = printer_from_config(config);
+        if (!sv_solver->printer) {
+            return 1;
+        } 
 
         if (! sv_solver->run(sim_time)) {
             printf("Simulation failed on run.\n");

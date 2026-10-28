@@ -37,7 +37,7 @@ public:
     std::unique_ptr<BasePrinter> printer;
 
     GillespieSolver(){};
-    ~GillespieSolver();
+    virtual ~GillespieSolver();
     // having gillespie_state as a pointer to avoid propagating it to child classes where it could be of different class
     // it should now be passed to all functions by reference https://stackoverflow.com/questions/30905487/how-can-i-pass-stdunique-ptr-into-a-function
     BaseVState* gillespie_state;

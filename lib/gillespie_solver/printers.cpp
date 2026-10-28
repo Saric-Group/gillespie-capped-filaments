@@ -1,5 +1,21 @@
 # include "printers.h"
 
+PrintMode parse_print_mode(const std::string& name) {
+    if (name == "standard") return PrintMode::Standard;
+    if (name == "visualise") return PrintMode::Visualise;
+    throw std::invalid_argument("Unknown print_mode '" + name + "', use 'standard' or 'visualise'.");
+}
+
+std::unique_ptr<BasePrinter> make_printer(PrintMode mode, float print_interval) {
+    switch (mode) {
+        case PrintMode::Visualise:
+            return std::make_unique<VisualisationPrinter>(print_interval);
+        case PrintMode::Standard:
+        default:
+            return std::make_unique<PrintGillespieState>(print_interval);
+    }
+}
+
 PrintGillespieState::PrintGillespieState(float print_interval) {
     this->print_interval = print_interval;
     this->times_file = std::ofstream("gillespie_timesteps.bin", std::ios::binary);
@@ -9,9 +25,6 @@ PrintGillespieState::PrintGillespieState(float print_interval) {
     this->cappers_file = std::ofstream("gillespie_cappers.bin", std::ios::binary);
     this->sequestrated_file = std::ofstream("gillespie_sequestrated.bin", std::ios::binary);
     printf("Print interval: %f\n", this->print_interval);
-}
-
-PrintGillespieState::~PrintGillespieState() {
 }
 
 void PrintGillespieState::finish() {
@@ -84,7 +97,7 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
         // check if all cappers where found
         if (gillespie_solver->gillespie_state->n_cappers != n_cappers_found) {
             std::printf(
-                "Warning: number of cappers %d does not match number of capped polymers %ld\n", 
+                "Warning: number of cappers %u does not match number of capped polymers %u\n", 
                 gillespie_solver->gillespie_state->n_cappers, 
                 n_cappers_found
             );
@@ -92,7 +105,7 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
 
         if (gillespie_solver->gillespie_state->n_sequestrated != n_sequestrated_found) {
             std::printf(
-                "Warning: number of sequestrated polymers %d does not match number of sequestrated polymers found %ld\n", 
+                "Warning: number of sequestrated polymers %u does not match number of sequestrated polymers found %u\n", 
                 gillespie_solver->gillespie_state->n_sequestrated, 
                 n_sequestrated_found
             );
@@ -113,4 +126,31 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
 
     // printf("n filaments: %d, reaction index: %d\n", (int)gillespie_solver->gillespie_state->polymers.size(), gillespie_solver->reaction_index);
     // printf("Last print time: %f, Current time: %f\n", this->last_print, gillespie_solver->time);
+}
+
+void VisualisationPrinter::finish() {
+    // first write all leftover buffers
+    this->visualisation_file.flush();
+    // then close files
+    this->visualisation_file.close();
+
+    PrintGillespieState::finish();
+}
+
+void VisualisationPrinter::print(GillespieSolver* gillespie_solver) {
+    if ((gillespie_solver->gillespie_state->time - this->last_print) >= this->print_interval) {
+        // Write step
+        this->visualisation_file << "TIME: " << gillespie_solver->gillespie_state->time << "\n";
+
+        // for each polymer write monomer types to file
+        for (auto &polymer: gillespie_solver->gillespie_state->polymers) {
+            for (int monomer: polymer.monomers) {
+                this->visualisation_file << monomer << " ";
+            }
+            this->visualisation_file << "\n";
+        }
+    }
+    
+    // base class writes its own files and updates last_print
+    PrintGillespieState::print(gillespie_solver);
 }
