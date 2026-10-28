@@ -34,6 +34,7 @@ settings.json
 **/experiments/**/*.finished
 data/*
 notebooks/**/*.csv
+notebooks/experimental_data/*
 
 # snakemake
 **/.snakemake/
