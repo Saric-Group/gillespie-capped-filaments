@@ -134,10 +134,11 @@ class CGCAnalysis:
     def print_directory_progress(
         run_directory: Path, 
         param_file_name: str = 'cgc_input.json',
-        timestep_file_name: str = 'timestep.bin'
+        timestep_file_name: str = 'gillespie_timesteps.bin'
     ):
+        run_directory = Path(run_directory)
         parameters = json.load((run_directory / param_file_name).open('r'))
-        timesteps = CGCAnalysis.load_timestep_file(run_directory / 'timestep.bin')
+        timesteps = CGCAnalysis.load_timestep_file(run_directory / timestep_file_name)
         max_time = parameters['sim_time']
         current_step = np.sum(timesteps)
         mean_step = np.mean(timesteps)
@@ -610,6 +611,8 @@ class SingleFilamentParameters:
     capping_rate: float = None
 
     rng_seed: int = None
+    print_interval: float = None
+    print_mode: str = None # 'standard' or 'visualise'
     monomer_lifetimes: bool = None
     lifetime_filename: str = None
 
@@ -640,6 +643,7 @@ class MultiFilamentParameters:
 
     rng_seed: None |int = None
     print_interval: None |float = None
+    print_mode: None | str = None # 'standard' or 'visualise'
     monomer_lifetimes: None |bool = None
     lifetime_filename: None |str = None
     frap_time: None | float = None
@@ -673,6 +677,7 @@ class EquilibriumFilamentParameters:
 
     rng_seed: None | int = None
     print_interval: None | float = None
+    print_mode: None | str = None # 'standard' or 'visualise'
     monomer_lifetimes: None | bool = None
     lifetime_filename: None | str = None
     frap_time: None | float = None

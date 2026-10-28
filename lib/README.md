@@ -5,14 +5,15 @@ A (hopefully performant) implementation of a Gillespie Solver running on systems
 ## Installation
 
 Compile using `cmake`.
-Build the executable `cgcfilaments` by
+Build the executable `cgcfilaments` from the repository root by
 ```bash
-mkdir lib/build
-cd lib/build
-cmake ../cmake
+mkdir build
+cd build
+cmake ../lib/cmake
 cmake --build .
 ```
-which places `cgcfilaments` in `lib/build`.
+which places `cgcfilaments` in `build/`.
+The Snakemake workflow (`experiments/snakefile.smk`) and `capped_filaments.optimize.CGCOptimizer` expect the binary at this location.
 
 ## Debugging
 
