@@ -15,7 +15,11 @@ os.environ["TEXMFCONFIG"] = "/nfs/scistore26/saricgrp/fwodacze/texlive/2026/texm
 
 import matplotlib as mpl
 
-def load_pretty_figure_setup():
+# Any font fontspec/luaotfload can find works (needs Regular/Bold/Italic/Bold Italic).
+# Arial is copied to ~/.local/share/fonts/arial so it is visible on all cluster nodes.
+DEFAULT_FONT = "Arial"
+
+def load_pretty_figure_setup(font: str = DEFAULT_FONT):
     # if mpl seems to work with the wrong latex executable, uncomment and adapt path according to your installation
     # os.environ["PATH"] = os.path.expanduser("~/texlive/2026/bin/x86_64-linux") + ":" + os.environ["PATH"]
     
@@ -32,15 +36,15 @@ def load_pretty_figure_setup():
         1:
     ]
 
-    rc_params_setup()
+    rc_params_setup(font)
     print("Pretty figure set-up loaded.")
 
-def rc_params_setup():
+def rc_params_setup(font: str = DEFAULT_FONT):
     mpl.use("pgf")
     mpl.rcParams["font.family"] = "serif"
     mpl.rcParams["text.usetex"] = True
     mpl.rcParams["figure.constrained_layout.use"] = True
-    mpl.rcParams.update(mpl_rcParams_avenir())
+    mpl.rcParams.update(mpl_rcParams_avenir(font))
     mpl.rcParams["pgf.texsystem"] = "lualatex"
     # mpl.rcParams["text.latex.preamble"] = mpl.rcParams['pgf.preamble'] #R"\usepackage{amsmath}\usepackage{lmodern}"
     mpl.rcParams["text.latex.preamble"] = (
@@ -53,10 +57,11 @@ def rc_params_setup():
         + _SHARED_PREAMBLE
     )
 
-def mpl_rcParams_avenir():
+def mpl_rcParams_avenir(font: str = DEFAULT_FONT):
     rcParams = {}
     rcParams["font.family"] = "sans-serif"
     rcParams["font.cursive"] = ["Optima"]
+    rcParams["font.sans-serif"] = [font] + mpl.rcParams["font.sans-serif"]
     rcParams["text.usetex"] = True
     # rcParams['text.latex.unicode']= True
     rcParams["pgf.texsystem"] = "lualatex"
@@ -96,7 +101,7 @@ def mpl_rcParams_avenir():
         ]
         + "\n"
         + _SHARED_PREAMBLE
-    )
+    ).replace("Open Sans", font)
     return rcParams
 
 def main():
