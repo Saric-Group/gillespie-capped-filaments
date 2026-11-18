@@ -18,6 +18,7 @@ import matplotlib as mpl
 # Any font fontspec/luaotfload can find works (needs Regular/Bold/Italic/Bold Italic).
 # Arial is copied to ~/.local/share/fonts/arial so it is visible on all cluster nodes.
 DEFAULT_FONT = "Arial"
+FONT_SCALE = 1.0
 
 def load_pretty_figure_setup(font: str = DEFAULT_FONT):
     # if mpl seems to work with the wrong latex executable, uncomment and adapt path according to your installation
@@ -74,7 +75,7 @@ def mpl_rcParams_avenir(font: str = DEFAULT_FONT):
     \usepackage{amsmath}
     \usepackage{unicode-math}
     \setmainfont[
-        Scale=.9,
+        Scale=FONT_SCALE,
         ItalicFont={Open Sans Italic},
         BoldFont={Open Sans Bold},
         BoldItalicFont={Open Sans Bold Italic}
@@ -82,14 +83,14 @@ def mpl_rcParams_avenir(font: str = DEFAULT_FONT):
     \setmathfont{Latin Modern Math}
     \setmathfont[
         range=\mathup/{latin,Latin,num},
-        Scale=.9
+        Scale=FONT_SCALE
     ]{Open Sans}
     \setmathfont[
         range=\mathit/{latin,Latin},
-        Scale=.9
+        Scale=FONT_SCALE
     ]{Open Sans}
     \setsansfont[
-        Scale=.9,
+        Scale=FONT_SCALE,
         ItalicFont={Open Sans Italic},
         BoldFont={Open Sans Bold},
         BoldItalicFont={Open Sans Bold Italic}
@@ -101,7 +102,7 @@ def mpl_rcParams_avenir(font: str = DEFAULT_FONT):
         ]
         + "\n"
         + _SHARED_PREAMBLE
-    ).replace("Open Sans", font)
+    ).replace("Open Sans", font).replace("FONT_SCALE", str(FONT_SCALE))
     return rcParams
 
 def main():
