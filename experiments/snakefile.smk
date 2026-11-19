@@ -147,6 +147,29 @@ rule evaluate_frap:
     shell:
         "cgc_interface evaluate-frap -d mf_{wildcards.experiment}/{wildcards.run_directory} -v > {log} 2>&1; sync"
 
+rule temporal_spreads:
+    # spread over time (steady-state fluctuations) of the evaluated quantities, used as error bands;
+    # the FRAP window needs the half recovery times, hence the dependency on evaluate_frap
+    input:
+        "mf_{experiment}/{run_directory}/gillespie.finished",
+        "mf_{experiment}/{run_directory}/gillespie_timesteps.bin",
+        "mf_{experiment}/{run_directory}/gillespie_process.bin",
+        "mf_{experiment}/{run_directory}/gillespie_lengths.bin",
+        "mf_{experiment}/{run_directory}/gillespie_frap.bin",
+        "mf_{experiment}/{run_directory}/gillespie_frap_times.bin",
+        "mf_{experiment}/{run_directory}/evaluations/half_recovery_times.csv"
+    output:
+        "mf_{experiment}/{run_directory}/evaluations/temporal_spreads.json"
+    log:
+        "logs/mf_{experiment}/{run_directory}_temporal_spreads.log"
+    threads: 1
+    resources:
+        mem_mb=10000
+    conda:
+        "../environment.yml"
+    shell:
+        "cgc_interface calculate-temporal-spreads -d mf_{wildcards.experiment}/{wildcards.run_directory} > {log} 2>&1; sync"
+
 rule aggregate_evaluations:
     input:
         "mf_{experiment}/{run_directory}/evaluations/statistics.json",
@@ -155,7 +178,8 @@ rule aggregate_evaluations:
         "mf_{experiment}/{run_directory}/evaluations/length_bin_edges.csv",
         "mf_{experiment}/{run_directory}/evaluations/length_hist.csv",
         "mf_{experiment}/{run_directory}/evaluations/effective_rates.csv",
-        "mf_{experiment}/{run_directory}/evaluations/half_recovery_times.csv"
+        "mf_{experiment}/{run_directory}/evaluations/half_recovery_times.csv",
+        "mf_{experiment}/{run_directory}/evaluations/temporal_spreads.json"
     output:
         touch("mf_{experiment}/{run_directory}/finished/finished.txt")
     log:

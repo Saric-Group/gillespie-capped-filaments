@@ -422,6 +422,129 @@ class CGCAnalysis:
 
         return results_dict
 
+    @staticmethod
+    def _recovered_frap_window(
+        run_directory: Path, frap_time: float, half_recovery_time: float, recovery_skip_half_times: float
+    ) -> tuple[float, float, float]:
+        """Time-weighted mean and std of gillespie_frap.bin after the last bleach, skipping the recovery.
+
+        Bleaches happen at multiples of frap_time (they are not detected from zero fluorescence, because runs with
+        almost no polymer often have zero fluorescence without a bleach). The window starts
+        recovery_skip_half_times * half_recovery_time after the last bleach and ends with the simulation.
+
+        Returns:
+            tuple[float, float, float]: mean, std and length (in simulation time) of the window.
+        """
+        fluorescence_mmap = np.memmap(run_directory / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
+        times_mmap = np.memmap(run_directory / "gillespie_frap_times.bin", mode='r', dtype=ctypes.c_longdouble)
+
+        t_end = float(times_mmap[-1])
+        last_bleach = np.ceil(t_end / frap_time - 1) * frap_time
+        window_start = last_bleach + recovery_skip_half_times * half_recovery_time
+        start_index = int(np.searchsorted(times_mmap, window_start))
+
+        values = np.asarray(fluorescence_mmap[start_index:], dtype=np.float64)[:-1]
+        weights = np.diff(np.asarray(times_mmap[start_index:], dtype=np.float64))
+        if weights.size == 0 or weights.sum() <= 0:
+            return float('nan'), float('nan'), 0.
+        mean = np.average(values, weights=weights)
+        std = np.sqrt(np.average((values - mean)**2, weights=weights))
+        return float(mean), float(std), float(t_end - window_start)
+
+    @staticmethod
+    def calculate_temporal_spreads(
+        run_directory: Path, min_length: int = 3, n_rate_blocks: int = 20, addition_reaction_index: int = 3,
+        recovery_skip_half_times: float = 5., dump: bool = False
+    ) -> dict:
+        """Spread over time within a run: standard deviations of the steady-state fluctuations.
+
+        These measure the size of the fluctuations, not the uncertainty of the means. Except for the fluorescence,
+        all are taken over the second half of the simulation (frames, or blocks of simulation time).
+
+        Args:
+            run_directory (Path): Directory containing the cgc_filaments output files.
+            min_length (int, optional): Minimum filament length for the length/count spreads. Defaults to 3.
+            n_rate_blocks (int, optional): Number of time blocks the second half is split into for the spread of
+                1/k_on^eff. Defaults to 20 (75 time units for sim_time = 3000).
+            addition_reaction_index (int, optional): Index of the addition reaction in gillespie_process.bin
+                (multi-filament runs: 3). Defaults to 3.
+            recovery_skip_half_times (float, optional): FRAP window starts this many mean half recovery times after
+                the last bleach (5: ~97 % recovered). Defaults to 5.
+            dump (bool, optional): Whether to save results to evaluations/temporal_spreads.json. Defaults to False.
+
+        Returns:
+            dict: {
+                "std_t_fluorescence", "mean_t_fluorescence", "t_window_fluorescence":
+                    recovered FRAP fluorescence after the last bleach (time-weighted),
+                "std_t_count<min_length>": number of filaments with L >= min_length per frame,
+                "std_t_len<min_length>": sum of lengths >= min_length per filament and frame
+                    (per-frame form of the histogram integral sum_{L >= min_length} p(L) L),
+                "std_t_inv_addition_rate": 1/k_on^eff from blocks of simulation time,
+                "std_t_cappers", "std_t_sequestrated", "std_t_capped": bound regulators per frame
+                    (capped = cappers - sequestrated; 0 if the files are missing),
+                "settings": the arguments above,
+            }
+        """
+        run_directory = Path(run_directory)
+        parameters = json.load((run_directory / 'cgc_input.json').open('r'))
+        results = {}
+
+        # fluorescence: recovered part of the FRAP signal after the last bleach
+        if 'frap_time' in parameters and (run_directory / "gillespie_frap.bin").exists():
+            hrt_path = run_directory / 'evaluations' / 'half_recovery_times.csv'
+            if hrt_path.exists():
+                half_recovery_times = np.loadtxt(hrt_path, delimiter=',', skiprows=1, ndmin=2)[:, 1]
+            else:
+                half_recovery_times = CGCAnalysis.evaluate_frap(run_directory)[0][1]
+            mean, std, window = CGCAnalysis._recovered_frap_window(
+                run_directory, parameters['frap_time'], float(np.mean(half_recovery_times)), recovery_skip_half_times
+            )
+            results.update(std_t_fluorescence=std, mean_t_fluorescence=mean, t_window_fluorescence=window)
+
+        # filament counts and lengths per frame, second half
+        frames = CGCAnalysis.load_length_file(run_directory / 'gillespie_lengths.bin')
+        frames = frames[len(frames) // 2:]
+        results[f'std_t_count{min_length}'] = float(np.std([np.sum(lengths >= min_length) for lengths in frames]))
+        results[f'std_t_len{min_length}'] = float(np.std([
+            np.sum(lengths[lengths >= min_length]) / max(len(lengths), 1) for lengths in frames
+        ]))
+
+        # 1/k_on^eff in blocks of simulation time, second half
+        times = np.cumsum(CGCAnalysis.load_timestep_file(run_directory / 'gillespie_timesteps.bin').astype(np.float64))
+        reactions = CGCAnalysis.load_process_file(run_directory / 'gillespie_process.bin')
+        half = len(times) // 2
+        block_edges = np.linspace(times[half], times[-1], n_rate_blocks + 1)
+        addition_counts = np.histogram(times[half:][reactions[half:] == addition_reaction_index], bins=block_edges)[0]
+        results['std_t_inv_addition_rate'] = float(np.std(np.diff(block_edges) / np.maximum(addition_counts, 1), ddof=1))
+
+        # bound regulators per frame, second half
+        counts = {}
+        for name in ('cappers', 'sequestrated'):
+            path = run_directory / f'gillespie_{name}.bin'
+            if path.exists() and path.stat().st_size:
+                per_frame = CGCAnalysis.extract_cappers_per_frame(path).astype(np.float64)
+                counts[name] = per_frame[len(per_frame) // 2:]
+        results['std_t_cappers'] = float(counts['cappers'].std()) if 'cappers' in counts else 0.
+        results['std_t_sequestrated'] = float(counts['sequestrated'].std()) if 'sequestrated' in counts else 0.
+        if 'cappers' in counts and 'sequestrated' in counts and len(counts['cappers']) == len(counts['sequestrated']):
+            results['std_t_capped'] = float((counts['cappers'] - counts['sequestrated']).std())
+        else:
+            results['std_t_capped'] = results['std_t_cappers']
+
+        results['settings'] = dict(
+            min_length=min_length, n_rate_blocks=n_rate_blocks, addition_reaction_index=addition_reaction_index,
+            recovery_skip_half_times=recovery_skip_half_times, window='second half (fluorescence: recovered after last bleach)',
+        )
+
+        if dump:
+            eval_dir = run_directory / 'evaluations'
+            eval_dir.mkdir(exist_ok=True)
+            with open(eval_dir / 'temporal_spreads.json', 'w') as file:
+                json.dump(results, file, indent=4)
+                _flush_file(file)
+
+        return results
+
 class CGCAnalysisCLI:
     """Command-line interface for CGCAnalysis methods using Click."""
     
@@ -550,6 +673,43 @@ class CGCAnalysisCLI:
             echo_func=click.echo
         )
 
+    @staticmethod
+    @click.command()
+    @click.option(
+        'run_directory', '--run_directory', '-d',
+        type=click.Path(exists=True, file_okay=False),
+        help='Path to the directory containing the cgc_filaments output files.'
+    )
+    @click.option(
+        'min_length', '--min_length', '-l',
+        type=int, default=3,
+        help='Minimum filament length for the length and count spreads.'
+    )
+    @click.option(
+        'n_rate_blocks', '--n_rate_blocks', '-b',
+        type=int, default=20,
+        help='Number of time blocks of the second half used for the spread of 1/k_on^eff.'
+    )
+    @click.option(
+        'recovery_skip_half_times', '--recovery_skip_half_times', '-s',
+        type=float, default=5.,
+        help='The FRAP window starts this many mean half recovery times after the last bleach.'
+    )
+    @click.option(
+        'dump', '--dump', '-D',
+        is_flag=True, default=True,
+        help='Dump results to evaluations/temporal_spreads.json.'
+    )
+    def calculate_temporal_spreads(
+        run_directory: str, min_length: int = 3, n_rate_blocks: int = 20, recovery_skip_half_times: float = 5.,
+        dump: bool = True
+    ):
+        """Calculate the spread over time (steady-state fluctuations) of the evaluated quantities."""
+        return CGCAnalysis.calculate_temporal_spreads(
+            Path(run_directory), min_length=min_length, n_rate_blocks=n_rate_blocks,
+            recovery_skip_half_times=recovery_skip_half_times, dump=dump
+        )
+
 class CGCAnalysisUtilities:
     @staticmethod
     def load_evaluations(results_dir, nlast_fluorescence: int = 50000, verbose: bool = True):
@@ -582,6 +742,14 @@ class CGCAnalysisUtilities:
             frap_results = np.loadtxt(hrt_file, delimiter=',', skiprows=1)
             results[f'frap_times{length_limit}'] = frap_results[:, 0]
             results[f'half_recovery_times{length_limit}'] = frap_results[:, 1]
+
+        # spread over time (written by calculate-temporal-spreads), optional
+        spreads_path = evaluations_path / "temporal_spreads.json"
+        if spreads_path.exists():
+            with open(spreads_path, 'r') as f:
+                spreads = json.load(f)
+            spreads.pop('settings', None)
+            results.update(spreads)
 
         # load fluorescence data
         fluorescence_mmap = np.memmap(results_dir / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
@@ -703,3 +871,4 @@ cli.add_command(CGCAnalysisCLI.calculate_effective_rates)
 cli.add_command(CGCAnalysisCLI.calculate_statistics)
 cli.add_command(CGCAnalysisCLI.calculate_mf_distributions)
 cli.add_command(CGCAnalysisCLI.evaluate_frap)
+cli.add_command(CGCAnalysisCLI.calculate_temporal_spreads)
