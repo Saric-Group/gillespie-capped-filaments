@@ -1,6 +1,6 @@
 """Filament-panel snapshots of a visualisation run, from ``visualise_run.ipynb``, for the main figures.
 
-Writes ``n_snapshots + 1`` PDFs (110 x 45 mm), one at every 1/n_snapshots of the animated frames (including the first
+Writes ``n_snapshots + 1`` PDFs (407 x 150 px at 96 px/in), one at every 1/n_snapshots of the animated frames (including the first
 and last frame), showing only the filament assembly with a frameless legend and no time label:
 
     main_figures/cgc_visualisation_00of10.pdf ... cgc_visualisation_10of10.pdf
@@ -54,9 +54,10 @@ frame_max = 1000           # maximum number of animated frames, None for all
 max_display_length = 40
 max_display_polymers = 40  # None shows all polymers
 n_snapshots = 10
-snapshot_size_mm = (110, 45)
+snapshot_size_px = (407, 150)
+px_per_inch = 96            # CSS/Inkscape pixel
 
-colors = ['w', '#509197', '#88B6BA', '#D8BC4B']  # empty, GTP, GDP, capper
+colors = ['w', '#359398', '#92bfbf', '#debb2a']  # empty, GTP, GDP, capper
 cmap = ListedColormap(colors)
 norm = BoundaryNorm([-1.5, -0.5, 0.5, 1.5, 2.5], cmap.N)
 
@@ -108,11 +109,11 @@ def main():
         frames = frames[:frame_max]
     snapshot_frames = frames[np.round(np.linspace(0, len(frames) - 1, n_snapshots + 1)).astype(int)]
 
-    fig, update = make_filament_figure(frame_array, np.array(snapshot_size_mm) / 25.4)
+    fig, update = make_filament_figure(frame_array, np.array(snapshot_size_px) / px_per_inch)
     for ii_snap, ii_frame in enumerate(snapshot_frames):
         update(ii_frame)
         path = ARGS.outdir / f'cgc_visualisation_{ii_snap:02d}of{n_snapshots}.pdf'
-        # no bbox_inches='tight', so the page keeps exactly snapshot_size_mm
+        # no bbox_inches='tight', so the page keeps exactly snapshot_size_px
         fig.savefig(path, format='pdf', dpi=300)
         print(f"wrote {path} (frame {ii_frame})")
     plt.close(fig)

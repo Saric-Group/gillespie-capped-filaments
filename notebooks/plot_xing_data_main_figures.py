@@ -67,7 +67,7 @@ tickfontsize = fontsize
 
 page_width = 8.26*0.95  # inches, 21 cm, A4
 top_height = 2.  # inches, ~5cm
-bottom_height = 5.0  # inches, 10.16 cm
+bottom_height = 4.2  # inches, 10.16 cm
 exp_markersize = 4
 linewidth = 1
 plt.rcParams.update({'font.size': fontsize})
@@ -1273,8 +1273,9 @@ def draw_main_panel_e(subfig_e):
     return e_axes
 
 
-def draw_main_panel_e_right(subfig_e):
-    """Like draw_main_panel_e, but with y ticks, tick labels and the column y-labels on the right.
+def draw_main_panel_e_labelled(subfig_e, side: str = "left"):
+    """Like draw_main_panel_e, but each column y-label is drawn on its own label axes (see below), and the y ticks,
+    tick labels and column y-labels can be put on either side ("left" or "right").
 
     Each column label is the y-label of one empty, frameless axes spanning both rows of the column, so it is centred
     on the column, drawn exactly once, and constrained layout reserves space for it. No invisible placeholder text
@@ -1292,26 +1293,30 @@ def draw_main_panel_e_right(subfig_e):
         label_ax = column.add_subplot(grid[:, 0], frameon=False)
         label_ax.set_xticks([])
         label_ax.set_yticks([])
-        label_ax.yaxis.set_label_position("right")
+        label_ax.yaxis.set_label_position(side)
         label_ax.set_ylabel(column_label, fontsize=fontsize)
         label_ax.set_zorder(-1)
         column_label_axes.append((label_ax, column_axes))
     draw_panel("e", e_axes)
     for ax in e_axes.values():
-        ax.yaxis.tick_right()
-        ax.yaxis.set_label_position("right")
+        if side == "right":
+            ax.yaxis.tick_right()
+        else:
+            ax.yaxis.tick_left()
+        ax.yaxis.set_label_position(side)
     _draw_e_legend(subfig_e)
     return e_axes, column_label_axes
 
 
-def pad_e_column_labels(fig, column_label_axes, gap_points: float = 3.):
+def pad_e_column_labels(fig, column_label_axes, side: str = "left", gap_points: float = 3.):
     """Set each column label's labelpad to the width of the tick labels it has to clear (measured after a layout
-    pass). The label axes and the real axes share their right edge, so the pad is the tick-label overhang."""
+    pass). The label axes and the real axes share their edges, so the pad is the tick-label overhang on `side`."""
     fig.draw_without_rendering()
     for label_ax, column_axes in column_label_axes:
-        right_edge = label_ax.get_window_extent().x1
+        label_extent = label_ax.get_window_extent()
         overhang = max(
-            label.get_window_extent().x1 - right_edge
+            (label.get_window_extent().x1 - label_extent.x1) if side == "right"
+            else (label_extent.x0 - label.get_window_extent().x0)
             for ax in column_axes for label in ax.yaxis.get_ticklabels()
             if label.get_visible() and label.get_text()
         )
@@ -1324,11 +1329,12 @@ def _set_display_position(ax, x0, y0, width, height):
     ax.set_position(mpl.transforms.TransformedBbox(bbox, ax.figure.transSubfigure.inverted()))
 
 
-def square_e_aligned_to_d(fig, e_axes, column_label_axes, d_top_ax, e_legend, row_gap_padding_points: float = 6.):
+def square_e_aligned_to_d(fig, e_axes, column_label_axes, d_top_ax, e_legend, side: str = "left",
+                          row_gap_padding_points: float = 6.):
     """Make the 2 x 2 axes of panel e square and align the top of e's upper row with the top of d's top axes.
 
-    Runs after a layout pass and freezes the layout. Each axis keeps its right edge (tick labels and column label
-    are on the right). The gap between e's rows fits the lower row's titles plus row_gap_padding_points (the upper
+    Runs after a layout pass and freezes the layout. Each axis keeps its edge on `side` (where its tick labels and
+    column label are). The gap between e's rows fits the lower row's titles plus row_gap_padding_points (the upper
     row has no x tick labels). The side length is e's natural axis width unless the lower row would then run into
     the legend (the space below the lower row for its tick and axis labels is kept)."""
     fig.draw_without_rendering()
@@ -1342,17 +1348,63 @@ def square_e_aligned_to_d(fig, e_axes, column_label_axes, d_top_ax, e_legend, ro
     space_below = min(extents[key].y0 for key in lower_keys) - e_legend.get_window_extent().y1
     lowest_bottom = e_legend.get_window_extent().y1 + space_below
 
-    side = min(min(extent.width for extent in extents.values()), (top - row_gap - lowest_bottom) / 2)
+    side_length = min(min(extent.width for extent in extents.values()), (top - row_gap - lowest_bottom) / 2)
     for keys in (upper_keys, lower_keys):
-        row_top = top if keys is upper_keys else top - side - row_gap
+        row_top = top if keys is upper_keys else top - side_length - row_gap
         for key in keys:
-            _set_display_position(e_axes[key], extents[key].x1 - side, row_top - side, side, side)
+            x0 = extents[key].x1 - side_length if side == "right" else extents[key].x0
+            _set_display_position(e_axes[key], x0, row_top - side_length, side_length, side_length)
 
     # re-centre the column labels on the new column height
     for label_ax, (upper_ax, lower_ax) in column_label_axes:
         upper, lower = upper_ax.get_window_extent(), lower_ax.get_window_extent()
         _set_display_position(label_ax, upper.x0, lower.y0, upper.width, upper.y1 - lower.y0)
-    return side
+    return side_length
+
+
+def layout_e_axes(fig, e_axes, column_label_axes, d_top_ax, d_right_label, gap_points: float = 4.):
+    """After the layout is frozen: place the 2 x 2 axes of panel e by hand, all with the same size, as large as the
+    space allows with gap_points between neighbouring decorations.
+
+    Vertically: the upper row's top is aligned with the top of d's top axes, the lower row keeps its bottom (clear of
+    the legend) and the rows are separated by the lower row's title height plus gap_points.
+    Horizontally: e spans from gap_points right of d's right-hand y-label (a plain text constrained layout ignores) to
+    gap_points before the figure's right edge. Between the columns there is only the left column's right overhang
+    (x tick labels) and the right column's y tick labels and column label, plus gap_points.
+    Assumes the y tick labels and column labels are on the left."""
+    fig.draw_without_rendering()
+    renderer = fig.canvas.get_renderer()
+    gap = gap_points * fig.dpi / 72.
+    columns = [(label_ax, column_axes) for label_ax, column_axes in column_label_axes]
+
+    # decorations measured relative to the axes, so they move with them
+    deco_left, overhang_right = [], []
+    for label_ax, column_axes in columns:
+        x0 = column_axes[0].get_window_extent().x0
+        x1 = column_axes[0].get_window_extent().x1
+        tights = [ax.get_tightbbox(renderer) for ax in column_axes] + [label_ax.yaxis.label.get_window_extent(renderer)]
+        deco_left.append(x0 - min(tight.x0 for tight in tights))
+        overhang_right.append(max(0., max(ax.get_tightbbox(renderer).x1 for ax in column_axes) - x1))
+
+    left = d_right_label.get_window_extent(renderer).x1 + gap
+    right = fig.bbox.x1 - gap
+    width = (right - left - sum(deco_left) - sum(overhang_right) - gap) / 2
+
+    upper_keys, lower_keys = ("I", "III"), ("II", "IV")
+    extents = {key: ax.get_window_extent() for key, ax in e_axes.items()}
+    top = d_top_ax.get_window_extent().y1
+    bottom = min(extents[key].y0 for key in lower_keys)
+    title_height = max(e_axes[key].title.get_window_extent(renderer).y1 - extents[key].y1 for key in lower_keys)
+    height = (top - bottom - title_height - gap) / 2
+
+    x0 = left + deco_left[0]
+    for ii, (label_ax, (upper_ax, lower_ax)) in enumerate(columns):
+        _set_display_position(upper_ax, x0, top - height, width, height)
+        _set_display_position(lower_ax, x0, bottom, width, height)
+        _set_display_position(label_ax, x0, bottom, width, top - bottom)  # column label centred on the column
+        if ii + 1 < len(columns):
+            x0 += width + overhang_right[ii] + gap + deco_left[ii + 1]
+    return width, height
 
 
 def align_axes_tops(axes):
@@ -1386,21 +1438,25 @@ def figure_main():
 
 
 def figure_main_v2():
-    """Top row (top_height), widths 2:1: b | c. Bottom row (bottom_height), widths 1:1: d | e (e on the right)."""
+    """Top row (top_height), widths 2:1: b | c. Bottom row (bottom_height), widths 1:2: d | e
+    (e on the right, its y ticks, tick labels and column labels on the left)."""
     check_panels("b", "c", "d", "e")
     fig = plt.figure(figsize=(page_width, top_height + bottom_height), layout='constrained')
     subfig_top, subfig_bottom = fig.subfigures(2, 1, height_ratios=[top_height, bottom_height])
     subfig_b, subfig_c = subfig_top.subfigures(1, 2, width_ratios=[2, 1])
-    subfig_d, subfig_e = subfig_bottom.subfigures(1, 2, width_ratios=[1, 1])
+    subfig_d, subfig_e = subfig_bottom.subfigures(1, 2, width_ratios=[3, 4])
 
     b_axes = subfig_b.subplots(1, 2)
     draw_panel("b", dict(zip(["I", "II"], b_axes)))
     c_ax = subfig_c.subplots()
     draw_panel("c", {"I": c_ax})
     d_axes = draw_main_panel_d(subfig_d)
-    e_axes, column_label_axes = draw_main_panel_e_right(subfig_e)
-    pad_e_column_labels(fig, column_label_axes)
-    square_e_aligned_to_d(fig, e_axes, column_label_axes, d_axes["I"], subfig_e.legends[0])  # freezes the layout
+    e_side = "left"  # side of e's y ticks, tick labels and column labels
+    e_axes, column_label_axes = draw_main_panel_e_labelled(subfig_e, side=e_side)
+    pad_e_column_labels(fig, column_label_axes, side=e_side)
+    fig.draw_without_rendering()
+    fig.set_layout_engine('none')  # freeze the layout, the axes are moved by hand below
+    layout_e_axes(fig, e_axes, column_label_axes, d_axes["I"], subfig_d.texts[-1])
     align_axes_tops([*b_axes, c_ax])
     save(fig, 'xing_data_main_figure_v2.pdf')
 
