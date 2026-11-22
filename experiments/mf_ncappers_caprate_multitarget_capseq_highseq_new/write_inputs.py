@@ -74,7 +74,6 @@ def main():
             capping_rate=float(capper_fraction * addition_rate * capping_multiplier),
             monomer_reservoir=int(monomer_reservoir),
             poly_mono_fraction=float(poly_mono_fraction),
-            second_order_start_growth=True,
             capper_reservoir=int(n_cappers),
             sequestration_rate=float(capper_fraction * addition_rate * capping_multiplier * poly_mono_fraction), # multiply by poly_mono_fraction to also sequester filaments in non-binding state
             sim_time=3_000, # [s] 10 hour experiment # 1e4/hydrolysis_rate,
