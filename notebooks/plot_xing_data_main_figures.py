@@ -1329,39 +1329,6 @@ def _set_display_position(ax, x0, y0, width, height):
     ax.set_position(mpl.transforms.TransformedBbox(bbox, ax.figure.transSubfigure.inverted()))
 
 
-def square_e_aligned_to_d(fig, e_axes, column_label_axes, d_top_ax, e_legend, side: str = "left",
-                          row_gap_padding_points: float = 6.):
-    """Make the 2 x 2 axes of panel e square and align the top of e's upper row with the top of d's top axes.
-
-    Runs after a layout pass and freezes the layout. Each axis keeps its edge on `side` (where its tick labels and
-    column label are). The gap between e's rows fits the lower row's titles plus row_gap_padding_points (the upper
-    row has no x tick labels). The side length is e's natural axis width unless the lower row would then run into
-    the legend (the space below the lower row for its tick and axis labels is kept)."""
-    fig.draw_without_rendering()
-    fig.set_layout_engine('none')
-
-    extents = {key: ax.get_window_extent() for key, ax in e_axes.items()}
-    upper_keys, lower_keys = ("I", "III"), ("II", "IV")
-    top = d_top_ax.get_window_extent().y1
-    title_height = max(e_axes[key].title.get_window_extent().y1 - extents[key].y1 for key in lower_keys)
-    row_gap = title_height + row_gap_padding_points * fig.dpi / 72.
-    space_below = min(extents[key].y0 for key in lower_keys) - e_legend.get_window_extent().y1
-    lowest_bottom = e_legend.get_window_extent().y1 + space_below
-
-    side_length = min(min(extent.width for extent in extents.values()), (top - row_gap - lowest_bottom) / 2)
-    for keys in (upper_keys, lower_keys):
-        row_top = top if keys is upper_keys else top - side_length - row_gap
-        for key in keys:
-            x0 = extents[key].x1 - side_length if side == "right" else extents[key].x0
-            _set_display_position(e_axes[key], x0, row_top - side_length, side_length, side_length)
-
-    # re-centre the column labels on the new column height
-    for label_ax, (upper_ax, lower_ax) in column_label_axes:
-        upper, lower = upper_ax.get_window_extent(), lower_ax.get_window_extent()
-        _set_display_position(label_ax, upper.x0, lower.y0, upper.width, upper.y1 - lower.y0)
-    return side_length
-
-
 def layout_e_axes(fig, e_axes, column_label_axes, d_top_ax, d_right_label, gap_points: float = 4.):
     """After the layout is frozen: place the 2 x 2 axes of panel e by hand, all with the same size, as large as the
     space allows with gap_points between neighbouring decorations.
