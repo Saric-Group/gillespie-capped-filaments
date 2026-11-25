@@ -214,11 +214,10 @@ def figure_a(cgc_optimizer, result, target_bin_centers, interp_target):
     ax.set_title("Lifetime distribution for optimised parameters")
 
     handles, _ = ax.get_legend_handles_labels()
-    # NOTE: as in the notebook (and the published figure), the labels are swapped: `speed` / `half_recovery_time`
-    # are the SIMULATED values but are labelled "exp", the targets (experimental values) are labelled "sim".
+    # `speed` / `half_recovery_time` are the simulated values, the optimisation targets are the experimental ones
     speed_handles = [
-        Line2D([], [], linestyle='none', label=fr"$v^{{\text{{exp}}}}$: {speed:.2f}, $v^{{\text{{sim}}}}$: {cgc_optimizer.speed_params.target_speed:.2f}"),
-        Line2D([], [], linestyle='none', label=fr"$\tau^{{\text{{exp}}}}_{{1/2}}$: {half_recovery_time:.2f}, $\tau^{{\text{{sim}}}}_{{1/2}}$: {cgc_optimizer.frap_params.target_half_recovery_time:.2f}"),
+        Line2D([], [], linestyle='none', label=fr"$v^{{\text{{exp}}}}$: {cgc_optimizer.speed_params.target_speed:.2f}, $v^{{\text{{sim}}}}$: {speed:.2f}"),
+        Line2D([], [], linestyle='none', label=fr"$\tau^{{\text{{exp}}}}_{{1/2}}$: {cgc_optimizer.frap_params.target_half_recovery_time:.2f}, $\tau^{{\text{{sim}}}}_{{1/2}}$: {half_recovery_time:.2f}"),
     ]
     ax.legend(handles=handles + speed_handles, frameon=False, ncol=1)
     save(fig, 'optimise_params_experimental_multitarget.pdf')
