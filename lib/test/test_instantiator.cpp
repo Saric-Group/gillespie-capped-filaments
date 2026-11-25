@@ -18,6 +18,11 @@ int main() {
         return 1;
     }
 
+    if (! test_eq_start_shrinkage()) {
+        printf("Test equilibrium start shrinkage failed\n");
+        return 1;
+    }
+
     // returning 0 means tests passed
     return 0;
 }
