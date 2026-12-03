@@ -35,7 +35,7 @@ Each step:
 3. A reaction is chosen with probability r_i / Σ r_i.
 4. The reaction picks one eligible site (filament or monomer) uniformly at random and changes the state.
 
-Rates, dt and random numbers are single precision; the simulated time is a `long double`. The random number generator is `mt19937` seeded with `rng_seed`.
+Time, dt, rates and random numbers are double precision (single precision before output format version 2). The random number generator is `mt19937` seeded with `rng_seed`; uniform numbers come from `std::uniform_real_distribution<double>`, whose implementation differs between standard libraries, so the same seed gives different trajectories on Linux (libstdc++) and macOS (libc++).
 
 The **reaction id** written to `gillespie_process.bin` and used by `effective_rates.csv` is the position of the reaction in the lists below. Optional reactions only get an id when they are switched on, so later ids shift. Analysis code that addresses reactions by index (including negative indices) must use the reaction set of that run.
 

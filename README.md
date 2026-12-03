@@ -27,7 +27,7 @@ Run one simulation in a fresh directory: the solver reads `cgc_input.json` and w
 mkdir -p runs/example && cd runs/example
 python - <<'EOF'
 import json
-from capped_filaments.cgc_interface import MultiFilamentParameters
+from capped_filaments.parameters import MultiFilamentParameters
 
 params = MultiFilamentParameters(
     addition_rate=44.0,        # k_on (1/s)
