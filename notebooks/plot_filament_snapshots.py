@@ -13,40 +13,28 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
 Data: ``visualisation.txt`` of a run written with ``print_mode: "visualise"`` (default ``experiments/mf_visualize``).
 """
-import argparse
 import sys
 from pathlib import Path
 
-NOTEBOOK_DIR = Path(__file__).resolve().parent
-EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plotting_utils import NOTEBOOK_DIR, EXPERIMENTS_DIR, script_argparser, parse_script_args
 
-# prettyfig has to be loaded before matplotlib.pyplot is imported
-_parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+# the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
+_parser = script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "main_figures")
 _parser.add_argument("--run-dir", type=Path, default=EXPERIMENTS_DIR / "mf_visualize", help="visualisation run directory")
-_parser.add_argument("--outdir", type=Path, default=NOTEBOOK_DIR / "main_figures", help="output directory")
-_parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
-_parser.add_argument("--font", default="Arial", help="font passed to prettyfig (default: Arial)")
-ARGS = _parser.parse_args()
-
-if not ARGS.no_prettyfig:
-    sys.path.insert(0, str(NOTEBOOK_DIR))
-    from prettyfig import load_pretty_figure_setup
-    load_pretty_figure_setup(font=ARGS.font)
+ARGS = parse_script_args(_parser)
 
 import numpy as np
-import matplotlib as mpl
-if ARGS.no_prettyfig:
-    mpl.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import ListedColormap, BoundaryNorm
 from matplotlib.lines import Line2D
+
+from plotting_utils import MAIN_LAYOUT, MONOMER_COLORS, monomer_cmap_norm, load_visualisation_frames
 
 
 # ======================================================================================================
 # Figure setup (as in plot_xing_data_main_figures.py)
 # ======================================================================================================
-fontsize = 9
-plt.rcParams.update({'font.size': fontsize})
+fontsize = MAIN_LAYOUT.apply().fontsize
 
 # same settings as the video in visualise_run.ipynb
 frame_stride = 1           # animate every n-th frame
@@ -57,28 +45,8 @@ n_snapshots = 10
 snapshot_size_px = (407, 150)
 px_per_inch = 96            # CSS/Inkscape pixel
 
-colors = ['w', '#359398', '#92bfbf', '#debb2a']  # empty, GTP, GDP, capper
-cmap = ListedColormap(colors)
-norm = BoundaryNorm([-1.5, -0.5, 0.5, 1.5, 2.5], cmap.N)
-
-
-def load_frames(vis_file: Path):
-    """Returns frame_array[frame, polymer, monomer] in {-1 (empty), 0 GTP, 1 GDP, 2 capper} (as CGCVisualiser.load_frames)."""
-    with open(vis_file, 'r') as f:
-        raw_frames = f.read().split('TIME:')[1:]
-
-    ragged_frames = []
-    for raw_frame in raw_frames:
-        lines = raw_frame.strip('\n').split('\n')[1:]  # first line holds the time
-        ragged_frames.append([np.asarray(line.split(), dtype=np.int32) for line in lines if line.strip()])
-
-    max_poly = max(len(frame) for frame in ragged_frames)
-    max_len = max((len(polymer) for frame in ragged_frames for polymer in frame), default=0)
-    frame_array = np.full((len(ragged_frames), max_poly, max_len), -1, dtype=np.int8)
-    for ii_frame, frame in enumerate(ragged_frames):
-        for ii_poly, polymer in enumerate(frame):
-            frame_array[ii_frame, ii_poly, :len(polymer)] = polymer
-    return frame_array
+colors = MONOMER_COLORS  # empty, GTP, GDP, capper
+cmap, norm = monomer_cmap_norm(colors)
 
 
 def make_filament_figure(frame_array, figsize):
@@ -102,7 +70,7 @@ def make_filament_figure(frame_array, figsize):
 
 def main():
     ARGS.outdir.mkdir(parents=True, exist_ok=True)
-    frame_array = load_frames(ARGS.run_dir / 'visualisation.txt')
+    frame_array = load_visualisation_frames(ARGS.run_dir / 'visualisation.txt')
 
     frames = np.arange(0, len(frame_array), frame_stride)
     if frame_max is not None:

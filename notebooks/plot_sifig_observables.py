@@ -13,7 +13,7 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
     python notebooks/plot_sifig_observables.py --outdir notebooks   # next to the notebook
     python notebooks/plot_sifig_observables.py --no-prettyfig       # plain matplotlib, no LaTeX
 
-Command line options, figure setup and data loading are shared with ``plot_xing_data_main_figures.py``.
+Command line options and figure setup are shared with ``plot_xing_data_main_figures.py``, loaders come from ``plotting_utils.py``.
 Data: ``experiments/mf_ncappers_caprate_multitarget_capseq_highseq`` (capping + sequestration, k_cap = k_on).
 """
 import sys
@@ -30,6 +30,8 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 from matplotlib.lines import Line2D
 
+from plotting_utils import NOTEBOOK_DIR, EXPERIMENTS_DIR, save_figure, load_results_from_dir
+
 page_width = mf.page_width
 fontsize = mf.fontsize
 linewidth = mf.linewidth
@@ -40,17 +42,10 @@ target_label = "capping + sequestering"
 target_directory = "mf_ncappers_caprate_multitarget_capseq_highseq"
 
 
-def save_png(fig, name: str):
-    path = mf.ARGS.outdir / name
-    fig.savefig(path, format='png', dpi=300, bbox_inches='tight')
-    plt.close(fig)
-    print(f"wrote {path}")
-
-
 def load_target_runs() -> pd.DataFrame:
     """Runs of the capping + sequestration mechanism with capping multiplier 1."""
     results_list: list[dict] = []
-    mf.load_results_from_dir(mf.EXPERIMENTS_DIR / target_directory, results_list, label=target_label)
+    load_results_from_dir(EXPERIMENTS_DIR / target_directory, results_list, label=target_label)
     results_df = pd.DataFrame(results_list)
     results_df['finished'] = results_df['finished'].fillna(False).astype(bool)
     results_df = results_df[results_df['finished']]
@@ -145,7 +140,7 @@ def figure_recovery_estimate(target_df: pd.DataFrame):
     handles.append(Line2D([0], [0], color=settings[target_index]['color'], linestyle='-', label='in-silico FRAP', linewidth=linewidth))
     ax.legend(handles=handles, fontsize=fontsize, frameon=False, loc='upper left', columnspacing=1)
 
-    save_png(fig, "xing_data_recovery_estimate.png")
+    save_figure(fig, mf.ARGS.outdir / "xing_data_recovery_estimate.png")
 
 
 def figure_fluorescence_limits(target_df: pd.DataFrame):
@@ -225,12 +220,12 @@ def figure_fluorescence_limits(target_df: pd.DataFrame):
 
     ax.set_ylim(ax.get_ylim()[0], 1.15*ax.get_ylim()[1])
 
-    save_png(fig, "xing_data_fluorescence_limits.png")
+    save_figure(fig, mf.ARGS.outdir / "xing_data_fluorescence_limits.png")
 
 
 def main():
     mf.ARGS.outdir.mkdir(parents=True, exist_ok=True)
-    os.chdir(mf.NOTEBOOK_DIR)
+    os.chdir(NOTEBOOK_DIR)
     target_df = load_target_runs()
     figure_recovery_estimate(target_df)
     figure_fluorescence_limits(target_df)

@@ -21,33 +21,21 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
 Data: ``experiments/optimise_mf_experimental_multitarget/{optimisation_log.json,history.json}`` and
 ``experimental_data/lifetime_probabilities_rad6.csv``.
 """
-import argparse
 import json
 import sys
 from pathlib import Path
 
-NOTEBOOK_DIR = Path(__file__).resolve().parent
-EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
 
-# prettyfig has to be loaded before matplotlib.pyplot is imported
-_parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-_parser.add_argument("--outdir", type=Path, default=NOTEBOOK_DIR / "main_figures", help="output directory")
+# the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
+_parser = script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "main_figures")
 _parser.add_argument("--run-dir", type=Path, default=NOTEBOOK_DIR / "cgc_optimizer_run",
                      help="working directory of the simulation with the optimal parameters")
 _parser.add_argument("--rerun", action="store_true", help="simulate again even if --run-dir holds a matching run")
-_parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
-_parser.add_argument("--font", default="Arial", help="font passed to prettyfig (default: Arial)")
-ARGS = _parser.parse_args()
-
-if not ARGS.no_prettyfig:
-    sys.path.insert(0, str(NOTEBOOK_DIR))
-    from prettyfig import load_pretty_figure_setup
-    load_pretty_figure_setup(font=ARGS.font)
+ARGS = parse_script_args(_parser)
 
 import numpy as np
-import matplotlib as mpl
-if ARGS.no_prettyfig:
-    mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import pandas as pd
@@ -58,34 +46,22 @@ from sklearn.preprocessing import StandardScaler
 
 from capped_filaments.cgc_interface import MultiFilamentParameters, CGCAnalysis
 from capped_filaments.optimize import MultiTargetOptimizer
+from plotting_utils import EXPERIMENTS_DIR, SI_LAYOUT, save_figure, load_lifetime_distribution
 
 # ======================================================================================================
 # Figure setup (as in optimise_params.ipynb)
 # ======================================================================================================
-fontsize = 10
-page_width = 8.26  # inches, 21 cm, A4
-linewidth = 2
-plt.rcParams.update({'font.size': fontsize})
+fontsize = SI_LAYOUT.apply().fontsize
+page_width = SI_LAYOUT.page_width
+linewidth = SI_LAYOUT.linewidth
 
 optimisation_dir = EXPERIMENTS_DIR / 'optimise_mf_experimental_multitarget'
 optimised_params = ['hydrolysis_rate', 'dissociation_rate', 'addition_rate', 'poly_mono_fraction']
 
 
-def save(fig, name: str):
-    path = ARGS.outdir / name
-    fig.savefig(path, format='pdf', dpi=300, bbox_inches='tight')
-    plt.close(fig)
-    print(f"wrote {path}")
-
-
 def load_experimental_lifetimes():
     """optimise_params.ipynb "Experimental Data": monomer lifetime distribution on its bins."""
-    lifetime_dist = pd.read_csv(NOTEBOOK_DIR / 'experimental_data' / 'lifetime_probabilities_rad6.csv')
-    probabilities = lifetime_dist['count'].values
-    lifetime_bin_centers = lifetime_dist['TRACK_DURATION'].values
-    lifetime_bins = lifetime_bin_centers - 0.25
-    lifetime_bins = np.append(lifetime_bins, lifetime_bins[-1] + 1)
-
+    lifetime_bin_centers, probabilities, lifetime_bins = load_lifetime_distribution()
     probabilities /= np.trapezoid(probabilities, lifetime_bin_centers)
     target_bins = lifetime_bins
     target_bin_centers = 0.5 * (target_bins[1:] + target_bins[:-1])
@@ -220,7 +196,7 @@ def figure_a(cgc_optimizer, result, target_bin_centers, interp_target):
         Line2D([], [], linestyle='none', label=fr"$\tau^{{\text{{exp}}}}_{{1/2}}$: {cgc_optimizer.frap_params.target_half_recovery_time:.2f}, $\tau^{{\text{{sim}}}}_{{1/2}}$: {half_recovery_time:.2f}"),
     ]
     ax.legend(handles=handles + speed_handles, frameon=False, ncol=1)
-    save(fig, 'optimise_params_experimental_multitarget.pdf')
+    save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget.pdf')
 
 
 def figure_b(cgc_optimizer):
@@ -239,7 +215,7 @@ def figure_b(cgc_optimizer):
     axes[1].set_xlabel(r'$L_{\text{fil}}$ (FtsZ)')
     axes[0].set_xlim((30, 120))
     axes[1].set_xlim((-10, 200))
-    save(fig, 'optimise_params_experimental_multitarget_distributions.pdf')
+    save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget_distributions.pdf')
 
 
 def figure_c(optimal: dict):
@@ -279,7 +255,7 @@ def figure_c(optimal: dict):
         ax.tick_params(axis='both', which='major', bottom=False, top=False, left=False, right=False, labelbottom=False, labelleft=False)
         ax.set_title(labels[i], fontsize=fontsize)
 
-    save(fig, 'optimise_params_experimental_multitarget_pca.pdf')
+    save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget_pca.pdf')
     print(f"PC1 loadings: {dict(zip(optimised_params, pca.components_[0]))}")
     print(f"PC2 loadings: {dict(zip(optimised_params, pca.components_[1]))}")
 

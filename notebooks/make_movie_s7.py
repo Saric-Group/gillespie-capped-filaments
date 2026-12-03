@@ -15,30 +15,26 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
 Data: ``visualisation.txt`` and the binary outputs of a run written with ``print_mode: "visualise"``
 (default ``experiments/mf_visualize``). Fig. 5b uses snapshots of the same run, see ``plot_filament_snapshots.py``.
 """
-import argparse
-import ctypes
 import json
-import shutil
-import subprocess
+import sys
 from pathlib import Path
 
-NOTEBOOK_DIR = Path(__file__).resolve().parent
-EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plotting_utils import NOTEBOOK_DIR, EXPERIMENTS_DIR, script_argparser, parse_script_args
 
-_parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+# plain matplotlib with the Agg backend (no prettyfig), selected before matplotlib.pyplot is imported
+_parser = script_argparser(__doc__.split("\n")[0], prettyfig=False)
 _parser.add_argument("--run-dir", type=Path, default=EXPERIMENTS_DIR / "mf_visualize", help="visualisation run directory")
 _parser.add_argument("--out", type=Path, default=NOTEBOOK_DIR / "cgc_visualisation.mp4", help="output video (.mp4, or .gif without ffmpeg)")
 _parser.add_argument("--fps", type=int, default=10, help="frames per second")
-ARGS = _parser.parse_args()
+ARGS = parse_script_args(_parser)
 
 import numpy as np
-import matplotlib as mpl
-mpl.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import ListedColormap, BoundaryNorm
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
-from PIL import Image
+
+from plotting_utils import CGCVisualiser, MONOMER_COLORS, monomer_cmap_norm
 
 # settings of the video (as in visualise_run.ipynb)
 reaction_names = {0: 'nuc', 1: 'denuc', 3: 'on', 4: 'off', 2: 'hyd'}  # reaction indices of MultiFilament (lib/gillespie_solver/multi_filament.cpp)
@@ -48,114 +44,8 @@ rate_window = 200.         # [k_on^-1] window before each frame for the bar char
 max_display_length = 40
 max_display_polymers = 40  # None shows all polymers
 
-colors = ['w', '#359398', '#92bfbf', '#debb2a']  # empty, GTP, GDP, capper
+colors = MONOMER_COLORS  # empty, GTP, GDP, capper
 bar_color = '#555555'
-
-
-class CGCVisualiser:
-    """Loads a run written with print_mode 'visualise'."""
-
-    def __init__(self, run_directory: Path, vis_file_name: str = 'visualisation.txt'):
-        self.run_directory = Path(run_directory)
-        self.vis_file = self.run_directory / vis_file_name
-
-    def load_frames(self):
-        """Returns (frame_times, frame_array) with frame_array[frame, polymer, monomer] in {-1 (empty), 0 GTP, 1 GDP, 2 capper}."""
-        with open(self.vis_file, 'r') as f:
-            raw_frames = f.read().split('TIME:')[1:]
-
-        ragged_frames = []
-        for raw_frame in raw_frames:
-            lines = raw_frame.strip('\n').split('\n')[1:]  # first line holds the time
-            ragged_frames.append([np.asarray(line.split(), dtype=np.int32) for line in lines if line.strip()])
-
-        max_poly = max(len(frame) for frame in ragged_frames)
-        max_len = max((len(polymer) for frame in ragged_frames for polymer in frame), default=0)
-        frame_array = np.full((len(ragged_frames), max_poly, max_len), -1, dtype=np.int8)
-        for ii_frame, frame in enumerate(ragged_frames):
-            for ii_poly, polymer in enumerate(frame):
-                frame_array[ii_frame, ii_poly, :len(polymer)] = polymer
-
-        # the text file rounds times to 6 significant digits, use the binary interval times instead
-        frame_times = np.fromfile(self.run_directory / 'gillespie_interval_times.bin', dtype=ctypes.c_longdouble).astype(np.float64)
-        if len(frame_times) != len(frame_array):
-            raise ValueError(f'{len(frame_array)} frames in {self.vis_file.name}, but {len(frame_times)} interval times.')
-        return frame_times, frame_array
-
-    def load_steps(self):
-        """Returns (step_times, reactions): simulation time after each step and the index of the reaction that fired."""
-        dts = np.fromfile(self.run_directory / 'gillespie_timesteps.bin', dtype=ctypes.c_float)
-        reactions = np.fromfile(self.run_directory / 'gillespie_process.bin', dtype=ctypes.c_uint)
-        return np.cumsum(dts, dtype=np.float64), reactions
-
-    @staticmethod
-    def window_times(step_times, reactions, frame_times, window: float, reaction_names: dict[int, str]):
-        """Mean timestep and mean waiting time between events of each reaction in the window (t - window, t] before each frame.
-        Returns an array of shape (n_frames, 1 + n_reactions), NaN where a reaction did not fire in the window."""
-        lo = np.searchsorted(step_times, frame_times - window, side='right')
-        hi = np.searchsorted(step_times, frame_times, side='right')
-        duration = step_times[np.maximum(hi - 1, 0)] - step_times[np.maximum(lo - 1, 0)]
-
-        times = np.full((len(frame_times), 1 + len(reaction_names)), np.nan)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            times[:, 0] = duration / (hi - lo)
-            for ii, reaction_index in enumerate(reaction_names):
-                positions = np.flatnonzero(reactions == reaction_index)
-                counts = np.searchsorted(positions, hi) - np.searchsorted(positions, lo)
-                times[:, ii + 1] = np.where(counts > 0, duration / counts, np.nan)
-        return times
-
-    @staticmethod
-    def filament_lengths(frame):
-        lengths = np.sum(frame >= 0, axis=1)
-        return lengths[lengths > 0]
-
-    @staticmethod
-    def save_animation(fig, update, frames, animated_artists, out_path: Path, fps: int = 30, overlay_artists=()):
-        """Renders a video by blitting: the static parts of the figure are drawn once, per frame only animated_artists
-        and then overlay_artists (e.g. legends covered by an image) are redrawn.
-        Writes an mp4 if ffmpeg is available, otherwise a gif (encoding is much slower). Returns the written path."""
-        redrawn = [*animated_artists, *overlay_artists]
-        for artist in redrawn:
-            artist.set_animated(True)
-        fig.canvas.draw()
-        background = fig.canvas.copy_from_bbox(fig.bbox)
-        width, height = fig.canvas.get_width_height()
-
-        def render():
-            for ii_frame in frames:
-                update(ii_frame)
-                fig.canvas.restore_region(background)
-                for artist in redrawn:
-                    fig.draw_artist(artist)
-                yield fig.canvas.buffer_rgba()
-
-        ffmpeg = shutil.which(plt.rcParams['animation.ffmpeg_path'])
-        if ffmpeg is not None:
-            out_path = Path(out_path).with_suffix('.mp4')
-            ffmpeg_cmd = [
-                ffmpeg, '-y', '-loglevel', 'error',
-                '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{width}x{height}', '-r', str(fps), '-i', 'pipe:',
-                '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', '-vcodec', 'libx264', '-pix_fmt', 'yuv420p', str(out_path)
-            ]
-            with subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE) as proc:
-                for buffer in render():
-                    proc.stdin.write(buffer)
-            if proc.returncode != 0:
-                raise RuntimeError(f'ffmpeg failed with exit code {proc.returncode}')
-        else:
-            print('ffmpeg not available, saving as gif instead (`conda install -c conda-forge ffmpeg` for faster mp4 output)')
-            out_path = Path(out_path).with_suffix('.gif')
-            images = (
-                Image.frombuffer('RGBA', (width, height), bytes(buffer)).convert('RGB').quantize(colors=64)
-                for buffer in render()
-            )
-            first_image = next(images)
-            first_image.save(out_path, save_all=True, append_images=images, duration=1000 / fps, loop=0)
-
-        for artist in redrawn:
-            artist.set_animated(False)
-        return out_path
 
 
 def make_movie(run_dir: Path, out_path: Path, fps: int):
@@ -170,8 +60,7 @@ def make_movie(run_dir: Path, out_path: Path, fps: int):
     window_times = CGCVisualiser.window_times(step_times, reactions, frame_times, rate_window, reaction_names)
     lengths_per_frame = [CGCVisualiser.filament_lengths(frame_array[ii]) for ii in range(len(frame_array))]
 
-    cmap = ListedColormap(colors)
-    norm = BoundaryNorm([-1.5, -0.5, 0.5, 1.5, 2.5], cmap.N)
+    cmap, norm = monomer_cmap_norm(colors)
 
     # free monomers (GTP/GDP) and cappers in the reservoir, as fraction of the reservoir size
     reservoirs = np.array([cgc_input['monomer_reservoir'], cgc_input['capper_reservoir']])

@@ -15,47 +15,32 @@ Data: ``experiments/mf_pmfrac_onrate_meashyds_sonuc_setoff`` (evaluations locall
 ``gillespie_monomer_lifetimes.bin`` from the NFSSync mirror if they are not kept locally) and the experimental data of
 Dunajova et al. in ``experimental_data``.
 """
-import argparse
-import ctypes
 import itertools as it
-import json
 import sys
 from pathlib import Path
 
-NOTEBOOK_DIR = Path(__file__).resolve().parent
-EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
-NFSSYNC_EXPERIMENTS = Path('/drives/fwodacze/home/NFSSync/capped_filaments/experiments/experiments')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
 
-# prettyfig has to be loaded before matplotlib.pyplot is imported
-_parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-_parser.add_argument("--outdir", type=Path, default=NOTEBOOK_DIR / "param_scan_outputs", help="output directory")
-_parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
-_parser.add_argument("--font", default="Arial", help="font passed to prettyfig (default: Arial)")
-ARGS = _parser.parse_args()
-
-if not ARGS.no_prettyfig:
-    sys.path.insert(0, str(NOTEBOOK_DIR))
-    from prettyfig import load_pretty_figure_setup
-    load_pretty_figure_setup(font=ARGS.font)
+# the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
+ARGS = parse_script_args(script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "param_scan_outputs"))
 
 import numpy as np
-import matplotlib as mpl
-if ARGS.no_prettyfig:
-    mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 from matplotlib.lines import Line2D
-import pandas as pd
 
-from capped_filaments.cgc_interface import CGCAnalysis, MultiFilamentParameters
+from plotting_utils import (
+    EXPERIMENTS_DIR, SI_LAYOUT, save_figure, load_param_scan_results, calc_lifetime_histogram,
+    load_lifetime_distribution, load_dunajova_velocities, load_dunajova_recovery_times,
+)
 
 # ======================================================================================================
 # Figure setup (as in analyse_param_scan.ipynb)
 # ======================================================================================================
-fontsize = 10
-page_width = 8.26  # inches, 21 cm, A4
-linewidth = 2
-plt.rcParams.update({'font.size': fontsize})
+fontsize = SI_LAYOUT.apply().fontsize
+page_width = SI_LAYOUT.page_width
+linewidth = SI_LAYOUT.linewidth
 
 experiment_path = EXPERIMENTS_DIR / "mf_pmfrac_onrate_meashyds_sonuc_setoff"
 varied_params = ['poly_mono_fraction', 'addition_rate']
@@ -69,105 +54,15 @@ plot_label = r"$k_{\text{hyd}}$"
 cmap = plt.cm.viridis
 
 
-def raw_file(run_dir: Path, name: str) -> Path:
-    """A raw output file of a run: the local one, or its NFSSync mirror."""
-    local = run_dir / name
-    if local.exists():
-        return local
-    return NFSSYNC_EXPERIMENTS / str(run_dir).split('experiments', 1)[-1].lstrip('/\\') / name
-
-
-def evaluations_loader(results_dir: Path) -> dict:
-    results = {}
-    evaluations_path = results_dir / "evaluations"
-    if not evaluations_path.exists():
-        print(f"Evaluations directory not found in {results_dir}, skipping loading evaluations.")
-        return results
-
-    results.update(json.loads((evaluations_path / 'statistics.json').read_text()))
-    for mf_stat in ['polymer_bin_edges', 'polymer_hist', 'length_bin_edges', 'length_hist']:
-        results[mf_stat] = pd.read_csv(evaluations_path / f"{mf_stat}.csv")
-    results['effective_rates'] = np.loadtxt(evaluations_path / "effective_rates.csv", skiprows=1, delimiter=',')
-
-    frap_results = np.loadtxt(evaluations_path / "half_recovery_times.csv", delimiter=',', skiprows=1)
-    results['frap_times'] = frap_results[:, 0]
-    results['half_recovery_times'] = frap_results[:, 1]
-
-    fluorescence_mmap = np.memmap(raw_file(results_dir, "gillespie_frap.bin"), mode='r', dtype=ctypes.c_uint32)
-    results['mean_fluorescence'] = np.mean(fluorescence_mmap[-50000:])
-    return results
-
-
-def load_simulations() -> pd.DataFrame:
-    results_list: list[dict] = []
-    for ii_dir, subdir in enumerate(sorted(experiment_path.glob('ron*'))[::-1]):
-        with open(subdir / "cgc_input.json", "r") as f:
-            params = MultiFilamentParameters(**json.load(f))
-        if params.addition_rate <= 1e-1:
-            print(f"Skipping {subdir} due to low addition rate ({params.addition_rate}).")
-            continue
-
-        params_dict = params.to_dict()
-        params_dict['dirpath'] = str(subdir)
-        params_dict['run_index'] = ii_dir
-        try:
-            results = evaluations_loader(subdir)
-        except Exception as error:
-            print(f"Error in loading evaluations for {subdir.name}: {error}")
-            results = {}
-        if not results:
-            print(f"Skipping {subdir} due to missing evaluations.")
-            continue
-
-        results.update(params_dict)
-        results_list.append(results)
-
-    results_df = pd.DataFrame(results_list)
-    results_df.sort_values(by=varied_params, inplace=True)
-    results_df.reset_index(inplace=True, drop=True)
-    return results_df
+def load_simulations():
+    return load_param_scan_results(experiment_path, sort_by=varied_params)
 
 
 def load_experimental_data():
-    experiment_dir = NOTEBOOK_DIR / 'experimental_data'
-
-    lifetime_dist = pd.read_csv(experiment_dir / 'lifetime_probabilities_rad6.csv')
-    probabilities = lifetime_dist['count'].values
-    lifetime_bin_centers = lifetime_dist['TRACK_DURATION'].values
-    bin_selector = lifetime_bin_centers > 0
-    lifetime_bin_centers = lifetime_bin_centers[bin_selector]
-    probabilities = probabilities[bin_selector]
-    lifetime_bins = lifetime_bin_centers - 0.25
-    lifetime_bins = np.append(lifetime_bins, lifetime_bins[-1] + 1)
-    target_bins = lifetime_bins
+    lifetime_bin_centers, probabilities, target_bins = load_lifetime_distribution(drop_zero_bins=True)
     target_bin_centers = 0.5 * (target_bins[1:] + target_bins[:-1])
     probabilities /= np.trapezoid(probabilities, target_bin_centers)
-
-    velocities_df = pd.read_csv(experiment_dir / 'dunajova_velocities.csv', skiprows=2, delimiter=';', comment='#')
-    velocities_df = velocities_df.melt(var_name='concentration', value_name='velocity')
-    velocities_df['concentration'] = velocities_df['concentration'].str.replace(',', '.').astype(float)
-    velocities_df['velocity'] = velocities_df['velocity'].str.replace(',', '.').astype(float)
-    velocities_df.dropna(inplace=True)
-
-    recovery_times_df = pd.read_csv(experiment_dir / 'dunajova_recovery_times.csv', delimiter=';', header=0, comment='#')
-    recovery_times_df.rename(columns={
-        'FtsZ WT concentration[µM]': 'concentration',
-        'FtsZ halftime recovery [s]': 'halfway_recovery_time'
-    }, inplace=True)
-    recovery_times_df['concentration'] = recovery_times_df['concentration'].str.replace(',', '.').astype(float)
-    recovery_times_df['halfway_recovery_time'] = recovery_times_df['halfway_recovery_time'].str.replace(',', '.').astype(float)
-
-    return probabilities, target_bins, target_bin_centers, velocities_df, recovery_times_df
-
-
-def calc_lifetime_histogram(run_dir: Path, lifetime_bins: np.ndarray):
-    lifetime_path = raw_file(run_dir, "gillespie_monomer_lifetimes.bin")
-    if not lifetime_path.exists():
-        print(f"Lifetime file not found for {run_dir.name}, skipping.")
-        return None
-    monomer_lifetimes = CGCAnalysis._get_timestep_mmap(lifetime_path)[-50_000:]
-    density, _ = np.histogram(monomer_lifetimes, bins=lifetime_bins, density=True)
-    return density
+    return probabilities, target_bins, target_bin_centers, load_dunajova_velocities(), load_dunajova_recovery_times()
 
 
 def figures_lifetimes(results_df, norm, probabilities, target_bins, target_bin_centers):
@@ -182,7 +77,7 @@ def figures_lifetimes(results_df, norm, probabilities, target_bins, target_bin_c
         ax.plot(target_bin_centers, probabilities, 'g--', linewidth=linewidth, label='experimental')
 
         for _, row in subset_df.iterrows():
-            density = calc_lifetime_histogram(Path(row['dirpath']), target_bins)
+            density, _, _ = calc_lifetime_histogram(Path(row['dirpath']), target_bins)
             if density is None:
                 continue
             ax.plot(target_bin_centers, density, color=cmap(norm(row[color_param])), linewidth=linewidth)
@@ -199,9 +94,7 @@ def figures_lifetimes(results_df, norm, probabilities, target_bins, target_bin_c
         ], fontsize=fontsize, loc='best', frameon=False)
 
         path = ARGS.outdir / f"lifetime_hist_{xaxis_value:.3g}_{plot_value:.3g}.pdf"
-        fig.savefig(path, dpi=300)
-        plt.close(fig)
-        print(f"wrote {path}")
+        save_figure(fig, path, bbox_inches=None)
 
 
 def figures_velocity(results_df, norm, velocities_df):
@@ -234,9 +127,7 @@ def figures_velocity(results_df, norm, velocities_df):
         fig.colorbar(sm, ax=ax, label=color_label, pad=0.01)
 
         path = ARGS.outdir / f"param_scan_velocity_{plot_param}_{plot_value}.pdf"
-        fig.savefig(path, dpi=300, bbox_inches='tight')
-        plt.close(fig)
-        print(f"wrote {path}")
+        save_figure(fig, path)
 
 
 def figures_recovery_times(results_df, norm, recovery_times_df):
@@ -271,9 +162,7 @@ def figures_recovery_times(results_df, norm, recovery_times_df):
         fig.colorbar(sm, ax=ax, label=color_label, pad=0.01)
 
         path = ARGS.outdir / f"param_scan_recovery_times_{plot_param}_{plot_value}.pdf"
-        fig.savefig(path, dpi=300, bbox_inches='tight')
-        plt.close(fig)
-        print(f"wrote {path}")
+        save_figure(fig, path)
 
 
 def main():

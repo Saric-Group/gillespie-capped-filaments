@@ -23,310 +23,45 @@ Data: experimental CSVs from ``notebooks/experimental_data`` and the simulation 
 ``experiments/mf_ncappers_caprate_multitarget_*`` (falling back to the NFSSync mirror for the raw .bin files,
 exactly like the notebook loader).
 """
-import argparse
-import json
 import os
 import sys
 from pathlib import Path
 
-NOTEBOOK_DIR = Path(__file__).resolve().parent
-EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
-NFSSYNC_EXPERIMENTS = Path('/drives/fwodacze/home/NFSSync/capped_filaments/experiments/experiments')
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
 
-# prettyfig has to be loaded before matplotlib.pyplot is imported
-_parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-_parser.add_argument("--outdir", type=Path, default=NOTEBOOK_DIR / "main_figures", help="output directory")
-_parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
-_parser.add_argument("--font", default="Arial", help="font passed to prettyfig (default: Arial)")
-ARGS = _parser.parse_args()
-
-if not ARGS.no_prettyfig:
-    sys.path.insert(0, str(NOTEBOOK_DIR))
-    from prettyfig import load_pretty_figure_setup
-    load_pretty_figure_setup(font=ARGS.font)
+# the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
+ARGS = parse_script_args(script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "main_figures"))
 
 import numpy as np
 import matplotlib as mpl
-if ARGS.no_prettyfig:
-    mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm, ListedColormap, to_rgb
 from matplotlib.lines import Line2D
-from matplotlib.ticker import FixedLocator
-from scipy.interpolate import CubicSpline
 import pandas as pd
 
-from capped_filaments.cgc_interface import CGCAnalysis, MultiFilamentParameters, CGCAnalysisUtilities
+from capped_filaments.cgc_interface import CGCAnalysis
+from plotting_utils import (
+    EXPERIMENTS_DIR, FTSZ_CONCENTRATION, MAIN_LAYOUT, save_figure, log_fraction_ticks, raw_run_dir,
+    ExperimentData, load_experimental_datasets, load_results_from_dir,
+    band_alpha, main_figure_data, plot_and_record, record_axis_style, draw_panel, legend_entry, legend_handles,
+    headed_legend_columns, collapse_legend_headers,
+)
 
 
 # ======================================================================================================
 # Figure setup
 # ======================================================================================================
-fontsize = 9
+fontsize = MAIN_LAYOUT.apply().fontsize
 tickfontsize = fontsize
-
-page_width = 8.26*0.95  # inches, 21 cm, A4
+page_width = MAIN_LAYOUT.page_width
+linewidth = MAIN_LAYOUT.linewidth
+exp_markersize = MAIN_LAYOUT.exp_markersize
 top_height = 2.  # inches, ~5cm
 bottom_height = 4.2  # inches, 10.16 cm
-exp_markersize = 4
-linewidth = 1
-plt.rcParams.update({'font.size': fontsize})
-
-
-class FigColors:
-    slmawt_darkblue: str = "#227c7c"
-    slmar73_yellow: str = "#d5ac4b"
-    ftszl272e_red: str = "#CB465A"
-
-
-fig_colors = FigColors()
 
 regulator_label = r'$\tilde{N}_{\text{reg}}/\tilde{N}_{\text{FtsZ}}$'
-
-
-def save(fig, name: str):
-    path = ARGS.outdir / name
-    fig.savefig(path, format='pdf', dpi=300, bbox_inches='tight')
-    plt.close(fig)
-    print(f"wrote {path}")
-
-
-# ======================================================================================================
-# main_figure_data helpers
-# The panel functions (b, c, d, e) plot through plot_and_record, so every line they draw is also stored in
-# main_figure_data. The combined figures redraw all panels from this data.
-#
-# main_figure_data[panel][axis] = {
-#     "lines": [{"x", "y", "y_bot", "y_top"}, ...],  # y_bot/y_top only for a fill_between band
-#     "colors", "linestyles", "markerstyles", "labels", "linewidths", "markersizes": one entry per line,
-#     "style": {...},  # scales, limits, ticks, axis labels, title, legend, spans (see record_axis_style)
-# }
-# Axes are keyed by roman numerals ("I", "II", ...); a twin axis is keyed "<axis>_twin" and has style["twin_of"].
-# main_figure_data[panel]["figure"] holds panel-level labels/legends that belong to no single axis.
-# ======================================================================================================
-band_alpha = 0.25  # alpha of the fill_between bands
-main_figure_data = {}
-
-
-def _axis_data(panel: str, axis: str) -> dict:
-    return main_figure_data.setdefault(panel, {}).setdefault(axis, {
-        "lines": [], "colors": [], "linestyles": [], "markerstyles": [], "labels": [],
-        "linewidths": [], "markersizes": [], "style": {},
-    })
-
-
-def _draw_line(ax, line, color, linestyle, marker, label, linewidth, markersize):
-    if "y_bot" in line:
-        ax.fill_between(line["x"], line["y_bot"], line["y_top"], color=color, alpha=band_alpha, linewidth=0)
-    ax.plot(
-        line["x"], line["y"], color=color, linestyle=linestyle, marker=marker, label=label,
-        linewidth=linewidth, markersize=markersize
-    )
-
-
-def plot_and_record(
-    ax, panel: str, axis: str, x, y, y_bot=None, y_top=None, color=None, linestyle='-',
-    marker=None, label=None, linewidth=linewidth, markersize=None
-):
-    """Plot a line (with a fill_between band if y_bot/y_top are given) and store it in main_figure_data."""
-    line = {"x": np.array(x, dtype=float), "y": np.array(y, dtype=float)}
-    if y_bot is not None or y_top is not None:
-        line["y_bot"] = np.array(y_bot, dtype=float)
-        line["y_top"] = np.array(y_top, dtype=float)
-    if color is not None:
-        color = mpl.colors.to_hex(color, keep_alpha=True)  # e.g. colormap RGBA tuples -> plain string
-    _draw_line(ax, line, color, linestyle, marker, label, linewidth, markersize)
-
-    ax_data = _axis_data(panel, axis)
-    ax_data["lines"].append(line)
-    ax_data["colors"].append(color)
-    ax_data["linestyles"].append(linestyle)
-    ax_data["markerstyles"].append(marker)
-    ax_data["labels"].append(label)
-    ax_data["linewidths"].append(linewidth)
-    ax_data["markersizes"].append(markersize)
-
-
-def legend_entry(label, color=None, linestyle='-', marker=None, markersize=None, linewidth=linewidth) -> dict:
-    """Legend handle as plain data; legend_handles turns a list of these into Line2D handles."""
-    return dict(label=label, color=color, linestyle=linestyle, marker=marker, markersize=markersize, linewidth=linewidth)
-
-
-def legend_handles(entries: list[dict]) -> list:
-    return [Line2D([], [], **entry) for entry in entries]
-
-
-def record_axis_style(panel: str, axis: str, ax, twin_of: str = None, **extra):
-    """Store the final look of ax (call it once the axis is finished). extra overrides/extends the
-    recorded keys, e.g. legend={"entries": [...], "kwargs": {...}}, spans=[{"xmin", "xmax", "color"}],
-    title_pad=2."""
-    style = {
-        "twin_of": twin_of,
-        "title": ax.get_title(), "title_fontsize": ax.title.get_fontsize(),
-        "spines": {name: spine.get_visible() for name, spine in ax.spines.items()},
-    }
-    # a twin axis shares x with its parent, so only its y-axis is recorded
-    for name in (["y"] if twin_of else ["x", "y"]):
-        axis_obj = getattr(ax, f"{name}axis")
-        style[f"{name}scale"] = axis_obj.get_scale()
-        style[f"{name}lim"] = getattr(ax, f"get_{name}lim")()
-        style[f"{name}label"] = axis_obj.label.get_text()
-        style[f"{name}label_color"] = axis_obj.label.get_color()
-        locator, formatter = axis_obj.get_major_locator(), axis_obj.get_major_formatter()
-        if isinstance(locator, FixedLocator):  # ticks set explicitly with set_xticks/set_yticks
-            style[f"{name}ticks"] = np.array(locator.locs)
-            style[f"{name}ticklabels"] = list(formatter.format_ticks(locator.locs))
-        style[f"{name}tick_params"] = {which: axis_obj.get_tick_params(which=which) for which in ("major", "minor")}
-    style.update(extra)
-    _axis_data(panel, axis)["style"] = style
-
-
-def apply_axis_style(ax, style: dict):
-    for span in style.get("spans", []):
-        ax.axvspan(span["xmin"], span["xmax"], color=span["color"], linewidth=0, zorder=0)
-    for name in (["y"] if style["twin_of"] else ["x", "y"]):
-        getattr(ax, f"set_{name}scale")(style[f"{name}scale"])
-        if f"{name}ticks" in style:
-            getattr(ax, f"set_{name}ticks")(style[f"{name}ticks"], labels=style[f"{name}ticklabels"])
-        for which, params in style[f"{name}tick_params"].items():
-            ax.tick_params(axis=name, which=which, **params)
-        getattr(ax, f"set_{name}lim")(style[f"{name}lim"])  # after the ticks, which can widen the limits
-        getattr(ax, f"set_{name}label")(style[f"{name}label"], color=style[f"{name}label_color"])
-    if style["title"]:
-        ax.set_title(style["title"], fontsize=style["title_fontsize"], pad=style.get("title_pad"))
-    for name, visible in style["spines"].items():
-        ax.spines[name].set_visible(visible)
-    if "legend" in style:
-        ax.legend(handles=legend_handles(style["legend"]["entries"]), **style["legend"]["kwargs"])
-
-
-def draw_axis(ax, panel: str, axis: str):
-    """Redraw one recorded axis of main_figure_data onto ax."""
-    ax_data = main_figure_data[panel][axis]
-    for line_props in zip(
-        ax_data["lines"], ax_data["colors"], ax_data["linestyles"], ax_data["markerstyles"],
-        ax_data["labels"], ax_data["linewidths"], ax_data["markersizes"]
-    ):
-        _draw_line(ax, *line_props)
-    apply_axis_style(ax, ax_data["style"])
-
-
-def draw_panel(panel: str, axes_by_key: dict):
-    """Redraw a panel onto the axes in axes_by_key ({axis key: ax}); recorded twin axes are created with twinx."""
-    for axis, ax in axes_by_key.items():
-        draw_axis(ax, panel, axis)
-    for axis, ax_data in main_figure_data[panel].items():
-        twin_of = ax_data.get("style", {}).get("twin_of") if axis != "figure" else None
-        if twin_of in axes_by_key:
-            draw_axis(axes_by_key[twin_of].twinx(), panel, axis)
-
-
-def headed_legend_columns(columns: list) -> list[dict]:
-    """Legend entries for columns [(header, entries), ...]: each column starts with a text-only header.
-    The legend fills column-wise, so shorter columns are padded with blank entries."""
-    n_rows = max(len(entries) for _, entries in columns)
-    flat_entries = []
-    for header, entries in columns:
-        flat_entries += [legend_entry(header, linestyle='none')] + list(entries)
-        flat_entries += [legend_entry(' ', linestyle='none')] * (n_rows - len(entries))
-    return flat_entries
-
-
-def collapse_legend_headers(legend):
-    """Headers have no handle: collapse their empty handle box so they align with the markers."""
-    for legend_column in legend._legend_handle_box.get_children():
-        header_row = legend_column.get_children()[0]
-        header_row.get_children()[0].width = 0
-        header_row.sep = 0
-
-
-def log_fraction_ticks(zero_xpos):
-    """Ticks at powers of two from zero_xpos to 1, labelled "0", "1/2^n", ..., "1"."""
-    xticks = 2**np.arange(np.round(np.log2(zero_xpos), 0), 1)
-    xticklabels = [f"1/{int(1/x)}" for x in xticks]
-    xticklabels = ["0"] + xticklabels[1:-1] + ["1"]
-    return xticks, xticklabels
-
-
-# ======================================================================================================
-# Experimental data
-# ======================================================================================================
-class FluorescenceData:
-    def __init__(self, data_path: Path):
-        self.data_path = data_path
-        self.intensities = None
-        self.concentrations = None
-
-    def load(self):
-        try:
-            fluorescence_data = np.loadtxt(self.data_path, delimiter=';')
-        except ValueError:
-            fluorescence_data = np.loadtxt(self.data_path, delimiter=',', skiprows=1)
-
-        if 'fluorescence_decrease' in self.data_path.name:
-            self.intensities = 1 - fluorescence_data[:, 1:]
-        elif 'intensities' in self.data_path.name:
-            self.intensities = fluorescence_data[:, 1:]
-        else:
-            raise ValueError(
-                f"Unknown fluorescence data file: {self.data_path.name}."
-                "Should be either named 'fluorescence_decrease' or 'intensities'."
-            )
-        self.concentrations = fluorescence_data[:, 0]
-        self.mean_intensity = np.mean(self.intensities, axis=1)
-
-
-class RecoveryData:
-    def __init__(self, data_path: Path):
-        self.data_path = data_path
-        self.recovery_times = None
-        self.concentrations = None
-
-    def load(self):
-        recovery_data = np.loadtxt(self.data_path, delimiter=';')
-        self.recovery_times = recovery_data[:, 1:]
-        self.concentrations = recovery_data[:, 0]
-        self.mean_recovery_times = np.mean(self.recovery_times, axis=1)
-
-
-class ExperimentData:
-    def __init__(self, fluorescence_data_path: Path, recovery_data_path: Path, label: str, plot_params: dict = None):
-        self.fluorescence_data = FluorescenceData(fluorescence_data_path)
-        self.recovery_data = RecoveryData(recovery_data_path)
-        self.label = label
-        self.plot_params = plot_params if plot_params is not None else {}
-        self.fluorescence_data.load()
-        self.recovery_data.load()
-
-    @staticmethod
-    def normalise(data: np.ndarray, target_data: np.ndarray, subtract_min: bool) -> np.ndarray:
-        shift = np.min(target_data) if subtract_min else 0
-        offset = np.max(target_data) - (np.min(target_data) if subtract_min else 0)
-        return (data - shift) / offset
-
-
-ftsz_concentration = 1.25  # muM, concentration of FtsZ in the experiments, used to normalize the x-axis
-
-
-def load_experimental_datasets() -> list[ExperimentData]:
-    experimental_directory = NOTEBOOK_DIR / 'experimental_data'
-    return [
-        ExperimentData(
-            experimental_directory / 'fluorescence_decrease_SlmAR73DPlusDNA_fitted.csv',
-            experimental_directory / 'half_recovery_times_SlmA_R73D_DNA.csv',
-            label='SlmA R73D + DNA', plot_params={'color': fig_colors.slmar73_yellow}
-        ),
-        ExperimentData(
-            experimental_directory / 'fluorescence_decrease_L272E_fitted.csv',
-            experimental_directory / 'half_recovery_times_FtsZ_L272E.csv',
-            label='FtsZ L272E', plot_params={'color': fig_colors.ftszl272e_red}
-        ),
-        ExperimentData(
-            experimental_directory / 'fluorescence_decrease_SlmAWTPlusDNA_fitted.csv',
-            experimental_directory / 'half_recovery_times_SlmA_wt_DNA.csv',
-            label='SlmA wt + DNA', plot_params={'color': fig_colors.slmawt_darkblue}
-        ),
-    ]
+# main_figure_data and its helpers (plot_and_record, record_axis_style, draw_panel, ...) live in plotting_utils.py
 
 
 # ======================================================================================================
@@ -353,62 +88,6 @@ settings = (
     {"linestyle": 'dashed', "color": "#359398", "label": 'sev.'},
 )
 l_lowest = 3  # minimum filament length counted in Main Plot B
-
-
-def _load_evaluations(subdir: Path) -> dict:
-    try:
-        results_dict = CGCAnalysisUtilities.load_evaluations(subdir, verbose=False)
-    except Exception:
-        results_dict = {}
-    if len(results_dict) == 0:
-        # raw .bin files are not kept locally, fall back to the NFSSync mirror
-        experiment = str(subdir).split('experiments', 1)[-1].lstrip('/\\')
-        try:
-            results_dict = CGCAnalysisUtilities.load_evaluations(NFSSYNC_EXPERIMENTS / experiment, verbose=False)
-        except Exception:
-            print(f"Error loading evaluations for {subdir} (also not found in NFSSync).")
-            results_dict = {}
-    return results_dict
-
-
-def load_results_from_dir(dir_path: Path, results_list: list, label: str = None):
-    for ii_dir, subdir in enumerate(sorted(dir_path.glob('nc_*'))[::-1]):
-        with open(subdir / "cgc_input.json", "r") as f:
-            params = MultiFilamentParameters(**json.load(f))
-
-        params_dict = params.to_dict()
-        params_dict['dirpath'] = str(subdir)
-        params_dict['run_index'] = ii_dir
-
-        if 'splitting_rate' in params_dict:
-            params_dict['raw_splitting_rate'] = params_dict['splitting_rate']
-            extra_params_file = subdir / 'extra_parameters.json'
-            if not extra_params_file.exists():
-                continue
-            with open(extra_params_file, 'r') as f:
-                extra_params = json.load(f)
-            if 'splitting_multiplier' in extra_params:
-                params_dict['splitting_multiplier'] = extra_params['splitting_multiplier']
-
-        if 'caprate' in dir_path.name:
-            with open(subdir / 'extra_parameters.json', 'r') as f:
-                params_dict['capping_multiplier'] = json.load(f)['capping_multiplier']
-
-        results_dict = _load_evaluations(subdir)
-        if label:
-            results_dict['label'] = label
-
-        if len(results_dict) <= 1:
-            print(f"Skipping {subdir} due to missing evaluations.")
-            params_dict['finished'] = False
-            if label:
-                params_dict['label'] = label
-            results_list.append(params_dict)
-            continue
-
-        results_dict.update(params_dict)
-        results_dict['finished'] = True
-        results_list.append(results_dict)
 
 
 def add_min_length_columns(results_df: pd.DataFrame):
@@ -457,13 +136,6 @@ SPREAD_COLUMNS = (
     f"std_t_count{l_lowest}", f"std_t_len{l_lowest}", "std_t_inv_addition_rate",
     "std_t_cappers", "std_t_sequestrated", "std_t_capped",
 )
-
-
-def raw_run_dir(run_dir: Path) -> Path:
-    """Directory that holds the raw .bin files: the run itself, or its NFSSync mirror."""
-    if (run_dir / "gillespie_lengths.bin").exists():
-        return run_dir
-    return NFSSYNC_EXPERIMENTS / str(run_dir).split('experiments', 1)[-1].lstrip('/\\')
 
 
 def add_temporal_spreads(results_df: pd.DataFrame):
@@ -537,7 +209,7 @@ def figure_legend(experimental_datasets):
     fig, ax = plt.subplots(figsize=(page_width, 1.5))
     ax.legend(handles=handles, ncol=4, loc='center', frameon=False)
     ax.axis('off')
-    save(fig, 'xing_data_legend_only.pdf')
+    save_figure(fig, ARGS.outdir / 'xing_data_legend_only.pdf')
 
 
 # ======================================================================================================
@@ -610,7 +282,7 @@ def figure_b(results_df):
 
     record_axis_style("b", "I", axes[0], legend=b_legend)
     record_axis_style("b", "II", axes[1])
-    save(fig, 'xing_data_mechanisms_lengths_fnumbers.pdf')
+    save_figure(fig, ARGS.outdir / 'xing_data_mechanisms_lengths_fnumbers.pdf')
 
 
 # ======================================================================================================
@@ -622,8 +294,8 @@ def figure_d(results_df, experimental_datasets):
     target_experiment_data = experimental_datasets[2]  # as in the notebook (currently SlmA wt + DNA)
     exp_color = target_experiment_data.plot_params.get('color', None)
 
-    plot_rel_recovery_conc = target_experiment_data.recovery_data.concentrations/ftsz_concentration
-    plot_rel_fluorescence_conc = target_experiment_data.fluorescence_data.concentrations/ftsz_concentration
+    plot_rel_recovery_conc = target_experiment_data.recovery_data.concentrations/FTSZ_CONCENTRATION
+    plot_rel_fluorescence_conc = target_experiment_data.fluorescence_data.concentrations/FTSZ_CONCENTRATION
     zero_xpos = min(np.min(conc[conc > 0]) for conc in [plot_rel_recovery_conc, plot_rel_fluorescence_conc]) / 2
     plot_rel_recovery_conc[0] = zero_xpos
     plot_rel_fluorescence_conc[0] = zero_xpos
@@ -651,7 +323,7 @@ def figure_d(results_df, experimental_datasets):
     axes[1].set_ylim((-0.2, 1.2))
     axes[0].set_ylim((-0.25, 1.3))
 
-    recovery_experiment_upper = np.log2(np.max(target_experiment_data.recovery_data.concentrations/ftsz_concentration))
+    recovery_experiment_upper = np.log2(np.max(target_experiment_data.recovery_data.concentrations/FTSZ_CONCENTRATION))
     for ii, (label, selector_kv_pair) in enumerate(zip(run_labels, selectors)):
         cur_settings = settings[ii]
         target_df = select_mechanism(results_df, label, selector_kv_pair)
@@ -697,7 +369,7 @@ def figure_d(results_df, experimental_datasets):
         ax.set_ylim(ylim)
     axes[0].set_xlim((zero_xpos, axes[0].get_xlim()[1]))
     axes[1].set_xlim((zero_xpos, 2**recovery_experiment_upper))
-    save(fig, 'xing_data_mechanisms.pdf')
+    save_figure(fig, ARGS.outdir / 'xing_data_mechanisms.pdf')
 
 
 # ======================================================================================================
@@ -712,8 +384,8 @@ def figure_d_v2(results_df, experimental_datasets):
     fluorescence_data = v2_experiment.fluorescence_data
     recovery_data = v2_experiment.recovery_data
 
-    exp_fluorescence_conc = fluorescence_data.concentrations / ftsz_concentration
-    exp_recovery_conc = recovery_data.concentrations / ftsz_concentration
+    exp_fluorescence_conc = fluorescence_data.concentrations / FTSZ_CONCENTRATION
+    exp_recovery_conc = recovery_data.concentrations / FTSZ_CONCENTRATION
     zero_xpos = min(np.min(conc[conc > 0]) for conc in [exp_recovery_conc, exp_fluorescence_conc]) / 2
     exp_fluorescence_conc[exp_fluorescence_conc == 0] = zero_xpos
     exp_recovery_conc[exp_recovery_conc == 0] = zero_xpos
@@ -843,7 +515,7 @@ def figure_d_v2(results_df, experimental_datasets):
         ylabel_right=(d_ylabel_right, recovery_color),
         bottom_xlabel=regulator_label,
     )
-    save(fig, 'xing_data_mechanisms_v2.pdf')
+    save_figure(fig, ARGS.outdir / 'xing_data_mechanisms_v2.pdf')
 
 
 # ======================================================================================================
@@ -917,7 +589,7 @@ def figure_c(results_df):
     ax.legend(handles=legend_handles(c_legend["entries"]), **c_legend["kwargs"])
     record_axis_style("c", "I", ax, legend=c_legend)
     fig.tight_layout()
-    save(fig, "xing_data_system_fraction.pdf")
+    save_figure(fig, ARGS.outdir / "xing_data_system_fraction.pdf")
 
 
 # ======================================================================================================
@@ -928,8 +600,8 @@ def figure_e(results_df, experimental_datasets):
 
     zero_xpos = 1.
     for data in experimental_datasets:
-        for conc in (data.recovery_data.concentrations / ftsz_concentration,
-                     data.fluorescence_data.concentrations / ftsz_concentration):
+        for conc in (data.recovery_data.concentrations / FTSZ_CONCENTRATION,
+                     data.fluorescence_data.concentrations / FTSZ_CONCENTRATION):
             zero_xpos = min(zero_xpos, np.min(conc[conc > 0]) / 2)
 
     for data in experimental_datasets:
@@ -942,7 +614,7 @@ def figure_e(results_df, experimental_datasets):
             (axes[0], data.fluorescence_data.concentrations, data.fluorescence_data.intensities,
              data.fluorescence_data.mean_intensity),
         ):
-            plot_conc = conc / ftsz_concentration
+            plot_conc = conc / FTSZ_CONCENTRATION
             plot_conc[0] = zero_xpos
             ax.fill_between(
                 plot_conc,
@@ -985,7 +657,7 @@ def figure_e(results_df, experimental_datasets):
 
     # the notebook uses the last experimental dataset (SlmA wt) for the experimental ranges
     range_experiment = experimental_datasets[-1]
-    recovery_experiment_upper = np.log2(np.max(range_experiment.recovery_data.concentrations/ftsz_concentration))
+    recovery_experiment_upper = np.log2(np.max(range_experiment.recovery_data.concentrations/FTSZ_CONCENTRATION))
 
     handles = []
     for iim, multiplier in enumerate(sorted_multipliers):
@@ -1040,7 +712,7 @@ def figure_e(results_df, experimental_datasets):
         handles=handles, fontsize=fontsize, loc='lower left',
         frameon=True, framealpha=0.6, title=r'$k_{\text{reg}} [k^0_{\text{reg}}]$', title_fontsize=fontsize
     )
-    save(fig, "xing_data_single_target_experiment_compare.pdf")
+    save_figure(fig, ARGS.outdir / "xing_data_single_target_experiment_compare.pdf")
 
 
 # ======================================================================================================
@@ -1083,10 +755,10 @@ def figure_e_v2(results_df, experimental_datasets):
     zero_xpos = min(
         np.min(conc[conc > 0]) / 2
         for data in experimental_datasets
-        for conc in (data.recovery_data.concentrations / ftsz_concentration,
-                     data.fluorescence_data.concentrations / ftsz_concentration)
+        for conc in (data.recovery_data.concentrations / FTSZ_CONCENTRATION,
+                     data.fluorescence_data.concentrations / FTSZ_CONCENTRATION)
     )
-    recovery_xmax = max(np.max(data.recovery_data.concentrations) for data in experimental_datasets) / ftsz_concentration
+    recovery_xmax = max(np.max(data.recovery_data.concentrations) for data in experimental_datasets) / FTSZ_CONCENTRATION
 
     fig, ax_array = plt.subplots(2, 2, figsize=(page_width/3.025*2, bottom_height/5.01*3), layout='constrained')
     axes = (ax_array[0, 0], ax_array[1, 0], ax_array[0, 1], ax_array[1, 1])
@@ -1112,7 +784,7 @@ def figure_e_v2(results_df, experimental_datasets):
             (ax_exp_rec, "III", data.recovery_data.concentrations, data.recovery_data.recovery_times,
              data.recovery_data.mean_recovery_times),
         ):
-            plot_conc = conc / ftsz_concentration
+            plot_conc = conc / FTSZ_CONCENTRATION
             plot_conc[plot_conc == 0] = zero_xpos
             band_bot, band_top = _exp_band(values, mean_values)
             plot_and_record(
@@ -1226,7 +898,7 @@ def figure_e_v2(results_df, experimental_datasets):
         legend_columns=legend_columns,
         legend_kwargs=legend_kwargs,
     )
-    save(fig, "xing_data_multipliers.pdf")
+    save_figure(fig, ARGS.outdir / "xing_data_multipliers.pdf")
 
 
 # ======================================================================================================
@@ -1401,7 +1073,7 @@ def figure_main():
     draw_panel("c", {"I": subfig_c.subplots()})
     draw_main_panel_d(subfig_d)
     draw_main_panel_e(subfig_e)
-    save(fig, 'xing_data_main_figure.pdf')
+    save_figure(fig, ARGS.outdir / 'xing_data_main_figure.pdf')
 
 
 def figure_main_v2():
@@ -1425,7 +1097,7 @@ def figure_main_v2():
     fig.set_layout_engine('none')  # freeze the layout, the axes are moved by hand below
     layout_e_axes(fig, e_axes, column_label_axes, d_axes["I"], subfig_d.texts[-1])
     align_axes_tops([*b_axes, c_ax])
-    save(fig, 'xing_data_main_figure_v2.pdf')
+    save_figure(fig, ARGS.outdir / 'xing_data_main_figure_v2.pdf')
 
 
 def figure_main_reduced(match_axes_size_to: str = "d"):
@@ -1457,7 +1129,7 @@ def figure_main_reduced(match_axes_size_to: str = "d"):
             reference_extent.width, reference_extent.height,
         )
         ax.set_position(mpl.transforms.TransformedBbox(new_extent, ax.figure.transSubfigure.inverted()))
-    save(fig, 'xing_data_main_figure_reduced.pdf')
+    save_figure(fig, ARGS.outdir / 'xing_data_main_figure_reduced.pdf')
 
 
 # ======================================================================================================

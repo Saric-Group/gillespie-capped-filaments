@@ -16,46 +16,35 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
     python notebooks/plot_sifig_normalised_fluorescence.py --dataset SlmAWTPlusDNA --export-csv
     python notebooks/plot_sifig_normalised_fluorescence.py --no-prettyfig           # plain matplotlib, no LaTeX
 """
-import argparse
-import json
 import sys
 from pathlib import Path
 
-NOTEBOOK_DIR = Path(__file__).resolve().parent
-EXPERIMENTAL_DATA = NOTEBOOK_DIR / "experimental_data"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
 
-# prettyfig has to be loaded before matplotlib.pyplot is imported
-_parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+# the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
+_parser = script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "main_figures")
 _parser.add_argument("--dataset", default="FtsZ_L272E", help="sub-directory of experimental_data (default: FtsZ_L272E)")
-_parser.add_argument("--outdir", type=Path, default=NOTEBOOK_DIR / "main_figures", help="output directory")
 _parser.add_argument("--export-csv", action="store_true", help="write fluorescence_decrease_<dataset>_fitted.csv")
-_parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
-_parser.add_argument("--font", default="Arial", help="font passed to prettyfig (default: Arial)")
-ARGS = _parser.parse_args()
-
-if not ARGS.no_prettyfig:
-    sys.path.insert(0, str(NOTEBOOK_DIR))
-    from prettyfig import load_pretty_figure_setup
-    load_pretty_figure_setup(font=ARGS.font)
+ARGS = parse_script_args(_parser)
 
 import numpy as np
-import matplotlib as mpl
-if ARGS.no_prettyfig:
-    mpl.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 import pandas as pd
 from scipy.optimize import curve_fit
 
+from plotting_utils import (
+    EXPERIMENTAL_DATA_DIR, FTSZ_CONCENTRATION, SI_LAYOUT, save_figure,
+    load_fluorescence_traces, gompertz_function, replicate_columns,
+)
+
 # ======================================================================================================
 # Figure setup (as in analyse_fluorescence.ipynb)
 # ======================================================================================================
-fontsize = 10
-page_width = 8.26  # inches, 21 cm, A4
-linewidth = 2
-plt.rcParams.update({'font.size': fontsize})
-
-ftsz_concentration = 1.25  # muM FtsZ in the experiments
+fontsize = SI_LAYOUT.apply().fontsize
+page_width = SI_LAYOUT.page_width
+linewidth = SI_LAYOUT.linewidth
 
 # post fit windows, relative to the regulator addition (event) time
 fit_post_wait_time = 120  # s before fit
@@ -66,41 +55,6 @@ min_post_duration = 600  # s window for looking for minimum
 trace_width = linewidth*2
 target_alpha = 0.2
 fit_alpha = 0.95
-
-
-def gompertz_function(x, limit, mult, scale):
-    return limit + mult * np.exp(-np.exp(-x / scale))
-
-
-def replicate_columns(df: pd.DataFrame) -> list[str]:
-    return [column for column in df.columns if column != "time_sec"]
-
-
-def load_traces(data_dir: Path):
-    """analyse_fluorescence.ipynb cell 4: one row per concentration with its trace DataFrame."""
-    fluorescence_files = sorted(data_dir.glob("fluorescence_vs_time_*.csv"))
-    if not fluorescence_files:
-        raise FileNotFoundError(f"No fluorescence CSV files found in {data_dir}")
-
-    # translation table for the concentration values based on the file names
-    concentrations = ftsz_concentration * 2. ** (-np.arange(len(fluorescence_files)))
-    concentration_dict = {str(np.round(c*1000).astype(int)).zfill(4): float(c) for c in concentrations}
-
-    rows = []
-    for file_path in fluorescence_files:
-        concentration = file_path.stem.replace("fluorescence_vs_time_", "")
-        df = pd.read_csv(file_path, sep=";")
-        rename_dict = {df.columns[0]: "time_sec"}
-        rename_dict.update({df.columns[ii]: f"replicate_{ii}" for ii in range(1, len(df.columns))})
-        rows.append({
-            'concentration': concentration_dict.get(concentration[:4], None) or float(concentration),
-            'path': file_path,
-            'file_name': file_path.name,
-            'conc_label': concentration,
-            'trace_df': df.rename(columns=rename_dict),
-        })
-    has_background = json.loads((data_dir / "has_background.json").read_text())
-    return pd.DataFrame(rows), has_background
 
 
 def fit_pre_addition(data_df: pd.DataFrame, has_background: dict):
@@ -275,16 +229,14 @@ def plot_fits(data_df: pd.DataFrame):
             break  # only the first replicate
 
         ax.axvline(0, color="black", linestyle="--", alpha=0.35)
-        rel_conc = np.round(ftsz_concentration / row.concentration, 0)
+        rel_conc = np.round(FTSZ_CONCENTRATION / row.concentration, 0)
         ax.set_title(f"Concentration: 1/{int(rel_conc):d} " + r"$(c_{\text{FtsZ}})$")
         ax.set_xlabel(r"time after $t_{\text{a}}$ (s)")
         ax.set_ylabel(r"$\hat{I}(t)$ (a.u.)")
         ax.legend(fontsize=8, handles=handles)
 
         path = ARGS.outdir / f"fluorescence_fit_{row.conc_label}.pdf"
-        fig.savefig(path, dpi=300, bbox_inches='tight')
-        plt.close(fig)
-        print(f"wrote {path}")
+        save_figure(fig, path)
 
 
 def export_decreases(data_df: pd.DataFrame, data_dir: Path):
@@ -310,8 +262,8 @@ def export_decreases(data_df: pd.DataFrame, data_dir: Path):
 
 def main():
     ARGS.outdir.mkdir(parents=True, exist_ok=True)
-    data_dir = EXPERIMENTAL_DATA / ARGS.dataset
-    data_df, has_background = load_traces(data_dir)
+    data_dir = EXPERIMENTAL_DATA_DIR / ARGS.dataset
+    data_df, has_background = load_fluorescence_traces(data_dir)
     fit_pre_addition(data_df, has_background)
     fit_post_addition(data_df)
     plot_fits(data_df)
