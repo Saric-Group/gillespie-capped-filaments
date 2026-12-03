@@ -1,0 +1,17 @@
+site_name: capped_filaments
+repo_url: https://github.com/FelixWodaczek/capped_filaments
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+markdown_extensions:
+  - tables
+  - toc:
+      permalink: true
+nav:
+  - Overview: index.md
+  - Pipeline: pipeline.md
+  - Interface: interface.md
+  - Model: model.md
+  - Workflow: workflow.md

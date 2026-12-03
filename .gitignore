@@ -38,3 +38,6 @@ notebooks/experimental_data/*
 
 # snakemake
 **/.snakemake/
+
+# MkDocs build output
+site/
