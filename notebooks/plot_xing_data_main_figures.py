@@ -334,8 +334,8 @@ def load_experimental_datasets() -> list[ExperimentData]:
 # ======================================================================================================
 target_directories = [
     "mf_ncappers_caprate_multitarget_cap",
-    "mf_ncappers_caprate_multitarget_capseq_highseq_new",
-    'mf_ncappers_caprate_multitarget_highseq_new',
+    "mf_ncappers_caprate_multitarget_capseq_highseq",
+    'mf_ncappers_caprate_multitarget_highseq',
     'mf_ncappers_caprate_multitarget_split',
 ]
 run_labels = ["capping", "capping + sequestering", "sequestering", "splitting"]

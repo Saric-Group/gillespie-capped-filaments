@@ -14,7 +14,7 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
     python notebooks/plot_sifig_observables.py --no-prettyfig       # plain matplotlib, no LaTeX
 
 Command line options, figure setup and data loading are shared with ``plot_xing_data_main_figures.py``.
-Data: ``experiments/mf_ncappers_caprate_multitarget_capseq_highseq_new`` (capping + sequestration, k_cap = k_on).
+Data: ``experiments/mf_ncappers_caprate_multitarget_capseq_highseq`` (capping + sequestration, k_cap = k_on).
 """
 import sys
 from pathlib import Path
@@ -37,7 +37,7 @@ settings = mf.settings
 run_labels = mf.run_labels
 
 target_label = "capping + sequestering"
-target_directory = "mf_ncappers_caprate_multitarget_capseq_highseq_new"
+target_directory = "mf_ncappers_caprate_multitarget_capseq_highseq"
 
 
 def save_png(fig, name: str):
