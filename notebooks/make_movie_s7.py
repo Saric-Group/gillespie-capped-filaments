@@ -20,21 +20,20 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from plotting_utils import NOTEBOOK_DIR, EXPERIMENTS_DIR, script_argparser, parse_script_args
+import plotting_utils as bs_putils
 
 # plain matplotlib with the Agg backend (no prettyfig), selected before matplotlib.pyplot is imported
-_parser = script_argparser(__doc__.split("\n")[0], prettyfig=False)
-_parser.add_argument("--run-dir", type=Path, default=EXPERIMENTS_DIR / "mf_visualize", help="visualisation run directory")
-_parser.add_argument("--out", type=Path, default=NOTEBOOK_DIR / "cgc_visualisation.mp4", help="output video (.mp4, or .gif without ffmpeg)")
+_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], prettyfig=False)
+_parser.add_argument("--run-dir", type=Path, default=bs_putils.Paths.EXPERIMENTS_DIR / "mf_visualize", help="visualisation run directory")
+_parser.add_argument("--out", type=Path, default=bs_putils.Paths.NOTEBOOK_DIR / "cgc_visualisation.mp4", help="output video (.mp4, or .gif without ffmpeg)")
 _parser.add_argument("--fps", type=int, default=10, help="frames per second")
-ARGS = parse_script_args(_parser)
+ARGS = bs_putils.FigureStyle.parse_script_args(_parser)
 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 
-from plotting_utils import CGCVisualiser, MONOMER_COLORS, monomer_cmap_norm
 
 # settings of the video (as in visualise_run.ipynb)
 reaction_names = {0: 'nuc', 1: 'denuc', 3: 'on', 4: 'off', 2: 'hyd'}  # reaction indices of MultiFilament (lib/gillespie_solver/multi_filament.cpp)
@@ -44,12 +43,12 @@ rate_window = 200.         # [k_on^-1] window before each frame for the bar char
 max_display_length = 40
 max_display_polymers = 40  # None shows all polymers
 
-colors = MONOMER_COLORS  # empty, GTP, GDP, capper
+colors = bs_putils.CGCVisualiser.MONOMER_COLORS  # empty, GTP, GDP, capper
 bar_color = '#555555'
 
 
 def make_movie(run_dir: Path, out_path: Path, fps: int):
-    cgc_vis = CGCVisualiser(run_dir)
+    cgc_vis = bs_putils.CGCVisualiser(run_dir)
     frame_times, frame_array = cgc_vis.load_frames()
     step_times, reactions = cgc_vis.load_steps()
     cgc_input = json.loads((cgc_vis.run_directory / 'cgc_input.json').read_text())
@@ -57,10 +56,10 @@ def make_movie(run_dir: Path, out_path: Path, fps: int):
     frames = np.arange(0, len(frame_times), frame_stride)
     if frame_max is not None:
         frames = frames[:frame_max]
-    window_times = CGCVisualiser.window_times(step_times, reactions, frame_times, rate_window, reaction_names)
-    lengths_per_frame = [CGCVisualiser.filament_lengths(frame_array[ii]) for ii in range(len(frame_array))]
+    window_times = bs_putils.CGCVisualiser.window_times(step_times, reactions, frame_times, rate_window, reaction_names)
+    lengths_per_frame = [bs_putils.CGCVisualiser.filament_lengths(frame_array[ii]) for ii in range(len(frame_array))]
 
-    cmap, norm = monomer_cmap_norm(colors)
+    cmap, norm = bs_putils.CGCVisualiser.monomer_cmap_norm(colors)
 
     # free monomers (GTP/GDP) and cappers in the reservoir, as fraction of the reservoir size
     reservoirs = np.array([cgc_input['monomer_reservoir'], cgc_input['capper_reservoir']])
@@ -165,7 +164,7 @@ def make_movie(run_dir: Path, out_path: Path, fps: int):
     # drawn over the filament image / histogram bars when blitting
     overlay_artists = [*ax_fil.spines.values(), ax_res.spines['left'], legend, textbox, len_legend]
     animated_artists = update(frames[0])
-    written = CGCVisualiser.save_animation(fig, update, frames, animated_artists, out_path, fps=fps, overlay_artists=overlay_artists)
+    written = bs_putils.CGCVisualiser.save_animation(fig, update, frames, animated_artists, out_path, fps=fps, overlay_artists=overlay_artists)
     print(f"wrote {written}")
 
 

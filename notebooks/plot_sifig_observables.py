@@ -30,7 +30,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 from matplotlib.lines import Line2D
 
-from plotting_utils import NOTEBOOK_DIR, EXPERIMENTS_DIR, save_figure, load_results_from_dir
+import plotting_utils as bs_putils
 
 page_width = mf.page_width
 fontsize = mf.fontsize
@@ -45,7 +45,7 @@ target_directory = "mf_ncappers_caprate_multitarget_capseq_highseq"
 def load_target_runs() -> pd.DataFrame:
     """Runs of the capping + sequestration mechanism with capping multiplier 1."""
     results_list: list[dict] = []
-    load_results_from_dir(EXPERIMENTS_DIR / target_directory, results_list, label=target_label)
+    bs_putils.SimulationLoaders.load_results_from_dir(bs_putils.Paths.EXPERIMENTS_DIR / target_directory, results_list, label=target_label)
     results_df = pd.DataFrame(results_list)
     results_df['finished'] = results_df['finished'].fillna(False).astype(bool)
     results_df = results_df[results_df['finished']]
@@ -140,7 +140,7 @@ def figure_recovery_estimate(target_df: pd.DataFrame):
     handles.append(Line2D([0], [0], color=settings[target_index]['color'], linestyle='-', label='in-silico FRAP', linewidth=linewidth))
     ax.legend(handles=handles, fontsize=fontsize, frameon=False, loc='upper left', columnspacing=1)
 
-    save_figure(fig, mf.ARGS.outdir / "xing_data_recovery_estimate.png")
+    bs_putils.FigureStyle.save_figure(fig, mf.ARGS.outdir / "xing_data_recovery_estimate.png")
 
 
 def figure_fluorescence_limits(target_df: pd.DataFrame):
@@ -220,12 +220,12 @@ def figure_fluorescence_limits(target_df: pd.DataFrame):
 
     ax.set_ylim(ax.get_ylim()[0], 1.15*ax.get_ylim()[1])
 
-    save_figure(fig, mf.ARGS.outdir / "xing_data_fluorescence_limits.png")
+    bs_putils.FigureStyle.save_figure(fig, mf.ARGS.outdir / "xing_data_fluorescence_limits.png")
 
 
 def main():
     mf.ARGS.outdir.mkdir(parents=True, exist_ok=True)
-    os.chdir(NOTEBOOK_DIR)
+    os.chdir(bs_putils.Paths.NOTEBOOK_DIR)
     target_df = load_target_runs()
     figure_recovery_estimate(target_df)
     figure_fluorescence_limits(target_df)

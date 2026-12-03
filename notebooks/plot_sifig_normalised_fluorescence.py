@@ -20,13 +20,13 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
+import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-_parser = script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "main_figures")
+_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures")
 _parser.add_argument("--dataset", default="FtsZ_L272E", help="sub-directory of experimental_data (default: FtsZ_L272E)")
 _parser.add_argument("--export-csv", action="store_true", help="write fluorescence_decrease_<dataset>_fitted.csv")
-ARGS = parse_script_args(_parser)
+ARGS = bs_putils.FigureStyle.parse_script_args(_parser)
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -34,17 +34,13 @@ from matplotlib.lines import Line2D
 import pandas as pd
 from scipy.optimize import curve_fit
 
-from plotting_utils import (
-    EXPERIMENTAL_DATA_DIR, FTSZ_CONCENTRATION, SI_LAYOUT, save_figure,
-    load_fluorescence_traces, gompertz_function, replicate_columns,
-)
 
 # ======================================================================================================
 # Figure setup (as in analyse_fluorescence.ipynb)
 # ======================================================================================================
-fontsize = SI_LAYOUT.apply().fontsize
-page_width = SI_LAYOUT.page_width
-linewidth = SI_LAYOUT.linewidth
+fontsize = bs_putils.SI_LAYOUT.apply().fontsize
+page_width = bs_putils.SI_LAYOUT.page_width
+linewidth = bs_putils.SI_LAYOUT.linewidth
 
 # post fit windows, relative to the regulator addition (event) time
 fit_post_wait_time = 120  # s before fit
@@ -63,7 +59,7 @@ def fit_pre_addition(data_df: pd.DataFrame, has_background: dict):
         df = row.trace_df
         time = df["time_sec"]
         event_time = None
-        for ii_col, replicate_column in enumerate(replicate_columns(df)):
+        for ii_col, replicate_column in enumerate(bs_putils.FluorescenceTraces.replicate_columns(df)):
             trace = df[replicate_column]
             window_end = max(1, len(trace) // 2)
             window_start = (time > 10).index[0]
@@ -103,7 +99,7 @@ def fit_pre_addition(data_df: pd.DataFrame, has_background: dict):
                 scale_guess = max(1.0, float((fit_time[-1] - fit_time[0]) / 10))
                 try:
                     popt, _ = curve_fit(
-                        gompertz_function, fit_time - fit_time[0], fit_trace,
+                        bs_putils.FluorescenceTraces.gompertz_function, fit_time - fit_time[0], fit_trace,
                         p0=[float(np.nanmin(fit_trace)), float(np.nanmax(fit_trace)), scale_guess],
                         bounds=([-1e6, -5e6, 1e-6], [1e6, 5.0e6, 1e6]), maxfev=20000,
                     )
@@ -134,7 +130,7 @@ def fit_post_addition(data_df: pd.DataFrame):
     for row in data_df.itertuples(index=True):
         df = row.trace_df
         time = df["time_sec"]
-        for ii_col, replicate_column in enumerate(replicate_columns(df)):
+        for ii_col, replicate_column in enumerate(bs_putils.FluorescenceTraces.replicate_columns(df)):
             trace = df[replicate_column]
             event_time = getattr(row, f"event_time_{ii_col + 1}", None)
             background_value = getattr(row, f"background_value_{ii_col + 1}", None)
@@ -165,7 +161,7 @@ def fit_post_addition(data_df: pd.DataFrame):
                 continue
             try:
                 popt, _ = curve_fit(
-                    gompertz_function, target_time, target_trace,
+                    bs_putils.FluorescenceTraces.gompertz_function, target_time, target_trace,
                     p0=[float(np.nanmin(target_trace)), 1.0, 50.0],
                     bounds=([-100.0, -500.0, 1e-6], [100.0, 500.0, 1e2]), maxfev=20000,
                 )
@@ -193,7 +189,7 @@ def plot_fits(data_df: pd.DataFrame):
         df = row.trace_df
         time = df["time_sec"]
 
-        for ii_col, replicate_column in enumerate(replicate_columns(df)):
+        for ii_col, replicate_column in enumerate(bs_putils.FluorescenceTraces.replicate_columns(df)):
             get = lambda name: getattr(row, f"{name}_{ii_col + 1}", None) if f"{name}_{ii_col + 1}" in row._fields else None
             trace = df[replicate_column]
             event_time, background_value, normalisation = get("event_time"), get("background_value"), get("normalisation")
@@ -213,9 +209,9 @@ def plot_fits(data_df: pd.DataFrame):
             post_interp_time = np.linspace(0, post_upper - post_lower)
 
             line, = ax.plot(centered_time, normalized_trace, label=replicate_column, linewidth=trace_width, alpha=target_alpha)
-            ax.plot(pre_interp_time - event_time, gompertz_function(pre_interp_time, *pre_popt) / normalisation,
+            ax.plot(pre_interp_time - event_time, bs_putils.FluorescenceTraces.gompertz_function(pre_interp_time, *pre_popt) / normalisation,
                     color=line.get_color(), linestyle="--", alpha=fit_alpha, linewidth=linewidth)
-            ax.plot(post_interp_time + fit_post_wait, gompertz_function(post_interp_time, *post_popt),
+            ax.plot(post_interp_time + fit_post_wait, bs_putils.FluorescenceTraces.gompertz_function(post_interp_time, *post_popt),
                     color=line.get_color(), linestyle="--", alpha=fit_alpha, linewidth=linewidth)
 
             # fit windows in grey
@@ -229,21 +225,21 @@ def plot_fits(data_df: pd.DataFrame):
             break  # only the first replicate
 
         ax.axvline(0, color="black", linestyle="--", alpha=0.35)
-        rel_conc = np.round(FTSZ_CONCENTRATION / row.concentration, 0)
+        rel_conc = np.round(bs_putils.FTSZ_CONCENTRATION / row.concentration, 0)
         ax.set_title(f"Concentration: 1/{int(rel_conc):d} " + r"$(c_{\text{FtsZ}})$")
         ax.set_xlabel(r"time after $t_{\text{a}}$ (s)")
         ax.set_ylabel(r"$\hat{I}(t)$ (a.u.)")
         ax.legend(fontsize=8, handles=handles)
 
         path = ARGS.outdir / f"fluorescence_fit_{row.conc_label}.pdf"
-        save_figure(fig, path)
+        bs_putils.FigureStyle.save_figure(fig, path)
 
 
 def export_decreases(data_df: pd.DataFrame, data_dir: Path):
     """analyse_fluorescence.ipynb cell 9: normalised decrease (pre_limit - post_limit) / pre_limit per replicate."""
-    n_replicates = max(len(replicate_columns(row.trace_df)) for row in data_df.itertuples())
+    n_replicates = max(len(bs_putils.FluorescenceTraces.replicate_columns(row.trace_df)) for row in data_df.itertuples())
     for row in data_df.itertuples(index=True):
-        for ii_col in range(len(replicate_columns(row.trace_df))):
+        for ii_col in range(len(bs_putils.FluorescenceTraces.replicate_columns(row.trace_df))):
             pre_limit = getattr(row, f"pre_limit_{ii_col + 1}", None)
             post_limit = getattr(row, f"post_limit_{ii_col + 1}", None)
             if pre_limit is None or post_limit is None:
@@ -262,8 +258,8 @@ def export_decreases(data_df: pd.DataFrame, data_dir: Path):
 
 def main():
     ARGS.outdir.mkdir(parents=True, exist_ok=True)
-    data_dir = EXPERIMENTAL_DATA_DIR / ARGS.dataset
-    data_df, has_background = load_fluorescence_traces(data_dir)
+    data_dir = bs_putils.Paths.EXPERIMENTAL_DATA_DIR / ARGS.dataset
+    data_df, has_background = bs_putils.FluorescenceTraces.load(data_dir)
     fit_pre_addition(data_df, has_background)
     fit_post_addition(data_df)
     plot_fits(data_df)

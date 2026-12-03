@@ -28,10 +28,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
+import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-ARGS = parse_script_args(script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "main_figures"))
+ARGS = bs_putils.FigureStyle.parse_script_args(bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures"))
 
 import numpy as np
 import matplotlib as mpl
@@ -41,27 +41,21 @@ from matplotlib.lines import Line2D
 import pandas as pd
 
 from capped_filaments.cgc_interface import CGCAnalysis
-from plotting_utils import (
-    EXPERIMENTS_DIR, FTSZ_CONCENTRATION, MAIN_LAYOUT, save_figure, log_fraction_ticks, raw_run_dir,
-    ExperimentData, load_experimental_datasets, load_results_from_dir,
-    band_alpha, main_figure_data, plot_and_record, record_axis_style, draw_panel, legend_entry, legend_handles,
-    headed_legend_columns, collapse_legend_headers,
-)
 
 
 # ======================================================================================================
 # Figure setup
 # ======================================================================================================
-fontsize = MAIN_LAYOUT.apply().fontsize
+fontsize = bs_putils.MAIN_LAYOUT.apply().fontsize
 tickfontsize = fontsize
-page_width = MAIN_LAYOUT.page_width
-linewidth = MAIN_LAYOUT.linewidth
-exp_markersize = MAIN_LAYOUT.exp_markersize
+page_width = bs_putils.MAIN_LAYOUT.page_width
+linewidth = bs_putils.MAIN_LAYOUT.linewidth
+exp_markersize = bs_putils.MAIN_LAYOUT.exp_markersize
 top_height = 2.  # inches, ~5cm
 bottom_height = 4.2  # inches, 10.16 cm
 
 regulator_label = r'$\tilde{N}_{\text{reg}}/\tilde{N}_{\text{FtsZ}}$'
-# main_figure_data and its helpers (plot_and_record, record_axis_style, draw_panel, ...) live in plotting_utils.py
+# the record of the panels and its helpers: bs_putils.MainFigureData (data, plot_and_record, record_axis_style, draw_panel, ...)
 
 
 # ======================================================================================================
@@ -150,7 +144,7 @@ def add_temporal_spreads(results_df: pd.DataFrame):
               "(run `cgc_interface calculate-temporal-spreads -d <run>` to store them).")
         for row_index in results_df.index[missing]:
             spreads = CGCAnalysis.calculate_temporal_spreads(
-                raw_run_dir(Path(results_df.at[row_index, 'dirpath'])), min_length=l_lowest
+                bs_putils.Paths.raw_run_dir(Path(results_df.at[row_index, 'dirpath'])), min_length=l_lowest
             )
             for column in SPREAD_COLUMNS:
                 results_df.at[row_index, column] = spreads.get(column, np.nan)
@@ -165,11 +159,11 @@ def add_temporal_spreads(results_df: pd.DataFrame):
 def load_simulations() -> pd.DataFrame:
     results_list: list[dict] = []
     for dir_name, label in zip(target_directories, run_labels):
-        dir_path = EXPERIMENTS_DIR / dir_name
+        dir_path = bs_putils.Paths.EXPERIMENTS_DIR / dir_name
         if not dir_path.exists():
             print(f"Warning: Directory {dir_path} does not exist. Skipping.")
             continue
-        load_results_from_dir(dir_path, results_list, label=label)
+        bs_putils.SimulationLoaders.load_results_from_dir(dir_path, results_list, label=label)
         print(f"Loaded {dir_name}")
 
     results_df = pd.DataFrame(results_list)
@@ -209,7 +203,7 @@ def figure_legend(experimental_datasets):
     fig, ax = plt.subplots(figsize=(page_width, 1.5))
     ax.legend(handles=handles, ncol=4, loc='center', frameon=False)
     ax.axis('off')
-    save_figure(fig, ARGS.outdir / 'xing_data_legend_only.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'xing_data_legend_only.pdf')
 
 
 # ======================================================================================================
@@ -217,7 +211,7 @@ def figure_legend(experimental_datasets):
 # ======================================================================================================
 def figure_b(results_df):
     fig, axes = plt.subplots(1, 2, figsize=(page_width/2.05, top_height), sharex=True)
-    main_figure_data["b"] = {}
+    bs_putils.MainFigureData.data["b"] = {}
 
     selected_df = pd.concat([
         select_mechanism(results_df, label, selector_kv_pair)
@@ -247,21 +241,21 @@ def figure_b(results_df):
             mean_polymer_count_min_length, target_df[f'std_t_count{l_lowest}'], mean_polymer_count_min_length[0]
         )
 
-        plot_and_record(
+        bs_putils.MainFigureData.plot_and_record(
             axes[0], "b", "I", plot_fractions, mean_length_min_length/mean_length_min_length[0],
             y_bot=length_bot, y_top=length_top,
             color=cur_settings['color'], linestyle=cur_settings['linestyle'], label=cur_settings['label'],
             linewidth=linewidth
         )
-        legend_entries.append(legend_entry(cur_settings['label'], cur_settings['color'], cur_settings['linestyle']))
-        plot_and_record(
+        legend_entries.append(bs_putils.Legends.entry(cur_settings['label'], cur_settings['color'], cur_settings['linestyle']))
+        bs_putils.MainFigureData.plot_and_record(
             axes[1], "b", "II", plot_fractions, mean_polymer_count_min_length/mean_polymer_count_min_length[0],
             y_bot=count_bot, y_top=count_top,
             color=cur_settings['color'], linestyle=cur_settings['linestyle'], label=cur_settings['label'],
             linewidth=linewidth
         )
 
-    xticks, xticklabels = log_fraction_ticks(zero_xpos)
+    xticks, xticklabels = bs_putils.FigureStyle.log_fraction_ticks(zero_xpos)
     for ax in axes:
         ax.set_xscale('log')
         ax.tick_params(axis='x', which='minor', bottom=False, top=False, labelbottom=False, labelsize=fontsize)
@@ -278,11 +272,11 @@ def figure_b(results_df):
         "entries": legend_entries,
         "kwargs": dict(fontsize=fontsize, frameon=False, loc='upper right', labelspacing=0.2, handlelength=1),
     }
-    axes[0].legend(handles=legend_handles(b_legend["entries"]), **b_legend["kwargs"])
+    axes[0].legend(handles=bs_putils.Legends.handles(b_legend["entries"]), **b_legend["kwargs"])
 
-    record_axis_style("b", "I", axes[0], legend=b_legend)
-    record_axis_style("b", "II", axes[1])
-    save_figure(fig, ARGS.outdir / 'xing_data_mechanisms_lengths_fnumbers.pdf')
+    bs_putils.MainFigureData.record_axis_style("b", "I", axes[0], legend=b_legend)
+    bs_putils.MainFigureData.record_axis_style("b", "II", axes[1])
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'xing_data_mechanisms_lengths_fnumbers.pdf')
 
 
 # ======================================================================================================
@@ -294,8 +288,8 @@ def figure_d(results_df, experimental_datasets):
     target_experiment_data = experimental_datasets[2]  # as in the notebook (currently SlmA wt + DNA)
     exp_color = target_experiment_data.plot_params.get('color', None)
 
-    plot_rel_recovery_conc = target_experiment_data.recovery_data.concentrations/FTSZ_CONCENTRATION
-    plot_rel_fluorescence_conc = target_experiment_data.fluorescence_data.concentrations/FTSZ_CONCENTRATION
+    plot_rel_recovery_conc = target_experiment_data.recovery_data.concentrations/bs_putils.FTSZ_CONCENTRATION
+    plot_rel_fluorescence_conc = target_experiment_data.fluorescence_data.concentrations/bs_putils.FTSZ_CONCENTRATION
     zero_xpos = min(np.min(conc[conc > 0]) for conc in [plot_rel_recovery_conc, plot_rel_fluorescence_conc]) / 2
     plot_rel_recovery_conc[0] = zero_xpos
     plot_rel_fluorescence_conc[0] = zero_xpos
@@ -308,12 +302,12 @@ def figure_d(results_df, experimental_datasets):
     ):
         ax.fill_between(
             conc,
-            ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
-            ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
+            bs_putils.ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
+            bs_putils.ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
             linestyle='None', label=target_experiment_data.label, color=exp_color, alpha=0.25
         )
         ax.plot(
-            conc, ExperimentData.normalise(mean_values, mean_values, subtract_min=False),
+            conc, bs_putils.ExperimentData.normalise(mean_values, mean_values, subtract_min=False),
             marker='o', markersize=exp_markersize, label=target_experiment_data.label, color=exp_color,
             alpha=1., linewidth=linewidth
         )
@@ -323,7 +317,7 @@ def figure_d(results_df, experimental_datasets):
     axes[1].set_ylim((-0.2, 1.2))
     axes[0].set_ylim((-0.25, 1.3))
 
-    recovery_experiment_upper = np.log2(np.max(target_experiment_data.recovery_data.concentrations/FTSZ_CONCENTRATION))
+    recovery_experiment_upper = np.log2(np.max(target_experiment_data.recovery_data.concentrations/bs_putils.FTSZ_CONCENTRATION))
     for ii, (label, selector_kv_pair) in enumerate(zip(run_labels, selectors)):
         cur_settings = settings[ii]
         target_df = select_mechanism(results_df, label, selector_kv_pair)
@@ -345,9 +339,9 @@ def figure_d(results_df, experimental_datasets):
         normalized_fluorescence = mean_fluorescence / mean_fluorescence[0]
 
         axes[1].fill_between(plot_fractions, *band(recovery_estimate, target_df['std_t_inv_addition_rate'], recovery_norm),
-                             color=cur_settings['color'], alpha=band_alpha, linewidth=0)
+                             color=cur_settings['color'], alpha=bs_putils.MainFigureData.band_alpha, linewidth=0)
         axes[0].fill_between(plot_fractions, *band(mean_fluorescence, target_df['std_t_fluorescence'], mean_fluorescence[0]),
-                             color=cur_settings['color'], alpha=band_alpha, linewidth=0)
+                             color=cur_settings['color'], alpha=bs_putils.MainFigureData.band_alpha, linewidth=0)
         axes[1].plot(plot_fractions, relative_recovery_estimate, color=cur_settings['color'],
                      linestyle=cur_settings['linestyle'], linewidth=linewidth)
         axes[0].plot(plot_fractions, normalized_fluorescence, color=cur_settings['color'],
@@ -359,7 +353,7 @@ def figure_d(results_df, experimental_datasets):
 
     for ax in axes:
         ax.tick_params(axis='x', which='minor', bottom=False, top=False, labelbottom=False, labelsize=fontsize)
-    xticks, xticklabels = log_fraction_ticks(zero_xpos)
+    xticks, xticklabels = bs_putils.FigureStyle.log_fraction_ticks(zero_xpos)
     axes[0].set_xticks(xticks[::2], labels=xticklabels[::2])
     axes[1].set_xticks(xticks, labels=xticklabels)
 
@@ -369,7 +363,7 @@ def figure_d(results_df, experimental_datasets):
         ax.set_ylim(ylim)
     axes[0].set_xlim((zero_xpos, axes[0].get_xlim()[1]))
     axes[1].set_xlim((zero_xpos, 2**recovery_experiment_upper))
-    save_figure(fig, ARGS.outdir / 'xing_data_mechanisms.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'xing_data_mechanisms.pdf')
 
 
 # ======================================================================================================
@@ -384,8 +378,8 @@ def figure_d_v2(results_df, experimental_datasets):
     fluorescence_data = v2_experiment.fluorescence_data
     recovery_data = v2_experiment.recovery_data
 
-    exp_fluorescence_conc = fluorescence_data.concentrations / FTSZ_CONCENTRATION
-    exp_recovery_conc = recovery_data.concentrations / FTSZ_CONCENTRATION
+    exp_fluorescence_conc = fluorescence_data.concentrations / bs_putils.FTSZ_CONCENTRATION
+    exp_recovery_conc = recovery_data.concentrations / bs_putils.FTSZ_CONCENTRATION
     zero_xpos = min(np.min(conc[conc > 0]) for conc in [exp_recovery_conc, exp_fluorescence_conc]) / 2
     exp_fluorescence_conc[exp_fluorescence_conc == 0] = zero_xpos
     exp_recovery_conc[exp_recovery_conc == 0] = zero_xpos
@@ -400,25 +394,25 @@ def figure_d_v2(results_df, experimental_datasets):
     fluorescence_axes = [ax_top] + list(axes_bottom.flat)
     recovery_axes = [ax.twinx() for ax in fluorescence_axes]
     d_axis_keys = ["I", "II", "III", "IV", "V"]  # top, then the 2 x 2 grid row by row; twins are "<key>_twin"
-    main_figure_data["d"] = {}
+    bs_putils.MainFigureData.data["d"] = {}
 
     def _exp_band(values, mean_values):
         return (
-            ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
-            ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
+            bs_putils.ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
+            bs_putils.ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
         )
 
     band_bot, band_top = _exp_band(fluorescence_data.intensities, fluorescence_data.mean_intensity)
-    plot_and_record(
+    bs_putils.MainFigureData.plot_and_record(
         ax_top, "d", "I", exp_fluorescence_conc,
-        ExperimentData.normalise(fluorescence_data.mean_intensity, fluorescence_data.mean_intensity, subtract_min=False),
+        bs_putils.ExperimentData.normalise(fluorescence_data.mean_intensity, fluorescence_data.mean_intensity, subtract_min=False),
         y_bot=band_bot, y_top=band_top,
         marker='o', markersize=exp_markersize, color=fluorescence_color, linewidth=linewidth
     )
     band_bot, band_top = _exp_band(recovery_data.recovery_times, recovery_data.mean_recovery_times)
-    plot_and_record(
+    bs_putils.MainFigureData.plot_and_record(
         recovery_axes[0], "d", "I_twin", exp_recovery_conc,
-        ExperimentData.normalise(recovery_data.mean_recovery_times, recovery_data.mean_recovery_times, subtract_min=False),
+        bs_putils.ExperimentData.normalise(recovery_data.mean_recovery_times, recovery_data.mean_recovery_times, subtract_min=False),
         y_bot=band_bot, y_top=band_top,
         marker='o', markersize=exp_markersize, color=recovery_color, linewidth=linewidth
     )
@@ -451,12 +445,12 @@ def figure_d_v2(results_df, experimental_datasets):
         rel_recovery = recovery_estimate / recovery_norm
         recovery_bot, recovery_top = band(recovery_estimate, target_df['std_t_inv_addition_rate'], recovery_norm)
 
-        plot_and_record(
+        bs_putils.MainFigureData.plot_and_record(
             ax, "d", ax_key, plot_fractions, rel_fluorescence,
             y_bot=fluorescence_bot, y_top=fluorescence_top,
             color=fluorescence_color, linestyle=cur_settings['linestyle'], linewidth=linewidth
         )
-        plot_and_record(
+        bs_putils.MainFigureData.plot_and_record(
             rec_ax, "d", f"{ax_key}_twin", plot_fractions[in_recovery_range], rel_recovery[in_recovery_range],
             y_bot=recovery_bot[in_recovery_range], y_top=recovery_top[in_recovery_range],
             color=recovery_color, linestyle=cur_settings['linestyle'], linewidth=linewidth
@@ -486,7 +480,7 @@ def figure_d_v2(results_df, experimental_datasets):
     for rec_ax in recovery_axes[1:][0::2]:  # left column of the 2 x 2 grid
         rec_ax.tick_params(axis='y', labelright=False)
 
-    xticks, xticklabels = log_fraction_ticks(zero_xpos)
+    xticks, xticklabels = bs_putils.FigureStyle.log_fraction_ticks(zero_xpos)
     xticks[0] = zero_xpos  # put the "0" label exactly on the zero-regulator data point
     ax_top.set_xticks(xticks[::2], labels=xticklabels[::2], fontsize=tickfontsize)
     for bax in axes_bottom[1, :]:
@@ -507,15 +501,15 @@ def figure_d_v2(results_df, experimental_datasets):
 
     d_spans = [dict(xmin=zero_xpos, xmax=recovery_xmax, color='#00000016')] if show_recovery_range else []
     for ax_key, ax, rec_ax in zip(d_axis_keys, fluorescence_axes, recovery_axes):
-        record_axis_style("d", ax_key, ax, spans=d_spans, title_pad=None if ax is ax_top else 2)
-        record_axis_style("d", f"{ax_key}_twin", rec_ax, twin_of=ax_key)
-    main_figure_data["d"]["figure"] = dict(
+        bs_putils.MainFigureData.record_axis_style("d", ax_key, ax, spans=d_spans, title_pad=None if ax is ax_top else 2)
+        bs_putils.MainFigureData.record_axis_style("d", f"{ax_key}_twin", rec_ax, twin_of=ax_key)
+    bs_putils.MainFigureData.data["d"]["figure"] = dict(
         height_ratios=d_height_ratios,
         ylabel_left=(d_ylabel_left, fluorescence_color),
         ylabel_right=(d_ylabel_right, recovery_color),
         bottom_xlabel=regulator_label,
     )
-    save_figure(fig, ARGS.outdir / 'xing_data_mechanisms_v2.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'xing_data_mechanisms_v2.pdf')
 
 
 # ======================================================================================================
@@ -523,7 +517,7 @@ def figure_d_v2(results_df, experimental_datasets):
 # ======================================================================================================
 def figure_c(results_df):
     fig, ax = plt.subplots(1, 1, figsize=(page_width/3.05*2, bottom_height/5.01*2))
-    main_figure_data["c"] = {}
+    bs_putils.MainFigureData.data["c"] = {}
 
     target_label = "capping + sequestering"
     target_index = run_labels.index(target_label)
@@ -547,21 +541,21 @@ def figure_c(results_df):
     order = np.argsort(plot_fractions)
     linestyle = settings[target_index]['linestyle']
     seq_fraction = mean_sequestrated[1:] / capper_reservoir[1:]
-    plot_and_record(
+    bs_putils.MainFigureData.plot_and_record(
         ax, "c", "I", plot_fractions[order][1:], seq_fraction,
         y_bot=seq_fraction - std_sequestrated[1:] / capper_reservoir[1:],
         y_top=seq_fraction + std_sequestrated[1:] / capper_reservoir[1:],
         color="#363457", linestyle=linestyle, linewidth=linewidth, label='seq.'
     )
     capped_fraction = mean_actually_capped[order][1:] / capper_reservoir[1:]
-    plot_and_record(
+    bs_putils.MainFigureData.plot_and_record(
         ax, "c", "I", plot_fractions[order][1:], capped_fraction,
         y_bot=capped_fraction - std_capped[order][1:] / capper_reservoir[1:],
         y_top=capped_fraction + std_capped[order][1:] / capper_reservoir[1:],
         color="#725B28", linestyle=linestyle, linewidth=linewidth, label='cap.'
     )
     free_fraction = 1 - ((mean_actually_capped[order][1:] + mean_sequestrated[order][1:]) / capper_reservoir[1:])
-    plot_and_record(
+    bs_putils.MainFigureData.plot_and_record(
         ax, "c", "I", plot_fractions[order][1:], free_fraction,
         y_bot=free_fraction - std_free[order][1:] / capper_reservoir[1:],
         y_top=free_fraction + std_free[order][1:] / capper_reservoir[1:],
@@ -572,7 +566,7 @@ def figure_c(results_df):
     ax.set_ylabel(r"fraction of $\tilde{N}_{\text{reg}}$")
     ax.set_xscale('log')
     ax.tick_params(axis='x', which='minor', bottom=False, top=False, labelbottom=False, labelsize=fontsize)
-    xticks, xticklabels = log_fraction_ticks(zero_xpos)
+    xticks, xticklabels = bs_putils.FigureStyle.log_fraction_ticks(zero_xpos)
     ax.set_xticks(xticks[::2], labels=xticklabels[::2], fontsize=fontsize)
 
     ax.set_ylim((0, 1))
@@ -581,15 +575,15 @@ def figure_c(results_df):
     ax.set_xlim(xlims)
 
     c_legend_entries = [
-        legend_entry('cap.', "#725B28"),
-        legend_entry('seq.', "#363457"),
-        legend_entry('free', "#DDBE58"),
+        bs_putils.Legends.entry('cap.', "#725B28"),
+        bs_putils.Legends.entry('seq.', "#363457"),
+        bs_putils.Legends.entry('free', "#DDBE58"),
     ]
     c_legend = {"entries": c_legend_entries, "kwargs": dict(fontsize=fontsize, frameon=False, ncols=2)}
-    ax.legend(handles=legend_handles(c_legend["entries"]), **c_legend["kwargs"])
-    record_axis_style("c", "I", ax, legend=c_legend)
+    ax.legend(handles=bs_putils.Legends.handles(c_legend["entries"]), **c_legend["kwargs"])
+    bs_putils.MainFigureData.record_axis_style("c", "I", ax, legend=c_legend)
     fig.tight_layout()
-    save_figure(fig, ARGS.outdir / "xing_data_system_fraction.pdf")
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / "xing_data_system_fraction.pdf")
 
 
 # ======================================================================================================
@@ -600,8 +594,8 @@ def figure_e(results_df, experimental_datasets):
 
     zero_xpos = 1.
     for data in experimental_datasets:
-        for conc in (data.recovery_data.concentrations / FTSZ_CONCENTRATION,
-                     data.fluorescence_data.concentrations / FTSZ_CONCENTRATION):
+        for conc in (data.recovery_data.concentrations / bs_putils.FTSZ_CONCENTRATION,
+                     data.fluorescence_data.concentrations / bs_putils.FTSZ_CONCENTRATION):
             zero_xpos = min(zero_xpos, np.min(conc[conc > 0]) / 2)
 
     for data in experimental_datasets:
@@ -614,16 +608,16 @@ def figure_e(results_df, experimental_datasets):
             (axes[0], data.fluorescence_data.concentrations, data.fluorescence_data.intensities,
              data.fluorescence_data.mean_intensity),
         ):
-            plot_conc = conc / FTSZ_CONCENTRATION
+            plot_conc = conc / bs_putils.FTSZ_CONCENTRATION
             plot_conc[0] = zero_xpos
             ax.fill_between(
                 plot_conc,
-                ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
-                ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
+                bs_putils.ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
+                bs_putils.ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
                 linestyle='None', label=data.label, color=color, alpha=0.25
             )
             ax.plot(
-                plot_conc, ExperimentData.normalise(mean_values, mean_values, subtract_min=False),
+                plot_conc, bs_putils.ExperimentData.normalise(mean_values, mean_values, subtract_min=False),
                 marker='o', label=data.label, color=color, alpha=1, linewidth=linewidth, markersize=exp_markersize
             )
 
@@ -657,7 +651,7 @@ def figure_e(results_df, experimental_datasets):
 
     # the notebook uses the last experimental dataset (SlmA wt) for the experimental ranges
     range_experiment = experimental_datasets[-1]
-    recovery_experiment_upper = np.log2(np.max(range_experiment.recovery_data.concentrations/FTSZ_CONCENTRATION))
+    recovery_experiment_upper = np.log2(np.max(range_experiment.recovery_data.concentrations/bs_putils.FTSZ_CONCENTRATION))
 
     handles = []
     for iim, multiplier in enumerate(sorted_multipliers):
@@ -683,9 +677,9 @@ def figure_e(results_df, experimental_datasets):
 
         color = cmap(norm(multiplier))
         axes[1].fill_between(plot_fractions, *band(recovery_estimate, plot_df['std_t_inv_addition_rate'], recovery_norm),
-                             color=color, alpha=band_alpha, linewidth=0)
+                             color=color, alpha=bs_putils.MainFigureData.band_alpha, linewidth=0)
         axes[0].fill_between(plot_fractions, *band(mean_fluorescence, plot_df['std_t_fluorescence'], mean_fluorescence[0]),
-                             color=color, alpha=band_alpha, linewidth=0)
+                             color=color, alpha=bs_putils.MainFigureData.band_alpha, linewidth=0)
         axes[1].plot(plot_fractions, relative_recovery_estimate, color=color,
                      linestyle=settings[target_index]['linestyle'], linewidth=linewidth)
         axes[0].plot(plot_fractions, normalized_fluorescence, color=color,
@@ -694,7 +688,7 @@ def figure_e(results_df, experimental_datasets):
 
     for ax in axes:
         ax.tick_params(axis='x', which='minor', bottom=False, top=False, labelbottom=False)
-    xticks, xticklabels = log_fraction_ticks(zero_xpos)
+    xticks, xticklabels = bs_putils.FigureStyle.log_fraction_ticks(zero_xpos)
     axes[0].set_xticks(xticks[::2], labels=xticklabels[::2])
     axes[1].set_xticks(xticks, labels=xticklabels)
 
@@ -712,7 +706,7 @@ def figure_e(results_df, experimental_datasets):
         handles=handles, fontsize=fontsize, loc='lower left',
         frameon=True, framealpha=0.6, title=r'$k_{\text{reg}} [k^0_{\text{reg}}]$', title_fontsize=fontsize
     )
-    save_figure(fig, ARGS.outdir / "xing_data_single_target_experiment_compare.pdf")
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / "xing_data_single_target_experiment_compare.pdf")
 
 
 # ======================================================================================================
@@ -755,10 +749,10 @@ def figure_e_v2(results_df, experimental_datasets):
     zero_xpos = min(
         np.min(conc[conc > 0]) / 2
         for data in experimental_datasets
-        for conc in (data.recovery_data.concentrations / FTSZ_CONCENTRATION,
-                     data.fluorescence_data.concentrations / FTSZ_CONCENTRATION)
+        for conc in (data.recovery_data.concentrations / bs_putils.FTSZ_CONCENTRATION,
+                     data.fluorescence_data.concentrations / bs_putils.FTSZ_CONCENTRATION)
     )
-    recovery_xmax = max(np.max(data.recovery_data.concentrations) for data in experimental_datasets) / FTSZ_CONCENTRATION
+    recovery_xmax = max(np.max(data.recovery_data.concentrations) for data in experimental_datasets) / bs_putils.FTSZ_CONCENTRATION
 
     fig, ax_array = plt.subplots(2, 2, figsize=(page_width/3.025*2, bottom_height/5.01*3), layout='constrained')
     axes = (ax_array[0, 0], ax_array[1, 0], ax_array[0, 1], ax_array[1, 1])
@@ -767,12 +761,12 @@ def figure_e_v2(results_df, experimental_datasets):
     ax_sim_rec.sharex(ax_exp_rec)
     intensity_axes = (ax_exp_int, ax_sim_int)
     e_axis_keys = ("I", "II", "III", "IV")  # same order as axes
-    main_figure_data["e"] = {}
+    bs_putils.MainFigureData.data["e"] = {}
 
     def _exp_band(values, mean_values):
         return (
-            ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
-            ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
+            bs_putils.ExperimentData.normalise(np.min(values, axis=1), mean_values, subtract_min=False),
+            bs_putils.ExperimentData.normalise(np.max(values, axis=1), mean_values, subtract_min=False),
         )
 
     exp_entries = []
@@ -784,15 +778,15 @@ def figure_e_v2(results_df, experimental_datasets):
             (ax_exp_rec, "III", data.recovery_data.concentrations, data.recovery_data.recovery_times,
              data.recovery_data.mean_recovery_times),
         ):
-            plot_conc = conc / FTSZ_CONCENTRATION
+            plot_conc = conc / bs_putils.FTSZ_CONCENTRATION
             plot_conc[plot_conc == 0] = zero_xpos
             band_bot, band_top = _exp_band(values, mean_values)
-            plot_and_record(
-                ax, "e", ax_key, plot_conc, ExperimentData.normalise(mean_values, mean_values, subtract_min=False),
+            bs_putils.MainFigureData.plot_and_record(
+                ax, "e", ax_key, plot_conc, bs_putils.ExperimentData.normalise(mean_values, mean_values, subtract_min=False),
                 y_bot=band_bot, y_top=band_top,
                 marker='o', markersize=exp_markersize, color=color, linewidth=linewidth, label=data.label
             )
-        exp_entries.append(legend_entry(data.label, color, marker='o', markersize=exp_markersize, linewidth=linewidth))
+        exp_entries.append(bs_putils.Legends.entry(data.label, color, marker='o', markersize=exp_markersize, linewidth=linewidth))
 
     sorted_multipliers = np.sort(scan_df['capping_multiplier'].dropna().unique())
     cmap, norm = multiplier_colormap(sorted_multipliers)
@@ -821,17 +815,17 @@ def figure_e_v2(results_df, experimental_datasets):
         rel_recovery = recovery_estimate / recovery_norm
         recovery_bot, recovery_top = band(recovery_estimate, plot_df['std_t_inv_addition_rate'], recovery_norm)
 
-        plot_and_record(
+        bs_putils.MainFigureData.plot_and_record(
             ax_sim_int, "e", "II", plot_fractions, rel_fluorescence,
             y_bot=fluorescence_bot, y_top=fluorescence_top,
             color=color, linestyle=e_v2_settings['linestyle'], linewidth=linewidth, label=f"{multiplier:g}"
         )
-        plot_and_record(
+        bs_putils.MainFigureData.plot_and_record(
             ax_sim_rec, "e", "IV", plot_fractions[in_recovery_range], rel_recovery[in_recovery_range],
             y_bot=recovery_bot[in_recovery_range], y_top=recovery_top[in_recovery_range],
             color=color, linestyle=e_v2_settings['linestyle'], linewidth=linewidth, label=f"{multiplier:g}"
         )
-        sim_entries.append(legend_entry(f"{multiplier:g}", mpl.colors.to_hex(color), linewidth=linewidth))
+        sim_entries.append(bs_putils.Legends.entry(f"{multiplier:g}", mpl.colors.to_hex(color), linewidth=linewidth))
 
     for ax in axes:
         ax.set_xscale('log')
@@ -839,7 +833,7 @@ def figure_e_v2(results_df, experimental_datasets):
         ax.tick_params(labelsize=fontsize)
         ax.axvspan(zero_xpos, recovery_xmax, color='#00000016', linewidth=0, zorder=0)
 
-    xticks, xticklabels = log_fraction_ticks(zero_xpos)
+    xticks, xticklabels = bs_putils.FigureStyle.log_fraction_ticks(zero_xpos)
     xticks[0] = zero_xpos
 
     int_xmax = max(ax.get_xlim()[1] for ax in intensity_axes)
@@ -864,10 +858,10 @@ def figure_e_v2(results_df, experimental_datasets):
     )
     legend_columns = [('Experiments', exp_entries), (r'$k_{\text{cap}}$ $(k_{\text{on}})$', sim_entries)]
     legend = fig.legend(
-        handles=legend_handles(headed_legend_columns(legend_columns)),
+        handles=bs_putils.Legends.handles(bs_putils.Legends.headed_columns(legend_columns)),
         loc='outside lower left', ncols=2, **legend_kwargs
     )
-    collapse_legend_headers(legend)
+    bs_putils.Legends.collapse_headers(legend)
 
     # one y-label per column: blank per-axes labels reserve the space in the layout, then the real labels
     # are centred on their column and the layout is frozen
@@ -892,13 +886,13 @@ def figure_e_v2(results_df, experimental_datasets):
     # the blank per-axes y-labels only reserve space here; the combined figures use one label per column
     e_spans = [dict(xmin=zero_xpos, xmax=recovery_xmax, color='#00000016')]
     for ax, ax_key in zip(axes, e_axis_keys):
-        record_axis_style("e", ax_key, ax, ylabel='', spans=e_spans, title_pad=2)
-    main_figure_data["e"]["figure"] = dict(
+        bs_putils.MainFigureData.record_axis_style("e", ax_key, ax, ylabel='', spans=e_spans, title_pad=2)
+    bs_putils.MainFigureData.data["e"]["figure"] = dict(
         column_ylabels=[label for _, label in column_labels],
         legend_columns=legend_columns,
         legend_kwargs=legend_kwargs,
     )
-    save_figure(fig, ARGS.outdir / "xing_data_multipliers.pdf")
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / "xing_data_multipliers.pdf")
 
 
 # ======================================================================================================
@@ -906,11 +900,11 @@ def figure_e_v2(results_df, experimental_datasets):
 # ======================================================================================================
 def draw_main_panel_d(subfig_d):
     """Panel d (top: experiment, bottom: 2 x 2 mechanisms, twin recovery axes) into subfig_d."""
-    d_figure = main_figure_data["d"]["figure"]
+    d_figure = bs_putils.MainFigureData.data["d"]["figure"]
     subfig_d_top, subfig_d_bottom = subfig_d.subfigures(2, 1, height_ratios=d_figure["height_ratios"])
     d_axes = {"I": subfig_d_top.subplots()}
     d_axes.update(zip(["II", "III", "IV", "V"], subfig_d_bottom.subplots(2, 2).flat))
-    draw_panel("d", d_axes)
+    bs_putils.MainFigureData.draw_panel("d", d_axes)
     subfig_d_bottom.supxlabel(d_figure["bottom_xlabel"], fontsize=fontsize)
     label_text, label_color = d_figure["ylabel_left"]
     subfig_d.supylabel(label_text, color=label_color, fontsize=fontsize)
@@ -923,24 +917,24 @@ def draw_main_panel_d(subfig_d):
 
 
 def _draw_e_legend(subfig_e):
-    e_figure = main_figure_data["e"]["figure"]
+    e_figure = bs_putils.MainFigureData.data["e"]["figure"]
     e_legend = subfig_e.legend(
-        handles=legend_handles(headed_legend_columns(e_figure["legend_columns"])),
+        handles=bs_putils.Legends.handles(bs_putils.Legends.headed_columns(e_figure["legend_columns"])),
         loc='outside lower left', ncols=2, **e_figure["legend_kwargs"]
     )
-    collapse_legend_headers(e_legend)
+    bs_putils.Legends.collapse_headers(e_legend)
 
 
 def draw_main_panel_e(subfig_e):
     """Panel e (2 x 2: experiments / simulation, intensity / recovery) plus its legend into subfig_e."""
-    e_figure = main_figure_data["e"]["figure"]
+    e_figure = bs_putils.MainFigureData.data["e"]["figure"]
     e_axes = {}
     for column, axis_keys, column_label in zip(
         subfig_e.subfigures(1, 2), (("I", "II"), ("III", "IV")), e_figure["column_ylabels"]
     ):
         e_axes.update(zip(axis_keys, column.subplots(2, 1)))
         column.supylabel(column_label, fontsize=fontsize)
-    draw_panel("e", e_axes)
+    bs_putils.MainFigureData.draw_panel("e", e_axes)
     _draw_e_legend(subfig_e)
     return e_axes
 
@@ -954,7 +948,7 @@ def draw_main_panel_e_labelled(subfig_e, side: str = "left"):
     is used: the pgf backend ignores color='none' and would print it. Call pad_e_column_labels(fig) once the whole
     figure is assembled to move the labels clear of the tick labels.
     Returns ({axis key: ax}, [(label axes, (upper ax, lower ax)), ...])."""
-    e_figure = main_figure_data["e"]["figure"]
+    e_figure = bs_putils.MainFigureData.data["e"]["figure"]
     e_axes, column_label_axes = {}, []
     for column, axis_keys, column_label in zip(
         subfig_e.subfigures(1, 2), (("I", "II"), ("III", "IV")), e_figure["column_ylabels"]
@@ -969,7 +963,7 @@ def draw_main_panel_e_labelled(subfig_e, side: str = "left"):
         label_ax.set_ylabel(column_label, fontsize=fontsize)
         label_ax.set_zorder(-1)
         column_label_axes.append((label_ax, column_axes))
-    draw_panel("e", e_axes)
+    bs_putils.MainFigureData.draw_panel("e", e_axes)
     for ax in e_axes.values():
         if side == "right":
             ax.yaxis.tick_right()
@@ -1055,7 +1049,7 @@ def align_axes_tops(axes):
 
 
 def check_panels(*panels):
-    missing_panels = [panel for panel in panels if not main_figure_data.get(panel)]
+    missing_panels = [panel for panel in panels if not bs_putils.MainFigureData.data.get(panel)]
     if missing_panels:
         raise RuntimeError(f"main_figure_data has no data for panel(s) {missing_panels}.")
 
@@ -1069,11 +1063,11 @@ def figure_main():
     subfig_left, subfig_d = subfig_bottom.subfigures(1, 2, width_ratios=[5, 4])
     subfig_c, subfig_e = subfig_left.subfigures(2, 1, height_ratios=[2, 3])
 
-    draw_panel("b", dict(zip(["I", "II"], subfig_b.subplots(1, 2))))
-    draw_panel("c", {"I": subfig_c.subplots()})
+    bs_putils.MainFigureData.draw_panel("b", dict(zip(["I", "II"], subfig_b.subplots(1, 2))))
+    bs_putils.MainFigureData.draw_panel("c", {"I": subfig_c.subplots()})
     draw_main_panel_d(subfig_d)
     draw_main_panel_e(subfig_e)
-    save_figure(fig, ARGS.outdir / 'xing_data_main_figure.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'xing_data_main_figure.pdf')
 
 
 def figure_main_v2():
@@ -1086,9 +1080,9 @@ def figure_main_v2():
     subfig_d, subfig_e = subfig_bottom.subfigures(1, 2, width_ratios=[3, 4])
 
     b_axes = subfig_b.subplots(1, 2)
-    draw_panel("b", dict(zip(["I", "II"], b_axes)))
+    bs_putils.MainFigureData.draw_panel("b", dict(zip(["I", "II"], b_axes)))
     c_ax = subfig_c.subplots()
-    draw_panel("c", {"I": c_ax})
+    bs_putils.MainFigureData.draw_panel("c", {"I": c_ax})
     d_axes = draw_main_panel_d(subfig_d)
     e_side = "left"  # side of e's y ticks, tick labels and column labels
     e_axes, column_label_axes = draw_main_panel_e_labelled(subfig_e, side=e_side)
@@ -1097,7 +1091,7 @@ def figure_main_v2():
     fig.set_layout_engine('none')  # freeze the layout, the axes are moved by hand below
     layout_e_axes(fig, e_axes, column_label_axes, d_axes["I"], subfig_d.texts[-1])
     align_axes_tops([*b_axes, c_ax])
-    save_figure(fig, ARGS.outdir / 'xing_data_main_figure_v2.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'xing_data_main_figure_v2.pdf')
 
 
 def figure_main_reduced(match_axes_size_to: str = "d"):
@@ -1129,15 +1123,15 @@ def figure_main_reduced(match_axes_size_to: str = "d"):
             reference_extent.width, reference_extent.height,
         )
         ax.set_position(mpl.transforms.TransformedBbox(new_extent, ax.figure.transSubfigure.inverted()))
-    save_figure(fig, ARGS.outdir / 'xing_data_main_figure_reduced.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'xing_data_main_figure_reduced.pdf')
 
 
 # ======================================================================================================
 def main():
     ARGS.outdir.mkdir(parents=True, exist_ok=True)
-    os.chdir(NOTEBOOK_DIR)
+    os.chdir(bs_putils.Paths.NOTEBOOK_DIR)
 
-    experimental_datasets = load_experimental_datasets()
+    experimental_datasets = bs_putils.ExperimentLoaders.load_datasets()
     results_df = load_simulations()
 
     figure_legend(experimental_datasets)

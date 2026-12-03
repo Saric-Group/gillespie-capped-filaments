@@ -20,29 +20,25 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
+import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-ARGS = parse_script_args(script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "param_scan_outputs"))
+ARGS = bs_putils.FigureStyle.parse_script_args(bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "param_scan_outputs"))
 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 from matplotlib.lines import Line2D
 
-from plotting_utils import (
-    EXPERIMENTS_DIR, SI_LAYOUT, save_figure, load_param_scan_results, calc_lifetime_histogram,
-    load_lifetime_distribution, load_dunajova_velocities, load_dunajova_recovery_times,
-)
 
 # ======================================================================================================
 # Figure setup (as in analyse_param_scan.ipynb)
 # ======================================================================================================
-fontsize = SI_LAYOUT.apply().fontsize
-page_width = SI_LAYOUT.page_width
-linewidth = SI_LAYOUT.linewidth
+fontsize = bs_putils.SI_LAYOUT.apply().fontsize
+page_width = bs_putils.SI_LAYOUT.page_width
+linewidth = bs_putils.SI_LAYOUT.linewidth
 
-experiment_path = EXPERIMENTS_DIR / "mf_pmfrac_onrate_meashyds_sonuc_setoff"
+experiment_path = bs_putils.Paths.EXPERIMENTS_DIR / "mf_pmfrac_onrate_meashyds_sonuc_setoff"
 varied_params = ['poly_mono_fraction', 'addition_rate']
 
 xaxis_param = 'poly_mono_fraction'
@@ -55,14 +51,14 @@ cmap = plt.cm.viridis
 
 
 def load_simulations():
-    return load_param_scan_results(experiment_path, sort_by=varied_params)
+    return bs_putils.SimulationLoaders.load_param_scan_results(experiment_path, sort_by=varied_params)
 
 
 def load_experimental_data():
-    lifetime_bin_centers, probabilities, target_bins = load_lifetime_distribution(drop_zero_bins=True)
+    lifetime_bin_centers, probabilities, target_bins = bs_putils.ExperimentLoaders.load_lifetime_distribution(drop_zero_bins=True)
     target_bin_centers = 0.5 * (target_bins[1:] + target_bins[:-1])
     probabilities /= np.trapezoid(probabilities, target_bin_centers)
-    return probabilities, target_bins, target_bin_centers, load_dunajova_velocities(), load_dunajova_recovery_times()
+    return probabilities, target_bins, target_bin_centers, bs_putils.ExperimentLoaders.load_dunajova_velocities(), bs_putils.ExperimentLoaders.load_dunajova_recovery_times()
 
 
 def figures_lifetimes(results_df, norm, probabilities, target_bins, target_bin_centers):
@@ -77,7 +73,7 @@ def figures_lifetimes(results_df, norm, probabilities, target_bins, target_bin_c
         ax.plot(target_bin_centers, probabilities, 'g--', linewidth=linewidth, label='experimental')
 
         for _, row in subset_df.iterrows():
-            density, _, _ = calc_lifetime_histogram(Path(row['dirpath']), target_bins)
+            density, _, _ = bs_putils.SimulationLoaders.calc_lifetime_histogram(Path(row['dirpath']), target_bins)
             if density is None:
                 continue
             ax.plot(target_bin_centers, density, color=cmap(norm(row[color_param])), linewidth=linewidth)
@@ -94,7 +90,7 @@ def figures_lifetimes(results_df, norm, probabilities, target_bins, target_bin_c
         ], fontsize=fontsize, loc='best', frameon=False)
 
         path = ARGS.outdir / f"lifetime_hist_{xaxis_value:.3g}_{plot_value:.3g}.pdf"
-        save_figure(fig, path, bbox_inches=None)
+        bs_putils.FigureStyle.save_figure(fig, path, bbox_inches=None)
 
 
 def figures_velocity(results_df, norm, velocities_df):
@@ -127,7 +123,7 @@ def figures_velocity(results_df, norm, velocities_df):
         fig.colorbar(sm, ax=ax, label=color_label, pad=0.01)
 
         path = ARGS.outdir / f"param_scan_velocity_{plot_param}_{plot_value}.pdf"
-        save_figure(fig, path)
+        bs_putils.FigureStyle.save_figure(fig, path)
 
 
 def figures_recovery_times(results_df, norm, recovery_times_df):
@@ -162,7 +158,7 @@ def figures_recovery_times(results_df, norm, recovery_times_df):
         fig.colorbar(sm, ax=ax, label=color_label, pad=0.01)
 
         path = ARGS.outdir / f"param_scan_recovery_times_{plot_param}_{plot_value}.pdf"
-        save_figure(fig, path)
+        bs_putils.FigureStyle.save_figure(fig, path)
 
 
 def main():

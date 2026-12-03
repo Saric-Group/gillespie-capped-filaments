@@ -26,14 +26,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from plotting_utils import NOTEBOOK_DIR, script_argparser, parse_script_args
+import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-_parser = script_argparser(__doc__.split("\n")[0], outdir=NOTEBOOK_DIR / "main_figures")
-_parser.add_argument("--run-dir", type=Path, default=NOTEBOOK_DIR / "cgc_optimizer_run",
+_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures")
+_parser.add_argument("--run-dir", type=Path, default=bs_putils.Paths.NOTEBOOK_DIR / "cgc_optimizer_run",
                      help="working directory of the simulation with the optimal parameters")
 _parser.add_argument("--rerun", action="store_true", help="simulate again even if --run-dir holds a matching run")
-ARGS = parse_script_args(_parser)
+ARGS = bs_putils.FigureStyle.parse_script_args(_parser)
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -46,22 +46,21 @@ from sklearn.preprocessing import StandardScaler
 
 from capped_filaments.cgc_interface import MultiFilamentParameters, CGCAnalysis
 from capped_filaments.optimize import MultiTargetOptimizer
-from plotting_utils import EXPERIMENTS_DIR, SI_LAYOUT, save_figure, load_lifetime_distribution
 
 # ======================================================================================================
 # Figure setup (as in optimise_params.ipynb)
 # ======================================================================================================
-fontsize = SI_LAYOUT.apply().fontsize
-page_width = SI_LAYOUT.page_width
-linewidth = SI_LAYOUT.linewidth
+fontsize = bs_putils.SI_LAYOUT.apply().fontsize
+page_width = bs_putils.SI_LAYOUT.page_width
+linewidth = bs_putils.SI_LAYOUT.linewidth
 
-optimisation_dir = EXPERIMENTS_DIR / 'optimise_mf_experimental_multitarget'
+optimisation_dir = bs_putils.Paths.EXPERIMENTS_DIR / 'optimise_mf_experimental_multitarget'
 optimised_params = ['hydrolysis_rate', 'dissociation_rate', 'addition_rate', 'poly_mono_fraction']
 
 
 def load_experimental_lifetimes():
     """optimise_params.ipynb "Experimental Data": monomer lifetime distribution on its bins."""
-    lifetime_bin_centers, probabilities, lifetime_bins = load_lifetime_distribution()
+    lifetime_bin_centers, probabilities, lifetime_bins = bs_putils.ExperimentLoaders.load_lifetime_distribution()
     probabilities /= np.trapezoid(probabilities, lifetime_bin_centers)
     target_bins = lifetime_bins
     target_bin_centers = 0.5 * (target_bins[1:] + target_bins[:-1])
@@ -196,7 +195,7 @@ def figure_a(cgc_optimizer, result, target_bin_centers, interp_target):
         Line2D([], [], linestyle='none', label=fr"$\tau^{{\text{{exp}}}}_{{1/2}}$: {cgc_optimizer.frap_params.target_half_recovery_time:.2f}, $\tau^{{\text{{sim}}}}_{{1/2}}$: {half_recovery_time:.2f}"),
     ]
     ax.legend(handles=handles + speed_handles, frameon=False, ncol=1)
-    save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget.pdf')
 
 
 def figure_b(cgc_optimizer):
@@ -215,7 +214,7 @@ def figure_b(cgc_optimizer):
     axes[1].set_xlabel(r'$L_{\text{fil}}$ (FtsZ)')
     axes[0].set_xlim((30, 120))
     axes[1].set_xlim((-10, 200))
-    save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget_distributions.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget_distributions.pdf')
 
 
 def figure_c(optimal: dict):
@@ -255,7 +254,7 @@ def figure_c(optimal: dict):
         ax.tick_params(axis='both', which='major', bottom=False, top=False, left=False, right=False, labelbottom=False, labelleft=False)
         ax.set_title(labels[i], fontsize=fontsize)
 
-    save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget_pca.pdf')
+    bs_putils.FigureStyle.save_figure(fig, ARGS.outdir / 'optimise_params_experimental_multitarget_pca.pdf')
     print(f"PC1 loadings: {dict(zip(optimised_params, pca.components_[0]))}")
     print(f"PC2 loadings: {dict(zip(optimised_params, pca.components_[1]))}")
 

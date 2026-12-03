@@ -1,26 +1,28 @@
-"""Helpers shared by the paper plotting scripts and notebooks in ``notebooks/``.
+"""Helpers shared by the paper plotting scripts and notebooks in ``notebooks/``, used as
+
+    import plotting_utils as bs_putils
 
 Import order matters for the LaTeX style: ``prettyfig.py`` switches matplotlib to the pgf backend, which has to happen
 before ``matplotlib.pyplot`` is imported. This module never imports pyplot at import time, so
 
-    from plotting_utils import activate_figure_style
-    activate_figure_style(prettyfig=True)          # or False
+    import plotting_utils as bs_putils
+    bs_putils.FigureStyle.activate(prettyfig=True)          # or False
     import matplotlib.pyplot as plt
 
-works in notebooks, and scripts do the same through ``parse_script_args`` (``--no-prettyfig`` / ``--font``).
+works in notebooks, and scripts do the same through ``bs_putils.FigureStyle.parse_script_args`` (``--no-prettyfig`` / ``--font``).
 
-Contents:
-    paths            NOTEBOOK_DIR, EXPERIMENTS_DIR, EXPERIMENTAL_DATA_DIR, NFSSYNC_EXPERIMENTS, raw_file, raw_run_dir
-    style / layout   activate_figure_style, script_argparser, parse_script_args, FigureLayout, MAIN_LAYOUT, SI_LAYOUT,
-                     FigColors, fig_colors, save_figure, log_fraction_ticks
-    experiments      FluorescenceData, RecoveryData, ExperimentData, FTSZ_CONCENTRATION, load_experimental_datasets,
-                     load_fluorescence_traces, gompertz_function, replicate_columns, load_lifetime_distribution,
-                     load_dunajova_velocities, load_dunajova_recovery_times
-    simulations      load_evaluations_with_fallback, load_results_from_dir (multitarget sweeps),
-                     load_param_scan_evaluations, load_param_scan_results, calc_lifetime_histogram
-    visualisation    CGCVisualiser, load_visualisation_frames, MONOMER_COLORS, monomer_cmap_norm
-    main_figure_data plot_and_record, record_axis_style, draw_axis, draw_panel, legend_entry, legend_handles,
-                     headed_legend_columns, collapse_legend_headers
+Contents (functions are grouped as staticmethods of a class per topic):
+    Paths              NOTEBOOK_DIR, EXPERIMENTS_DIR, EXPERIMENTAL_DATA_DIR, NFSSYNC_EXPERIMENTS, raw_file, raw_run_dir
+    FigureStyle        activate (prettyfig or plain), script_argparser, parse_script_args, save_figure, log_fraction_ticks
+    layout constants   FigureLayout, MAIN_LAYOUT, SI_LAYOUT, FigColors, fig_colors, FTSZ_CONCENTRATION
+    experiments        FluorescenceData, RecoveryData, ExperimentData (data classes);
+                       ExperimentLoaders (load_datasets, load_lifetime_distribution, load_dunajova_*),
+                       FluorescenceTraces (load, gompertz_function, replicate_columns)
+    SimulationLoaders  load_evaluations_with_fallback, load_results_from_dir (multitarget sweeps),
+                       load_param_scan_evaluations, load_param_scan_results, calc_lifetime_histogram
+    CGCVisualiser      visualisation runs: read_frames, load_frames, load_steps, MONOMER_COLORS, monomer_cmap_norm, ...
+    MainFigureData     the record of the main-figure panels (data) and plot_and_record, record_axis_style, draw_panel, ...
+    Legends            entry, handles, headed_columns, collapse_headers
 """
 import argparse
 import ctypes
@@ -35,74 +37,100 @@ import numpy as np
 import pandas as pd
 import matplotlib as mpl  # not pyplot, see the module docstring
 
+
 # ======================================================================================================
 # Paths
 # ======================================================================================================
-NOTEBOOK_DIR = Path(__file__).resolve().parent
-EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
-EXPERIMENTAL_DATA_DIR = NOTEBOOK_DIR / "experimental_data"
-# raw .bin files that are not kept locally live on this mirror (same layout as EXPERIMENTS_DIR)
-NFSSYNC_EXPERIMENTS = Path('/drives/fwodacze/home/NFSSync/capped_filaments/experiments/experiments')
+class Paths:
+    """Directories of the repository and the NFSSync mirror of the raw simulation output."""
 
+    NOTEBOOK_DIR = Path(__file__).resolve().parent
+    EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
+    EXPERIMENTAL_DATA_DIR = NOTEBOOK_DIR / "experimental_data"
+    # raw .bin files that are not kept locally live on this mirror (same layout as EXPERIMENTS_DIR)
+    NFSSYNC_EXPERIMENTS = Path('/drives/fwodacze/home/NFSSync/capped_filaments/experiments/experiments')
 
-def nfssync_mirror(run_dir: Path) -> Path:
-    """The NFSSync copy of a run directory below experiments/."""
-    return NFSSYNC_EXPERIMENTS / str(run_dir).split('experiments', 1)[-1].lstrip('/\\')
+    @staticmethod
+    def nfssync_mirror(run_dir: Path) -> Path:
+        """The NFSSync copy of a run directory below experiments/."""
+        return Paths.NFSSYNC_EXPERIMENTS / str(run_dir).split('experiments', 1)[-1].lstrip('/\\')
 
+    @staticmethod
+    def raw_file(run_dir: Path, name: str) -> Path:
+        """A raw output file of a run: the local one, or its NFSSync mirror."""
+        local = Path(run_dir) / name
+        if local.exists():
+            return local
+        return Paths.nfssync_mirror(run_dir) / name
 
-def raw_file(run_dir: Path, name: str) -> Path:
-    """A raw output file of a run: the local one, or its NFSSync mirror."""
-    local = Path(run_dir) / name
-    if local.exists():
-        return local
-    return nfssync_mirror(run_dir) / name
-
-
-def raw_run_dir(run_dir: Path) -> Path:
-    """Directory that holds the raw .bin files: the run itself, or its NFSSync mirror."""
-    run_dir = Path(run_dir)
-    if (run_dir / "gillespie_lengths.bin").exists():
-        return run_dir
-    return nfssync_mirror(run_dir)
+    @staticmethod
+    def raw_run_dir(run_dir: Path) -> Path:
+        """Directory that holds the raw .bin files: the run itself, or its NFSSync mirror."""
+        run_dir = Path(run_dir)
+        if (run_dir / "gillespie_lengths.bin").exists():
+            return run_dir
+        return Paths.nfssync_mirror(run_dir)
 
 
 # ======================================================================================================
-# Figure style: prettyfig (LaTeX/pgf) or plain matplotlib
+# Figure style and layout: prettyfig (LaTeX/pgf) or plain matplotlib
 # ======================================================================================================
-DEFAULT_FONT = "Arial"
+class FigureStyle:
+    """Activate prettyfig or plain matplotlib (before pyplot is imported), shared script options, saving and ticks."""
 
+    DEFAULT_FONT = "Arial"
 
-def activate_figure_style(prettyfig: bool, font: str = DEFAULT_FONT, headless: bool = False):
-    """Call before importing matplotlib.pyplot.
-    prettyfig=True loads the LaTeX/pgf set-up of prettyfig.py; otherwise matplotlib keeps its defaults, and with
-    headless=True (scripts) the non-interactive Agg backend is selected."""
-    if prettyfig:
-        if str(NOTEBOOK_DIR) not in sys.path:
-            sys.path.insert(0, str(NOTEBOOK_DIR))
-        from prettyfig import load_pretty_figure_setup
-        load_pretty_figure_setup(font=font)
-    elif headless:
-        mpl.use("Agg")
+    @staticmethod
+    def activate(prettyfig: bool, font: str = DEFAULT_FONT, headless: bool = False):  # class-body name at definition time
+        """Call before importing matplotlib.pyplot.
+        prettyfig=True loads the LaTeX/pgf set-up of prettyfig.py; otherwise matplotlib keeps its defaults, and with
+        headless=True (scripts) the non-interactive Agg backend is selected."""
+        if prettyfig:
+            if str(Paths.NOTEBOOK_DIR) not in sys.path:
+                sys.path.insert(0, str(Paths.NOTEBOOK_DIR))
+            from prettyfig import load_pretty_figure_setup
+            load_pretty_figure_setup(font=font)
+        elif headless:
+            mpl.use("Agg")
 
+    @staticmethod
+    def script_argparser(description: str, outdir: Path = None, prettyfig: bool = True) -> argparse.ArgumentParser:
+        """Argument parser with the options every paper script shares: --outdir (if a default is given) and,
+        with prettyfig=True, --no-prettyfig / --font. Add script-specific options, then call parse_script_args."""
+        parser = argparse.ArgumentParser(description=description)
+        if outdir is not None:
+            parser.add_argument("--outdir", type=Path, default=outdir, help="output directory")
+        if prettyfig:
+            parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
+            parser.add_argument("--font", default=FigureStyle.DEFAULT_FONT, help=f"font passed to prettyfig (default: {FigureStyle.DEFAULT_FONT})")
+        return parser
 
-def script_argparser(description: str, outdir: Path = None, prettyfig: bool = True) -> argparse.ArgumentParser:
-    """Argument parser with the options every paper script shares: --outdir (if a default is given) and,
-    with prettyfig=True, --no-prettyfig / --font. Add script-specific options, then call parse_script_args."""
-    parser = argparse.ArgumentParser(description=description)
-    if outdir is not None:
-        parser.add_argument("--outdir", type=Path, default=outdir, help="output directory")
-    if prettyfig:
-        parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
-        parser.add_argument("--font", default=DEFAULT_FONT, help=f"font passed to prettyfig (default: {DEFAULT_FONT})")
-    return parser
+    @staticmethod
+    def parse_script_args(parser: argparse.ArgumentParser) -> argparse.Namespace:
+        """Parse the command line and activate the figure style (before pyplot is imported)."""
+        args = parser.parse_args()
+        use_prettyfig = hasattr(args, "no_prettyfig") and not args.no_prettyfig
+        FigureStyle.activate(use_prettyfig, font=getattr(args, "font", FigureStyle.DEFAULT_FONT), headless=True)
+        return args
 
+    @staticmethod
+    def save_figure(fig, path: Path, close: bool = True, **savefig_kwargs):
+        """fig.savefig(path) with dpi=300 and bbox_inches='tight' unless given, then close the figure."""
+        savefig_kwargs.setdefault('dpi', 300)
+        savefig_kwargs.setdefault('bbox_inches', 'tight')
+        fig.savefig(path, **savefig_kwargs)
+        if close:
+            import matplotlib.pyplot as plt
+            plt.close(fig)
+        print(f"wrote {path}")
 
-def parse_script_args(parser: argparse.ArgumentParser) -> argparse.Namespace:
-    """Parse the command line and activate the figure style (before pyplot is imported)."""
-    args = parser.parse_args()
-    use_prettyfig = hasattr(args, "no_prettyfig") and not args.no_prettyfig
-    activate_figure_style(use_prettyfig, font=getattr(args, "font", DEFAULT_FONT), headless=True)
-    return args
+    @staticmethod
+    def log_fraction_ticks(zero_xpos):
+        """Ticks at powers of two from zero_xpos to 1, labelled "0", "1/2^n", ..., "1"."""
+        xticks = 2**np.arange(np.round(np.log2(zero_xpos), 0), 1)
+        xticklabels = [f"1/{int(1/x)}" for x in xticks]
+        xticklabels = ["0"] + xticklabels[1:-1] + ["1"]
+        return xticks, xticklabels
 
 
 A4_WIDTH = 8.26  # inches, 21 cm
@@ -133,25 +161,6 @@ class FigColors:
 
 
 fig_colors = FigColors()
-
-
-def save_figure(fig, path: Path, close: bool = True, **savefig_kwargs):
-    """fig.savefig(path) with dpi=300 and bbox_inches='tight' unless given, then close the figure."""
-    savefig_kwargs.setdefault('dpi', 300)
-    savefig_kwargs.setdefault('bbox_inches', 'tight')
-    fig.savefig(path, **savefig_kwargs)
-    if close:
-        import matplotlib.pyplot as plt
-        plt.close(fig)
-    print(f"wrote {path}")
-
-
-def log_fraction_ticks(zero_xpos):
-    """Ticks at powers of two from zero_xpos to 1, labelled "0", "1/2^n", ..., "1"."""
-    xticks = 2**np.arange(np.round(np.log2(zero_xpos), 0), 1)
-    xticklabels = [f"1/{int(1/x)}" for x in xticks]
-    xticklabels = ["0"] + xticklabels[1:-1] + ["1"]
-    return xticks, xticklabels
 
 
 # ======================================================================================================
@@ -219,273 +228,285 @@ class ExperimentData:
         return (data - shift) / offset
 
 
-def load_experimental_datasets(experimental_directory: Path = EXPERIMENTAL_DATA_DIR) -> list[ExperimentData]:
-    """The three datasets of Fig. 5: SlmA R73D + DNA, FtsZ L272E, SlmA wt + DNA (in this order)."""
-    return [
-        ExperimentData(
-            experimental_directory / 'fluorescence_decrease_SlmAR73DPlusDNA_fitted.csv',
-            experimental_directory / 'half_recovery_times_SlmA_R73D_DNA.csv',
-            label='SlmA R73D + DNA', plot_params={'color': fig_colors.slmar73_yellow}
-        ),
-        ExperimentData(
-            experimental_directory / 'fluorescence_decrease_L272E_fitted.csv',
-            experimental_directory / 'half_recovery_times_FtsZ_L272E.csv',
-            label='FtsZ L272E', plot_params={'color': fig_colors.ftszl272e_red}
-        ),
-        ExperimentData(
-            experimental_directory / 'fluorescence_decrease_SlmAWTPlusDNA_fitted.csv',
-            experimental_directory / 'half_recovery_times_SlmA_wt_DNA.csv',
-            label='SlmA wt + DNA', plot_params={'color': fig_colors.slmawt_darkblue}
-        ),
-    ]
+class ExperimentLoaders:
+    """Loaders of the experimental data in experimental_data/."""
 
+    @staticmethod
+    def load_datasets(experimental_directory: Path = None) -> list[ExperimentData]:
+        """The three datasets of Fig. 5: SlmA R73D + DNA, FtsZ L272E, SlmA wt + DNA (in this order)."""
+        experimental_directory = experimental_directory or Paths.EXPERIMENTAL_DATA_DIR
+        return [
+            ExperimentData(
+                experimental_directory / 'fluorescence_decrease_SlmAR73DPlusDNA_fitted.csv',
+                experimental_directory / 'half_recovery_times_SlmA_R73D_DNA.csv',
+                label='SlmA R73D + DNA', plot_params={'color': fig_colors.slmar73_yellow}
+            ),
+            ExperimentData(
+                experimental_directory / 'fluorescence_decrease_L272E_fitted.csv',
+                experimental_directory / 'half_recovery_times_FtsZ_L272E.csv',
+                label='FtsZ L272E', plot_params={'color': fig_colors.ftszl272e_red}
+            ),
+            ExperimentData(
+                experimental_directory / 'fluorescence_decrease_SlmAWTPlusDNA_fitted.csv',
+                experimental_directory / 'half_recovery_times_SlmA_wt_DNA.csv',
+                label='SlmA wt + DNA', plot_params={'color': fig_colors.slmawt_darkblue}
+            ),
+        ]
 
-def gompertz_function(x, limit, mult, scale):
-    return limit + mult * np.exp(-np.exp(-x / scale))
+    @staticmethod
+    def load_lifetime_distribution(drop_zero_bins: bool = False, path: Path = None):
+        """Experimental monomer lifetimes (lifetime_probabilities_rad6.csv) -> (bin_centers, probabilities, bins).
+        probabilities are not normalised (the notebooks normalise them differently); bins are the centers - 0.25
+        plus one closing edge."""
+        lifetime_dist = pd.read_csv(path or Paths.EXPERIMENTAL_DATA_DIR / 'lifetime_probabilities_rad6.csv')
+        probabilities = lifetime_dist['count'].values
+        lifetime_bin_centers = lifetime_dist['TRACK_DURATION'].values
+        if drop_zero_bins:
+            bin_selector = lifetime_bin_centers > 0
+            lifetime_bin_centers = lifetime_bin_centers[bin_selector]
+            probabilities = probabilities[bin_selector]
+        lifetime_bins = lifetime_bin_centers - 0.25
+        lifetime_bins = np.append(lifetime_bins, lifetime_bins[-1] + 1)
+        return lifetime_bin_centers, probabilities, lifetime_bins
 
+    @staticmethod
+    def load_dunajova_velocities(path: Path = None) -> pd.DataFrame:
+        """Treadmilling velocities of Dunajova et al., long format with columns concentration [muM], velocity [nm/s]."""
+        velocities_df = pd.read_csv(
+            path or Paths.EXPERIMENTAL_DATA_DIR / 'dunajova_velocities.csv', skiprows=2, delimiter=';', comment='#'
+        )
+        velocities_df = velocities_df.melt(var_name='concentration', value_name='velocity')
+        velocities_df['concentration'] = velocities_df['concentration'].str.replace(',', '.').astype(float)
+        velocities_df['velocity'] = velocities_df['velocity'].str.replace(',', '.').astype(float)
+        return velocities_df.dropna()
 
-def replicate_columns(df: pd.DataFrame) -> list[str]:
-    return [column for column in df.columns if column != "time_sec"]
-
-
-def load_fluorescence_traces(data_dir: Path):
-    """experimental_data/<dataset>/fluorescence_vs_time_<conc>.csv -> (data_df, has_background).
-    data_df has one row per concentration with the trace DataFrame (columns time_sec, replicate_1, ...) in 'trace_df'."""
-    data_dir = Path(data_dir)
-    fluorescence_files = sorted(data_dir.glob("fluorescence_vs_time_*.csv"))
-    if not fluorescence_files:
-        raise FileNotFoundError(f"No fluorescence CSV files found in {data_dir}")
-
-    # translation table for the concentration values based on the file names
-    concentrations = FTSZ_CONCENTRATION * 2. ** (-np.arange(len(fluorescence_files)))
-    concentration_dict = {str(np.round(c*1000).astype(int)).zfill(4): float(c) for c in concentrations}
-
-    rows = []
-    for file_path in fluorescence_files:
-        concentration = file_path.stem.replace("fluorescence_vs_time_", "")
-        df = pd.read_csv(file_path, sep=";")
-        rename_dict = {df.columns[0]: "time_sec"}
-        rename_dict.update({df.columns[ii]: f"replicate_{ii}" for ii in range(1, len(df.columns))})
-        rows.append({
-            'concentration': concentration_dict.get(concentration[:4], None) or float(concentration),
-            'path': file_path,
-            'file_name': file_path.name,
-            'conc_label': concentration,
-            'trace_df': df.rename(columns=rename_dict),
+    @staticmethod
+    def load_dunajova_recovery_times(path: Path = None) -> pd.DataFrame:
+        """Half recovery times of Dunajova et al., columns concentration [muM], halfway_recovery_time [s]."""
+        recovery_times_df = pd.read_csv(
+            path or Paths.EXPERIMENTAL_DATA_DIR / 'dunajova_recovery_times.csv', delimiter=';', header=0, comment='#'
+        )
+        recovery_times_df = recovery_times_df.rename(columns={
+            'FtsZ WT concentration[µM]': 'concentration',
+            'FtsZ halftime recovery [s]': 'halfway_recovery_time'
         })
-    has_background = json.loads((data_dir / "has_background.json").read_text())
-    return pd.DataFrame(rows), has_background
+        recovery_times_df['concentration'] = recovery_times_df['concentration'].str.replace(',', '.').astype(float)
+        recovery_times_df['halfway_recovery_time'] = recovery_times_df['halfway_recovery_time'].str.replace(',', '.').astype(float)
+        return recovery_times_df
 
 
-def load_lifetime_distribution(drop_zero_bins: bool = False, path: Path = None):
-    """Experimental monomer lifetimes (lifetime_probabilities_rad6.csv) -> (bin_centers, probabilities, bins).
-    probabilities are not normalised (the notebooks normalise them differently); bins are the centers - 0.25
-    plus one closing edge."""
-    lifetime_dist = pd.read_csv(path or EXPERIMENTAL_DATA_DIR / 'lifetime_probabilities_rad6.csv')
-    probabilities = lifetime_dist['count'].values
-    lifetime_bin_centers = lifetime_dist['TRACK_DURATION'].values
-    if drop_zero_bins:
-        bin_selector = lifetime_bin_centers > 0
-        lifetime_bin_centers = lifetime_bin_centers[bin_selector]
-        probabilities = probabilities[bin_selector]
-    lifetime_bins = lifetime_bin_centers - 0.25
-    lifetime_bins = np.append(lifetime_bins, lifetime_bins[-1] + 1)
-    return lifetime_bin_centers, probabilities, lifetime_bins
+class FluorescenceTraces:
+    """Fluorescence-vs-time traces of experimental_data/<dataset>/ and their fit model."""
 
+    @staticmethod
+    def load(data_dir: Path):
+        """experimental_data/<dataset>/fluorescence_vs_time_<conc>.csv -> (data_df, has_background).
+        data_df has one row per concentration with the trace DataFrame (columns time_sec, replicate_1, ...) in 'trace_df'."""
+        data_dir = Path(data_dir)
+        fluorescence_files = sorted(data_dir.glob("fluorescence_vs_time_*.csv"))
+        if not fluorescence_files:
+            raise FileNotFoundError(f"No fluorescence CSV files found in {data_dir}")
 
-def load_dunajova_velocities(path: Path = None) -> pd.DataFrame:
-    """Treadmilling velocities of Dunajova et al., long format with columns concentration [muM], velocity [nm/s]."""
-    velocities_df = pd.read_csv(
-        path or EXPERIMENTAL_DATA_DIR / 'dunajova_velocities.csv', skiprows=2, delimiter=';', comment='#'
-    )
-    velocities_df = velocities_df.melt(var_name='concentration', value_name='velocity')
-    velocities_df['concentration'] = velocities_df['concentration'].str.replace(',', '.').astype(float)
-    velocities_df['velocity'] = velocities_df['velocity'].str.replace(',', '.').astype(float)
-    return velocities_df.dropna()
+        # translation table for the concentration values based on the file names
+        concentrations = FTSZ_CONCENTRATION * 2. ** (-np.arange(len(fluorescence_files)))
+        concentration_dict = {str(np.round(c*1000).astype(int)).zfill(4): float(c) for c in concentrations}
 
+        rows = []
+        for file_path in fluorescence_files:
+            concentration = file_path.stem.replace("fluorescence_vs_time_", "")
+            df = pd.read_csv(file_path, sep=";")
+            rename_dict = {df.columns[0]: "time_sec"}
+            rename_dict.update({df.columns[ii]: f"replicate_{ii}" for ii in range(1, len(df.columns))})
+            rows.append({
+                'concentration': concentration_dict.get(concentration[:4], None) or float(concentration),
+                'path': file_path,
+                'file_name': file_path.name,
+                'conc_label': concentration,
+                'trace_df': df.rename(columns=rename_dict),
+            })
+        has_background = json.loads((data_dir / "has_background.json").read_text())
+        return pd.DataFrame(rows), has_background
 
-def load_dunajova_recovery_times(path: Path = None) -> pd.DataFrame:
-    """Half recovery times of Dunajova et al., columns concentration [muM], halfway_recovery_time [s]."""
-    recovery_times_df = pd.read_csv(
-        path or EXPERIMENTAL_DATA_DIR / 'dunajova_recovery_times.csv', delimiter=';', header=0, comment='#'
-    )
-    recovery_times_df = recovery_times_df.rename(columns={
-        'FtsZ WT concentration[µM]': 'concentration',
-        'FtsZ halftime recovery [s]': 'halfway_recovery_time'
-    })
-    recovery_times_df['concentration'] = recovery_times_df['concentration'].str.replace(',', '.').astype(float)
-    recovery_times_df['halfway_recovery_time'] = recovery_times_df['halfway_recovery_time'].str.replace(',', '.').astype(float)
-    return recovery_times_df
+    @staticmethod
+    def gompertz_function(x, limit, mult, scale):
+        return limit + mult * np.exp(-np.exp(-x / scale))
+
+    @staticmethod
+    def replicate_columns(df: pd.DataFrame) -> list[str]:
+        return [column for column in df.columns if column != "time_sec"]
 
 
 # ======================================================================================================
 # Simulation data
 # ======================================================================================================
-def load_evaluations_with_fallback(subdir: Path) -> dict:
-    """CGCAnalysisUtilities.load_evaluations of a run, retried on the NFSSync mirror (raw .bin files) if that fails."""
-    from capped_filaments.cgc_interface import CGCAnalysisUtilities
-    try:
-        results_dict = CGCAnalysisUtilities.load_evaluations(subdir, verbose=False)
-    except Exception:
-        results_dict = {}
-    if len(results_dict) == 0:
+class SimulationLoaders:
+    """Loaders of simulation runs in experiments/ (evaluations, raw .bin files local or on NFSSync)."""
+
+    @staticmethod
+    def load_evaluations_with_fallback(subdir: Path) -> dict:
+        """CGCAnalysisUtilities.load_evaluations of a run, retried on the NFSSync mirror (raw .bin files) if that fails."""
+        from capped_filaments.cgc_interface import CGCAnalysisUtilities
         try:
-            results_dict = CGCAnalysisUtilities.load_evaluations(nfssync_mirror(subdir), verbose=False)
+            results_dict = CGCAnalysisUtilities.load_evaluations(subdir, verbose=False)
         except Exception:
-            print(f"Error loading evaluations for {subdir} (also not found in NFSSync).")
             results_dict = {}
-    return results_dict
+        if len(results_dict) == 0:
+            try:
+                results_dict = CGCAnalysisUtilities.load_evaluations(Paths.nfssync_mirror(subdir), verbose=False)
+            except Exception:
+                print(f"Error loading evaluations for {subdir} (also not found in NFSSync).")
+                results_dict = {}
+        return results_dict
 
+    @staticmethod
+    def load_results_from_dir(dir_path: Path, results_list: list, label: str = None):
+        """Append one dict per <dir_path>/nc_* run to results_list: the cgc_input.json parameters (+ dirpath, run_index,
+        capping/splitting multipliers from extra_parameters.json) and its evaluations. Runs without evaluations are kept
+        with finished=False."""
+        from capped_filaments.cgc_interface import MultiFilamentParameters
+        dir_path = Path(dir_path)
+        for ii_dir, subdir in enumerate(sorted(dir_path.glob('nc_*'))[::-1]):
+            with open(subdir / "cgc_input.json", "r") as f:
+                params = MultiFilamentParameters(**json.load(f))
 
-def load_results_from_dir(dir_path: Path, results_list: list, label: str = None):
-    """Append one dict per <dir_path>/nc_* run to results_list: the cgc_input.json parameters (+ dirpath, run_index,
-    capping/splitting multipliers from extra_parameters.json) and its evaluations. Runs without evaluations are kept
-    with finished=False."""
-    from capped_filaments.cgc_interface import MultiFilamentParameters
-    dir_path = Path(dir_path)
-    for ii_dir, subdir in enumerate(sorted(dir_path.glob('nc_*'))[::-1]):
-        with open(subdir / "cgc_input.json", "r") as f:
-            params = MultiFilamentParameters(**json.load(f))
+            params_dict = params.to_dict()
+            params_dict['dirpath'] = str(subdir)
+            params_dict['run_index'] = ii_dir
 
-        params_dict = params.to_dict()
-        params_dict['dirpath'] = str(subdir)
-        params_dict['run_index'] = ii_dir
+            if 'splitting_rate' in params_dict:
+                params_dict['raw_splitting_rate'] = params_dict['splitting_rate']
+                extra_params_file = subdir / 'extra_parameters.json'
+                if not extra_params_file.exists():
+                    continue
+                with open(extra_params_file, 'r') as f:
+                    extra_params = json.load(f)
+                if 'splitting_multiplier' in extra_params:
+                    params_dict['splitting_multiplier'] = extra_params['splitting_multiplier']
 
-        if 'splitting_rate' in params_dict:
-            params_dict['raw_splitting_rate'] = params_dict['splitting_rate']
-            extra_params_file = subdir / 'extra_parameters.json'
-            if not extra_params_file.exists():
-                continue
-            with open(extra_params_file, 'r') as f:
-                extra_params = json.load(f)
-            if 'splitting_multiplier' in extra_params:
-                params_dict['splitting_multiplier'] = extra_params['splitting_multiplier']
+            if 'caprate' in dir_path.name:
+                with open(subdir / 'extra_parameters.json', 'r') as f:
+                    params_dict['capping_multiplier'] = json.load(f)['capping_multiplier']
 
-        if 'caprate' in dir_path.name:
-            with open(subdir / 'extra_parameters.json', 'r') as f:
-                params_dict['capping_multiplier'] = json.load(f)['capping_multiplier']
-
-        results_dict = load_evaluations_with_fallback(subdir)
-        if label:
-            results_dict['label'] = label
-
-        if len(results_dict) <= 1:
-            print(f"Skipping {subdir} due to missing evaluations.")
-            params_dict['finished'] = False
+            results_dict = SimulationLoaders.load_evaluations_with_fallback(subdir)
             if label:
-                params_dict['label'] = label
-            results_list.append(params_dict)
-            continue
+                results_dict['label'] = label
 
-        results_dict.update(params_dict)
-        results_dict['finished'] = True
-        results_list.append(results_dict)
+            if len(results_dict) <= 1:
+                print(f"Skipping {subdir} due to missing evaluations.")
+                params_dict['finished'] = False
+                if label:
+                    params_dict['label'] = label
+                results_list.append(params_dict)
+                continue
 
+            results_dict.update(params_dict)
+            results_dict['finished'] = True
+            results_list.append(results_dict)
 
-def load_param_scan_evaluations(results_dir: Path) -> dict:
-    """Evaluations of a parameter-scan run (statistics, distributions, effective rates, FRAP) plus the mean
-    fluorescence of the last 50000 frames of gillespie_frap.bin (local or NFSSync). Empty dict without evaluations/."""
-    results_dir = Path(results_dir)
-    results = {}
-    evaluations_path = results_dir / "evaluations"
-    if not evaluations_path.exists():
-        print(f"Evaluations directory not found in {results_dir}, skipping loading evaluations.")
+    @staticmethod
+    def load_param_scan_evaluations(results_dir: Path) -> dict:
+        """Evaluations of a parameter-scan run (statistics, distributions, effective rates, FRAP) plus the mean
+        fluorescence of the last 50000 frames of gillespie_frap.bin (local or NFSSync). Empty dict without evaluations/."""
+        results_dir = Path(results_dir)
+        results = {}
+        evaluations_path = results_dir / "evaluations"
+        if not evaluations_path.exists():
+            print(f"Evaluations directory not found in {results_dir}, skipping loading evaluations.")
+            return results
+
+        results.update(json.loads((evaluations_path / 'statistics.json').read_text()))
+        for mf_stat in ['polymer_bin_edges', 'polymer_hist', 'length_bin_edges', 'length_hist']:
+            results[mf_stat] = pd.read_csv(evaluations_path / f"{mf_stat}.csv")
+        results['effective_rates'] = np.loadtxt(evaluations_path / "effective_rates.csv", skiprows=1, delimiter=',')
+
+        frap_results = np.loadtxt(evaluations_path / "half_recovery_times.csv", delimiter=',', skiprows=1)
+        results['frap_times'] = frap_results[:, 0]
+        results['half_recovery_times'] = frap_results[:, 1]
+
+        fluorescence_mmap = np.memmap(Paths.raw_file(results_dir, "gillespie_frap.bin"), mode='r', dtype=ctypes.c_uint32)
+        results['mean_fluorescence'] = np.mean(fluorescence_mmap[-50000:])
         return results
 
-    results.update(json.loads((evaluations_path / 'statistics.json').read_text()))
-    for mf_stat in ['polymer_bin_edges', 'polymer_hist', 'length_bin_edges', 'length_hist']:
-        results[mf_stat] = pd.read_csv(evaluations_path / f"{mf_stat}.csv")
-    results['effective_rates'] = np.loadtxt(evaluations_path / "effective_rates.csv", skiprows=1, delimiter=',')
+    @staticmethod
+    def load_param_scan_results(experiment_path: Path, sort_by: list[str], min_addition_rate: float = 1e-1) -> pd.DataFrame:
+        """One row per <experiment_path>/ron* run (parameters + load_param_scan_evaluations), skipping runs with
+        addition_rate <= min_addition_rate or without evaluations, sorted by sort_by."""
+        from capped_filaments.cgc_interface import MultiFilamentParameters
+        results_list: list[dict] = []
+        for ii_dir, subdir in enumerate(sorted(Path(experiment_path).glob('ron*'))[::-1]):
+            with open(subdir / "cgc_input.json", "r") as f:
+                params = MultiFilamentParameters(**json.load(f))
+            if params.addition_rate <= min_addition_rate:
+                print(f"Skipping {subdir} due to low addition rate ({params.addition_rate}).")
+                continue
 
-    frap_results = np.loadtxt(evaluations_path / "half_recovery_times.csv", delimiter=',', skiprows=1)
-    results['frap_times'] = frap_results[:, 0]
-    results['half_recovery_times'] = frap_results[:, 1]
+            params_dict = params.to_dict()
+            params_dict['dirpath'] = str(subdir)
+            params_dict['run_index'] = ii_dir
+            try:
+                results = SimulationLoaders.load_param_scan_evaluations(subdir)
+            except Exception as error:
+                print(f"Error in loading evaluations for {subdir.name}: {error}")
+                results = {}
+            if not results:
+                print(f"Skipping {subdir} due to missing evaluations.")
+                continue
 
-    fluorescence_mmap = np.memmap(raw_file(results_dir, "gillespie_frap.bin"), mode='r', dtype=ctypes.c_uint32)
-    results['mean_fluorescence'] = np.mean(fluorescence_mmap[-50000:])
-    return results
+            results.update(params_dict)
+            results_list.append(results)
 
+        results_df = pd.DataFrame(results_list)
+        results_df.sort_values(by=sort_by, inplace=True)
+        results_df.reset_index(inplace=True, drop=True)
+        return results_df
 
-def load_param_scan_results(experiment_path: Path, sort_by: list[str], min_addition_rate: float = 1e-1) -> pd.DataFrame:
-    """One row per <experiment_path>/ron* run (parameters + load_param_scan_evaluations), skipping runs with
-    addition_rate <= min_addition_rate or without evaluations, sorted by sort_by."""
-    from capped_filaments.cgc_interface import MultiFilamentParameters
-    results_list: list[dict] = []
-    for ii_dir, subdir in enumerate(sorted(Path(experiment_path).glob('ron*'))[::-1]):
-        with open(subdir / "cgc_input.json", "r") as f:
-            params = MultiFilamentParameters(**json.load(f))
-        if params.addition_rate <= min_addition_rate:
-            print(f"Skipping {subdir} due to low addition rate ({params.addition_rate}).")
-            continue
-
-        params_dict = params.to_dict()
-        params_dict['dirpath'] = str(subdir)
-        params_dict['run_index'] = ii_dir
-        try:
-            results = load_param_scan_evaluations(subdir)
-        except Exception as error:
-            print(f"Error in loading evaluations for {subdir.name}: {error}")
-            results = {}
-        if not results:
-            print(f"Skipping {subdir} due to missing evaluations.")
-            continue
-
-        results.update(params_dict)
-        results_list.append(results)
-
-    results_df = pd.DataFrame(results_list)
-    results_df.sort_values(by=sort_by, inplace=True)
-    results_df.reset_index(inplace=True, drop=True)
-    return results_df
-
-
-def calc_lifetime_histogram(run_dir: Path, lifetime_bins: np.ndarray):
-    """Density of the last 50000 monomer lifetimes of a run (local or NFSSync) on lifetime_bins.
-    Returns (density, lifetimes, median lifetime), or (None, None, None) without a lifetime file."""
-    from capped_filaments.cgc_interface import CGCAnalysis
-    lifetime_path = raw_file(run_dir, "gillespie_monomer_lifetimes.bin")
-    if not lifetime_path.exists():
-        print(f"Lifetime file not found for {Path(run_dir).name}, skipping.")
-        return None, None, None
-    monomer_lifetimes = CGCAnalysis._get_timestep_mmap(lifetime_path)[-50_000:]
-    density, _ = np.histogram(monomer_lifetimes, bins=lifetime_bins, density=True)
-    return density, monomer_lifetimes, np.median(monomer_lifetimes)
+    @staticmethod
+    def calc_lifetime_histogram(run_dir: Path, lifetime_bins: np.ndarray):
+        """Density of the last 50000 monomer lifetimes of a run (local or NFSSync) on lifetime_bins.
+        Returns (density, lifetimes, median lifetime), or (None, None, None) without a lifetime file."""
+        from capped_filaments.cgc_interface import CGCAnalysis
+        lifetime_path = Paths.raw_file(run_dir, "gillespie_monomer_lifetimes.bin")
+        if not lifetime_path.exists():
+            print(f"Lifetime file not found for {Path(run_dir).name}, skipping.")
+            return None, None, None
+        monomer_lifetimes = CGCAnalysis._get_timestep_mmap(lifetime_path)[-50_000:]
+        density, _ = np.histogram(monomer_lifetimes, bins=lifetime_bins, density=True)
+        return density, monomer_lifetimes, np.median(monomer_lifetimes)
 
 
 # ======================================================================================================
 # Visualisation runs (print_mode "visualise")
 # ======================================================================================================
-MONOMER_COLORS = ['w', '#359398', '#92bfbf', '#debb2a']  # empty, GTP, GDP, capper
-
-
-def monomer_cmap_norm(colors=MONOMER_COLORS):
-    """Colormap and norm for frame arrays with values -1 (empty), 0 GTP, 1 GDP, 2 capper."""
-    from matplotlib.colors import ListedColormap, BoundaryNorm
-    cmap = ListedColormap(colors)
-    return cmap, BoundaryNorm([-1.5, -0.5, 0.5, 1.5, 2.5], cmap.N)
-
-
-def load_visualisation_frames(vis_file: Path) -> np.ndarray:
-    """visualisation.txt -> frame_array[frame, polymer, monomer] in {-1 (empty), 0 GTP, 1 GDP, 2 capper}."""
-    with open(vis_file, 'r') as f:
-        raw_frames = f.read().split('TIME:')[1:]
-
-    ragged_frames = []
-    for raw_frame in raw_frames:
-        lines = raw_frame.strip('\n').split('\n')[1:]  # first line holds the time
-        ragged_frames.append([np.asarray(line.split(), dtype=np.int32) for line in lines if line.strip()])
-
-    max_poly = max(len(frame) for frame in ragged_frames)
-    max_len = max((len(polymer) for frame in ragged_frames for polymer in frame), default=0)
-    frame_array = np.full((len(ragged_frames), max_poly, max_len), -1, dtype=np.int8)
-    for ii_frame, frame in enumerate(ragged_frames):
-        for ii_poly, polymer in enumerate(frame):
-            frame_array[ii_frame, ii_poly, :len(polymer)] = polymer
-    return frame_array
-
-
 class CGCVisualiser:
     """Loads a run written with print_mode 'visualise'."""
+
+    MONOMER_COLORS = ['w', '#359398', '#92bfbf', '#debb2a']  # empty, GTP, GDP, capper
+
+    @staticmethod
+    def monomer_cmap_norm(colors=None):
+        """Colormap and norm for frame arrays with values -1 (empty), 0 GTP, 1 GDP, 2 capper (default colours MONOMER_COLORS)."""
+        from matplotlib.colors import ListedColormap, BoundaryNorm
+        cmap = ListedColormap(CGCVisualiser.MONOMER_COLORS if colors is None else colors)
+        return cmap, BoundaryNorm([-1.5, -0.5, 0.5, 1.5, 2.5], cmap.N)
+
+    @staticmethod
+    def read_frames(vis_file: Path) -> np.ndarray:
+        """visualisation.txt -> frame_array[frame, polymer, monomer] in {-1 (empty), 0 GTP, 1 GDP, 2 capper}."""
+        with open(vis_file, 'r') as f:
+            raw_frames = f.read().split('TIME:')[1:]
+
+        ragged_frames = []
+        for raw_frame in raw_frames:
+            lines = raw_frame.strip('\n').split('\n')[1:]  # first line holds the time
+            ragged_frames.append([np.asarray(line.split(), dtype=np.int32) for line in lines if line.strip()])
+
+        max_poly = max(len(frame) for frame in ragged_frames)
+        max_len = max((len(polymer) for frame in ragged_frames for polymer in frame), default=0)
+        frame_array = np.full((len(ragged_frames), max_poly, max_len), -1, dtype=np.int8)
+        for ii_frame, frame in enumerate(ragged_frames):
+            for ii_poly, polymer in enumerate(frame):
+                frame_array[ii_frame, ii_poly, :len(polymer)] = polymer
+        return frame_array
 
     def __init__(self, run_directory: Path, vis_file_name: str = 'visualisation.txt'):
         self.run_directory = Path(run_directory)
@@ -493,7 +514,7 @@ class CGCVisualiser:
 
     def load_frames(self):
         """Returns (frame_times, frame_array), see load_visualisation_frames."""
-        frame_array = load_visualisation_frames(self.vis_file)
+        frame_array = CGCVisualiser.read_frames(self.vis_file)
         # the text file rounds times to 6 significant digits, use the binary interval times instead
         frame_times = np.fromfile(self.run_directory / 'gillespie_interval_times.bin', dtype=ctypes.c_longdouble).astype(np.float64)
         if len(frame_times) != len(frame_array):
@@ -580,152 +601,164 @@ class CGCVisualiser:
 
 
 # ======================================================================================================
-# main_figure_data: record panels so that combined figures can redraw them
+# MainFigureData.data: record panels so that combined figures can redraw them
 # The panel functions/cells (b, c, d, e) plot through plot_and_record, so every line they draw is also stored in
-# main_figure_data. The combined figures redraw all panels from this data with draw_panel.
+# MainFigureData.data. The combined figures redraw all panels from this data with draw_panel.
 #
-# main_figure_data[panel][axis] = {
+# MainFigureData.data[panel][axis] = {
 #     "lines": [{"x", "y", "y_bot", "y_top"}, ...],  # y_bot/y_top only for a fill_between band
 #     "colors", "linestyles", "markerstyles", "labels", "linewidths", "markersizes": one entry per line,
 #     "style": {...},  # scales, limits, ticks, axis labels, title, legend, spans (see record_axis_style)
 # }
 # Axes are keyed by roman numerals ("I", "II", ...); a twin axis is keyed "<axis>_twin" and has style["twin_of"].
-# main_figure_data[panel]["figure"] holds panel-level labels/legends that belong to no single axis.
-# It is a module-level dict: empty it with main_figure_data.clear(), never rebind it.
+# MainFigureData.data[panel]["figure"] holds panel-level labels/legends that belong to no single axis.
+# Empty it with MainFigureData.clear() (or .data.clear()), never rebind it.
 # ======================================================================================================
-band_alpha = 0.25  # alpha of the fill_between bands
-main_figure_data = {}
+class MainFigureData:
+    """Records every line of the main-figure panels (data) so that combined figures can redraw them."""
 
+    band_alpha = 0.25  # alpha of the fill_between bands
+    data = {}
 
-def _axis_data(panel: str, axis: str) -> dict:
-    return main_figure_data.setdefault(panel, {}).setdefault(axis, {
-        "lines": [], "colors": [], "linestyles": [], "markerstyles": [], "labels": [],
-        "linewidths": [], "markersizes": [], "style": {},
-    })
+    @staticmethod
+    def clear():
+        """Forget all recorded panels (the dict object stays the same)."""
+        MainFigureData.data.clear()
 
+    @staticmethod
+    def _axis_data(panel: str, axis: str) -> dict:
+        return MainFigureData.data.setdefault(panel, {}).setdefault(axis, {
+            "lines": [], "colors": [], "linestyles": [], "markerstyles": [], "labels": [],
+            "linewidths": [], "markersizes": [], "style": {},
+        })
 
-def _draw_line(ax, line, color, linestyle, marker, label, linewidth, markersize):
-    if "y_bot" in line:
-        ax.fill_between(line["x"], line["y_bot"], line["y_top"], color=color, alpha=band_alpha, linewidth=0)
-    ax.plot(
-        line["x"], line["y"], color=color, linestyle=linestyle, marker=marker, label=label,
-        linewidth=linewidth, markersize=markersize
-    )
+    @staticmethod
+    def _draw_line(ax, line, color, linestyle, marker, label, linewidth, markersize):
+        if "y_bot" in line:
+            ax.fill_between(line["x"], line["y_bot"], line["y_top"], color=color, alpha=MainFigureData.band_alpha, linewidth=0)
+        ax.plot(
+            line["x"], line["y"], color=color, linestyle=linestyle, marker=marker, label=label,
+            linewidth=linewidth, markersize=markersize
+        )
 
-
-def plot_and_record(
-    ax, panel: str, axis: str, x, y, y_bot=None, y_top=None, color=None, linestyle='-',
-    marker=None, label=None, linewidth=MAIN_LAYOUT.linewidth, markersize=None
-):
-    """Plot a line (with a fill_between band if y_bot/y_top are given) and store it in main_figure_data."""
-    line = {"x": np.array(x, dtype=float), "y": np.array(y, dtype=float)}
-    if y_bot is not None or y_top is not None:
-        line["y_bot"] = np.array(y_bot, dtype=float)
-        line["y_top"] = np.array(y_top, dtype=float)
-    if color is not None:
-        color = mpl.colors.to_hex(color, keep_alpha=True)  # e.g. colormap RGBA tuples -> plain string
-    _draw_line(ax, line, color, linestyle, marker, label, linewidth, markersize)
-
-    ax_data = _axis_data(panel, axis)
-    ax_data["lines"].append(line)
-    ax_data["colors"].append(color)
-    ax_data["linestyles"].append(linestyle)
-    ax_data["markerstyles"].append(marker)
-    ax_data["labels"].append(label)
-    ax_data["linewidths"].append(linewidth)
-    ax_data["markersizes"].append(markersize)
-
-
-def legend_entry(label, color=None, linestyle='-', marker=None, markersize=None, linewidth=MAIN_LAYOUT.linewidth) -> dict:
-    """Legend handle as plain data; legend_handles turns a list of these into Line2D handles."""
-    return dict(label=label, color=color, linestyle=linestyle, marker=marker, markersize=markersize, linewidth=linewidth)
-
-
-def legend_handles(entries: list[dict]) -> list:
-    from matplotlib.lines import Line2D
-    return [Line2D([], [], **entry) for entry in entries]
-
-
-def record_axis_style(panel: str, axis: str, ax, twin_of: str = None, **extra):
-    """Store the final look of ax (call it once the axis is finished). extra overrides/extends the
-    recorded keys, e.g. legend={"entries": [...], "kwargs": {...}}, spans=[{"xmin", "xmax", "color"}],
-    title_pad=2."""
-    from matplotlib.ticker import FixedLocator
-    style = {
-        "twin_of": twin_of,
-        "title": ax.get_title(), "title_fontsize": ax.title.get_fontsize(),
-        "spines": {name: spine.get_visible() for name, spine in ax.spines.items()},
-    }
-    # a twin axis shares x with its parent, so only its y-axis is recorded
-    for name in (["y"] if twin_of else ["x", "y"]):
-        axis_obj = getattr(ax, f"{name}axis")
-        style[f"{name}scale"] = axis_obj.get_scale()
-        style[f"{name}lim"] = getattr(ax, f"get_{name}lim")()
-        style[f"{name}label"] = axis_obj.label.get_text()
-        style[f"{name}label_color"] = axis_obj.label.get_color()
-        locator, formatter = axis_obj.get_major_locator(), axis_obj.get_major_formatter()
-        if isinstance(locator, FixedLocator):  # ticks set explicitly with set_xticks/set_yticks
-            style[f"{name}ticks"] = np.array(locator.locs)
-            style[f"{name}ticklabels"] = list(formatter.format_ticks(locator.locs))
-        style[f"{name}tick_params"] = {which: axis_obj.get_tick_params(which=which) for which in ("major", "minor")}
-    style.update(extra)
-    _axis_data(panel, axis)["style"] = style
-
-
-def apply_axis_style(ax, style: dict):
-    for span in style.get("spans", []):
-        ax.axvspan(span["xmin"], span["xmax"], color=span["color"], linewidth=0, zorder=0)
-    for name in (["y"] if style["twin_of"] else ["x", "y"]):
-        getattr(ax, f"set_{name}scale")(style[f"{name}scale"])
-        if f"{name}ticks" in style:
-            getattr(ax, f"set_{name}ticks")(style[f"{name}ticks"], labels=style[f"{name}ticklabels"])
-        for which, params in style[f"{name}tick_params"].items():
-            ax.tick_params(axis=name, which=which, **params)
-        getattr(ax, f"set_{name}lim")(style[f"{name}lim"])  # after the ticks, which can widen the limits
-        getattr(ax, f"set_{name}label")(style[f"{name}label"], color=style[f"{name}label_color"])
-    if style["title"]:
-        ax.set_title(style["title"], fontsize=style["title_fontsize"], pad=style.get("title_pad"))
-    for name, visible in style["spines"].items():
-        ax.spines[name].set_visible(visible)
-    if "legend" in style:
-        ax.legend(handles=legend_handles(style["legend"]["entries"]), **style["legend"]["kwargs"])
-
-
-def draw_axis(ax, panel: str, axis: str):
-    """Redraw one recorded axis of main_figure_data onto ax."""
-    ax_data = main_figure_data[panel][axis]
-    for line_props in zip(
-        ax_data["lines"], ax_data["colors"], ax_data["linestyles"], ax_data["markerstyles"],
-        ax_data["labels"], ax_data["linewidths"], ax_data["markersizes"]
+    @staticmethod
+    def plot_and_record(
+        ax, panel: str, axis: str, x, y, y_bot=None, y_top=None, color=None, linestyle='-',
+        marker=None, label=None, linewidth=MAIN_LAYOUT.linewidth, markersize=None
     ):
-        _draw_line(ax, *line_props)
-    apply_axis_style(ax, ax_data["style"])
+        """Plot a line (with a fill_between band if y_bot/y_top are given) and store it in MainFigureData.data."""
+        line = {"x": np.array(x, dtype=float), "y": np.array(y, dtype=float)}
+        if y_bot is not None or y_top is not None:
+            line["y_bot"] = np.array(y_bot, dtype=float)
+            line["y_top"] = np.array(y_top, dtype=float)
+        if color is not None:
+            color = mpl.colors.to_hex(color, keep_alpha=True)  # e.g. colormap RGBA tuples -> plain string
+        MainFigureData._draw_line(ax, line, color, linestyle, marker, label, linewidth, markersize)
+
+        ax_data = MainFigureData._axis_data(panel, axis)
+        ax_data["lines"].append(line)
+        ax_data["colors"].append(color)
+        ax_data["linestyles"].append(linestyle)
+        ax_data["markerstyles"].append(marker)
+        ax_data["labels"].append(label)
+        ax_data["linewidths"].append(linewidth)
+        ax_data["markersizes"].append(markersize)
+
+    @staticmethod
+    def record_axis_style(panel: str, axis: str, ax, twin_of: str = None, **extra):
+        """Store the final look of ax (call it once the axis is finished). extra overrides/extends the
+        recorded keys, e.g. legend={"entries": [...], "kwargs": {...}}, spans=[{"xmin", "xmax", "color"}],
+        title_pad=2."""
+        from matplotlib.ticker import FixedLocator
+        style = {
+            "twin_of": twin_of,
+            "title": ax.get_title(), "title_fontsize": ax.title.get_fontsize(),
+            "spines": {name: spine.get_visible() for name, spine in ax.spines.items()},
+        }
+        # a twin axis shares x with its parent, so only its y-axis is recorded
+        for name in (["y"] if twin_of else ["x", "y"]):
+            axis_obj = getattr(ax, f"{name}axis")
+            style[f"{name}scale"] = axis_obj.get_scale()
+            style[f"{name}lim"] = getattr(ax, f"get_{name}lim")()
+            style[f"{name}label"] = axis_obj.label.get_text()
+            style[f"{name}label_color"] = axis_obj.label.get_color()
+            locator, formatter = axis_obj.get_major_locator(), axis_obj.get_major_formatter()
+            if isinstance(locator, FixedLocator):  # ticks set explicitly with set_xticks/set_yticks
+                style[f"{name}ticks"] = np.array(locator.locs)
+                style[f"{name}ticklabels"] = list(formatter.format_ticks(locator.locs))
+            style[f"{name}tick_params"] = {which: axis_obj.get_tick_params(which=which) for which in ("major", "minor")}
+        style.update(extra)
+        MainFigureData._axis_data(panel, axis)["style"] = style
+
+    @staticmethod
+    def apply_axis_style(ax, style: dict):
+        for span in style.get("spans", []):
+            ax.axvspan(span["xmin"], span["xmax"], color=span["color"], linewidth=0, zorder=0)
+        for name in (["y"] if style["twin_of"] else ["x", "y"]):
+            getattr(ax, f"set_{name}scale")(style[f"{name}scale"])
+            if f"{name}ticks" in style:
+                getattr(ax, f"set_{name}ticks")(style[f"{name}ticks"], labels=style[f"{name}ticklabels"])
+            for which, params in style[f"{name}tick_params"].items():
+                ax.tick_params(axis=name, which=which, **params)
+            getattr(ax, f"set_{name}lim")(style[f"{name}lim"])  # after the ticks, which can widen the limits
+            getattr(ax, f"set_{name}label")(style[f"{name}label"], color=style[f"{name}label_color"])
+        if style["title"]:
+            ax.set_title(style["title"], fontsize=style["title_fontsize"], pad=style.get("title_pad"))
+        for name, visible in style["spines"].items():
+            ax.spines[name].set_visible(visible)
+        if "legend" in style:
+            ax.legend(handles=Legends.handles(style["legend"]["entries"]), **style["legend"]["kwargs"])
+
+    @staticmethod
+    def draw_axis(ax, panel: str, axis: str):
+        """Redraw one recorded axis of MainFigureData.data onto ax."""
+        ax_data = MainFigureData.data[panel][axis]
+        for line_props in zip(
+            ax_data["lines"], ax_data["colors"], ax_data["linestyles"], ax_data["markerstyles"],
+            ax_data["labels"], ax_data["linewidths"], ax_data["markersizes"]
+        ):
+            MainFigureData._draw_line(ax, *line_props)
+        MainFigureData.apply_axis_style(ax, ax_data["style"])
+
+    @staticmethod
+    def draw_panel(panel: str, axes_by_key: dict):
+        """Redraw a panel onto the axes in axes_by_key ({axis key: ax}); recorded twin axes are created with twinx."""
+        for axis, ax in axes_by_key.items():
+            MainFigureData.draw_axis(ax, panel, axis)
+        for axis, ax_data in MainFigureData.data[panel].items():
+            twin_of = ax_data.get("style", {}).get("twin_of") if axis != "figure" else None
+            if twin_of in axes_by_key:
+                MainFigureData.draw_axis(axes_by_key[twin_of].twinx(), panel, axis)
 
 
-def draw_panel(panel: str, axes_by_key: dict):
-    """Redraw a panel onto the axes in axes_by_key ({axis key: ax}); recorded twin axes are created with twinx."""
-    for axis, ax in axes_by_key.items():
-        draw_axis(ax, panel, axis)
-    for axis, ax_data in main_figure_data[panel].items():
-        twin_of = ax_data.get("style", {}).get("twin_of") if axis != "figure" else None
-        if twin_of in axes_by_key:
-            draw_axis(axes_by_key[twin_of].twinx(), panel, axis)
+class Legends:
+    """Legend entries as plain data (stored in MainFigureData) and column legends with text-only headers."""
 
+    @staticmethod
+    def entry(label, color=None, linestyle='-', marker=None, markersize=None, linewidth=MAIN_LAYOUT.linewidth) -> dict:
+        """Legend handle as plain data; legend_handles turns a list of these into Line2D handles."""
+        return dict(label=label, color=color, linestyle=linestyle, marker=marker, markersize=markersize, linewidth=linewidth)
 
-def headed_legend_columns(columns: list) -> list[dict]:
-    """Legend entries for columns [(header, entries), ...]: each column starts with a text-only header.
-    The legend fills column-wise, so shorter columns are padded with blank entries."""
-    n_rows = max(len(entries) for _, entries in columns)
-    flat_entries = []
-    for header, entries in columns:
-        flat_entries += [legend_entry(header, linestyle='none')] + list(entries)
-        flat_entries += [legend_entry(' ', linestyle='none')] * (n_rows - len(entries))
-    return flat_entries
+    @staticmethod
+    def handles(entries: list[dict]) -> list:
+        from matplotlib.lines import Line2D
+        return [Line2D([], [], **entry) for entry in entries]
 
+    @staticmethod
+    def headed_columns(columns: list) -> list[dict]:
+        """Legend entries for columns [(header, entries), ...]: each column starts with a text-only header.
+        The legend fills column-wise, so shorter columns are padded with blank entries."""
+        n_rows = max(len(entries) for _, entries in columns)
+        flat_entries = []
+        for header, entries in columns:
+            flat_entries += [Legends.entry(header, linestyle='none')] + list(entries)
+            flat_entries += [Legends.entry(' ', linestyle='none')] * (n_rows - len(entries))
+        return flat_entries
 
-def collapse_legend_headers(legend):
-    """Headers have no handle: collapse their empty handle box so they align with the markers."""
-    for legend_column in legend._legend_handle_box.get_children():
-        header_row = legend_column.get_children()[0]
-        header_row.get_children()[0].width = 0
-        header_row.sep = 0
+    @staticmethod
+    def collapse_headers(legend):
+        """Headers have no handle: collapse their empty handle box so they align with the markers."""
+        for legend_column in legend._legend_handle_box.get_children():
+            header_row = legend_column.get_children()[0]
+            header_row.get_children()[0].width = 0
+            header_row.sep = 0
