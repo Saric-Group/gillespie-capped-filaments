@@ -17,8 +17,9 @@ Each run gets one status:
   ok    everything checks out
   warn  readable, but the data has defects that are not format problems: counts that differ by a few unflushed entries
         (the run ended without closing its files, e.g. a killed job), a truncated last frame, a run that ended before
-        sim_time, tiny negative lifetimes (seen in legacy runs with splitting/sequestration), no binary files at all
-  FAIL  a file cannot be read with the expected format (unknown file, bad size, undecidable width, implausible values)
+        sim_time, a few negative lifetimes (seen in legacy runs, down to -0.5 s), no binary files at all
+  FAIL  a file cannot be read with the expected format (unknown file, bad size, undecidable width, values that look
+        misread)
 --port writes output_format.json (io.write_output_format) into every checked legacy run without FAIL; no data file changes.
 """
 from __future__ import annotations
@@ -35,7 +36,6 @@ from capped_filaments import io as cgc_io
 
 N_EDGE = 10_000  # entries read at the start and the end of large files
 TAIL_TOLERANCE = 4096  # entries a file may lose at its end when the solver did not close it (8 KiB stream buffers)
-NEGATIVE_LIFETIME_TOLERANCE = -1e-3  # legacy runs contain lifetimes of about -1e-6 s; warn on those, fail below this
 
 
 def _frames_count(path: Path, output_format: cgc_io.OutputFormat) -> tuple[int, bool]:
@@ -148,11 +148,12 @@ def check_run(run_directory: Path) -> dict:
             problems.append("gillespie_timesteps.bin: first/last entries not finite / non-negative")
         for name in [n for n in ("gillespie_monomer_lifetimes.bin",) if n in dtypes]:
             edge = _edge_entries(files[name], output_format)
-            if not (np.all(np.isfinite(edge)) and np.all(edge >= NEGATIVE_LIFETIME_TOLERANCE)):
-                problems.append(f"{name}: first/last entries not finite / clearly negative")
-            elif np.any(edge < 0):
-                warnings.append(f"{name}: {int(np.sum(edge < 0))} slightly negative values in the first/last entries "
-                                f"(min {float(edge.min()):.2g})")
+            n_negative = int(np.sum(edge < 0))
+            # a misread file (wrong dtype) gives non-finite, huge or about half negative values
+            if not (np.all(np.isfinite(edge)) and np.all(np.abs(edge) < 1e12) and (n_negative <= 10 or n_negative <= 0.01 * edge.size)):
+                problems.append(f"{name}: first/last entries not finite / implausible (wrong dtype?)")
+            elif n_negative:
+                warnings.append(f"{name}: {n_negative} negative values in the first/last entries (min {float(edge.min()):.2g})")
     except Exception as error:  # report and continue with the next run
         problems.append(f"{type(error).__name__}: {error}")
     result["ok"] = not problems

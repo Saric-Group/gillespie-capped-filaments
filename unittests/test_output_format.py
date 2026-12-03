@@ -130,7 +130,7 @@ class TestLegacy(unittest.TestCase):
         result = format_check.check_run(self.tmp)
         self.assertEqual(result["status"], "warn", result)
         self.assertEqual(len(result["warnings"]), 2, result)
-        np.asarray([1.5, -1.0], dtype="<f4").tofile(self.tmp / "gillespie_monomer_lifetimes.bin")
+        np.asarray([1.5, np.nan], dtype="<f4").tofile(self.tmp / "gillespie_monomer_lifetimes.bin")
         self.assertEqual(format_check.check_run(self.tmp)["status"], "FAIL")
 
     def test_port_writes_format_only(self):
