@@ -175,11 +175,15 @@ def detect_legacy_time_dtype(path: Path) -> str:
     """Width of a legacy long-double time file: X87 (16 bytes, x86-64 Linux) or '<f8' (8 bytes, Apple Silicon).
 
     Primary check: the entry count must match the companion file (frames of gillespie_lengths.bin for interval times,
-    entries of gillespie_frap.bin for FRAP times). Fallback without a companion: whichever reading gives finite,
-    non-negative, non-decreasing times.
+    entries of gillespie_frap.bin for FRAP times). Runs that ended without closing their files (killed jobs) lose a few
+    unflushed entries at the end of each file, so the counts can differ slightly: then the width whose count is clearly
+    closest to the companion's wins. Fallback without a companion: whichever reading gives finite, non-negative,
+    non-decreasing times. An empty file reads as empty either way and is reported as X87.
     """
     path = Path(path)
     size = path.stat().st_size
+    if size == 0:
+        return X87
     candidates = [dtype for dtype in (X87, "<f8") if size % _itemsize(dtype) == 0]
     if len(candidates) == 1:
         return candidates[0]
@@ -196,6 +200,12 @@ def detect_legacy_time_dtype(path: Path) -> str:
         matches = [dtype for dtype in candidates if size // _itemsize(dtype) == n_expected]
         if len(matches) == 1:
             return matches[0]
+        if n_expected > 0:
+            # the two candidate counts differ by a factor 2; accept the closer one if it is within a quarter of the gap
+            distances = sorted((abs(size // _itemsize(dtype) - n_expected), dtype) for dtype in candidates)
+            gap = abs(size // _itemsize(X87) - size // _itemsize("<f8"))
+            if distances[0][0] < gap / 4:
+                return distances[0][1]
 
     plausible = []
     for dtype in candidates:

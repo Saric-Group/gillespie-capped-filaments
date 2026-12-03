@@ -12,7 +12,14 @@ legacy long-double time files, and checks:
     frap = frap times = each frap limit file
   - the first and last entries of the time files are finite, non-negative and non-decreasing, and the last interval time is
     close to sim_time
---port writes output_format.json (io.write_output_format) into every checked legacy run that passed; no data file changes.
+
+Each run gets one status:
+  ok    everything checks out
+  warn  readable, but the data has defects that are not format problems: counts that differ by a few unflushed entries
+        (the run ended without closing its files, e.g. a killed job), a truncated last frame, a run that ended before
+        sim_time, tiny negative lifetimes (seen in legacy runs with splitting/sequestration), no binary files at all
+  FAIL  a file cannot be read with the expected format (unknown file, bad size, undecidable width, implausible values)
+--port writes output_format.json (io.write_output_format) into every checked legacy run without FAIL; no data file changes.
 """
 from __future__ import annotations
 
@@ -27,10 +34,21 @@ import numpy as np
 from capped_filaments import io as cgc_io
 
 N_EDGE = 10_000  # entries read at the start and the end of large files
+TAIL_TOLERANCE = 4096  # entries a file may lose at its end when the solver did not close it (8 KiB stream buffers)
+NEGATIVE_LIFETIME_TOLERANCE = -1e-3  # legacy runs contain lifetimes of about -1e-6 s; warn on those, fail below this
 
 
-def _frames_count(path: Path, output_format: cgc_io.OutputFormat) -> int:
-    return sum(1 for _ in cgc_io.iter_frames(path, output_format=output_format))
+def _frames_count(path: Path, output_format: cgc_io.OutputFormat) -> tuple[int, bool]:
+    """Number of complete frames, and whether the file ends exactly after the last one."""
+    flat = cgc_io.read_array(path, mmap=True, output_format=output_format)
+    n_frames, index = 0, 0
+    while index < flat.size:
+        end = index + 1 + int(flat[index])
+        if end > flat.size:
+            return n_frames, False
+        index = end
+        n_frames += 1
+    return n_frames, True
 
 
 def _edge_entries(path: Path, output_format: cgc_io.OutputFormat) -> np.ndarray:
@@ -46,9 +64,14 @@ def _times_ok(values: np.ndarray) -> bool:
 
 
 def check_run(run_directory: Path) -> dict:
-    """Check one run directory; returns a dict with 'ok', 'problems' and what was found."""
-    result = {"run": str(run_directory), "problems": []}
-    problems = result["problems"]
+    """Check one run directory; returns a dict with 'status', 'ok', 'problems', 'warnings' and what was found."""
+    result = {"run": str(run_directory), "problems": [], "warnings": []}
+    problems, warnings = result["problems"], result["warnings"]
+
+    def compare(label, n_a, n_b):
+        """Count mismatch: a warning if it fits the unflushed tail of an unclosed run, a problem otherwise."""
+        if n_a != n_b:
+            (warnings if abs(n_a - n_b) <= TAIL_TOLERANCE else problems).append(f"{label}: {n_a} != {n_b}")
     try:
         output_format = cgc_io.OutputFormat.for_run(run_directory)
         result["format_version"] = output_format.version
@@ -58,7 +81,7 @@ def check_run(run_directory: Path) -> dict:
         result["n_bin_files"] = len(files)
         result["bin_bytes"] = sum(p.stat().st_size for p in files.values())
         if not files:
-            problems.append("no binary files")
+            warnings.append("no binary files")
 
         dtypes = {}
         for name, path in files.items():
@@ -77,48 +100,63 @@ def check_run(run_directory: Path) -> dict:
 
         if "gillespie_process.bin" in dtypes and "gillespie_timesteps.bin" in dtypes:
             result["n_steps"] = count("gillespie_process.bin")
-            if count("gillespie_timesteps.bin") != result["n_steps"]:
-                problems.append(f"steps: process {result['n_steps']} != timesteps {count('gillespie_timesteps.bin')}")
+            compare("steps (process != timesteps)", result["n_steps"], count("gillespie_timesteps.bin"))
 
         if "gillespie_lengths.bin" in dtypes:
-            n_frames = _frames_count(files["gillespie_lengths.bin"], output_format)
+            n_frames, complete = _frames_count(files["gillespie_lengths.bin"], output_format)
             result["n_frames"] = n_frames
+            if not complete:
+                warnings.append("gillespie_lengths.bin: last frame truncated")
             for name in ("gillespie_cappers.bin", "gillespie_sequestrated.bin", "gillespie_blocked.bin"):
-                if name in dtypes and _frames_count(files[name], output_format) != n_frames:
-                    problems.append(f"{name}: frame count differs from lengths ({n_frames})")
+                if name in dtypes:
+                    n_other, complete = _frames_count(files[name], output_format)
+                    if not complete:
+                        warnings.append(f"{name}: last frame truncated")
+                    compare(f"{name} frames != lengths frames", n_other, n_frames)
             if "gillespie_interval_times.bin" in dtypes:
-                if count("gillespie_interval_times.bin") != n_frames:
-                    problems.append(f"interval times: {count('gillespie_interval_times.bin')} entries != {n_frames} frames")
+                compare("interval times != frames", count("gillespie_interval_times.bin"), n_frames)
                 times = cgc_io.read_array(files["gillespie_interval_times.bin"], output_format=output_format)
                 if not (_times_ok(times) and np.all(np.diff(times) >= 0)):
                     problems.append("interval times not finite / non-negative / non-decreasing")
                 elif times.size:
                     result["last_interval_time"] = float(times[-1])
                     sim_time, print_interval = params.get("sim_time"), params.get("print_interval") or 0.0
-                    if sim_time is not None and not (sim_time - max(2 * print_interval, 1e-6 * sim_time) - 1.0
-                                                     <= times[-1] <= sim_time + 1.0):
-                        problems.append(f"last interval time {times[-1]:.6g} far from sim_time {sim_time}")
+                    # the last frame follows the step that crossed sim_time, so it can overshoot by that last dt
+                    n_dt = count("gillespie_timesteps.bin") or 0
+                    last_dt = float(cgc_io.read_entries(files["gillespie_timesteps.bin"], n_dt - 1, n_dt, output_format)[0]) \
+                        if n_dt else 0.0
+                    if sim_time is not None:
+                        if times[-1] > sim_time + last_dt + 1.0:
+                            problems.append(f"last interval time {times[-1]:.6g} beyond sim_time {sim_time} + last dt")
+                        elif times[-1] < sim_time - max(2 * print_interval, 1e-6 * sim_time) - 1.0:
+                            warnings.append(f"ended early: last interval time {times[-1]:.6g} of sim_time {sim_time}")
 
         if "gillespie_frap.bin" in dtypes:
             n_frap = count("gillespie_frap.bin")
             result["n_frap_entries"] = n_frap
             if "gillespie_frap_times.bin" in dtypes:
-                if count("gillespie_frap_times.bin") != n_frap:
-                    problems.append(f"frap times: {count('gillespie_frap_times.bin')} entries != frap {n_frap}")
+                compare("frap times != frap entries", count("gillespie_frap_times.bin"), n_frap)
                 edge = _edge_entries(files["gillespie_frap_times.bin"], output_format)
                 half = min(N_EDGE, edge.size)
                 if not (_times_ok(edge) and np.all(np.diff(edge[:half]) >= 0) and np.all(np.diff(edge[half:]) >= 0)):
                     problems.append("frap times (first/last entries) not finite / non-negative / non-decreasing")
             for name in files:
-                if name.startswith("gillespie_frap_limit") and name in dtypes and count(name) != n_frap:
-                    problems.append(f"{name}: {count(name)} entries != frap {n_frap}")
+                if name.startswith("gillespie_frap_limit") and name in dtypes:
+                    compare(f"{name} != frap entries", count(name), n_frap)
 
-        for name in ("gillespie_timesteps.bin", "gillespie_monomer_lifetimes.bin"):
-            if name in dtypes and not _times_ok(_edge_entries(files[name], output_format)):
-                problems.append(f"{name}: first/last entries not finite / non-negative")
+        if "gillespie_timesteps.bin" in dtypes and not _times_ok(_edge_entries(files["gillespie_timesteps.bin"], output_format)):
+            problems.append("gillespie_timesteps.bin: first/last entries not finite / non-negative")
+        for name in [n for n in ("gillespie_monomer_lifetimes.bin",) if n in dtypes]:
+            edge = _edge_entries(files[name], output_format)
+            if not (np.all(np.isfinite(edge)) and np.all(edge >= NEGATIVE_LIFETIME_TOLERANCE)):
+                problems.append(f"{name}: first/last entries not finite / clearly negative")
+            elif np.any(edge < 0):
+                warnings.append(f"{name}: {int(np.sum(edge < 0))} slightly negative values in the first/last entries "
+                                f"(min {float(edge.min()):.2g})")
     except Exception as error:  # report and continue with the next run
         problems.append(f"{type(error).__name__}: {error}")
     result["ok"] = not problems
+    result["status"] = "FAIL" if problems else ("warn" if warnings else "ok")
     return result
 
 
@@ -152,16 +190,16 @@ def main(argv=None) -> int:
                 cgc_io.write_output_format(run)
                 result["ported"] = True
             results.append(result)
-            status = "ok" if result["ok"] else "FAIL"
             times = ",".join(f"{k.split('_')[1]}={v}" for k, v in result.get("time_dtypes", {}).items())
-            print(f"{status:4} v{result.get('format_version', '?')} {experiment.name}/{run.name} "
-                  f"[{times}] {result.get('bin_bytes', 0) / 1e9:.2f} GB" + ("" if result["ok"] else f"  {result['problems']}"),
-                  flush=True)
+            notes = result["problems"] + result["warnings"]
+            print(f"{result['status']:4} v{result.get('format_version', '?')} {experiment.name}/{run.name} "
+                  f"[{times}] {result.get('bin_bytes', 0) / 1e9:.2f} GB" + (f"  {notes}" if notes else ""), flush=True)
 
-    n_fail = sum(not r["ok"] for r in results)
+    n_fail = sum(r["status"] == "FAIL" for r in results)
+    n_warn = sum(r["status"] == "warn" for r in results)
     dtypes = sorted({d for r in results for d in r.get("time_dtypes", {}).values()})
-    print(f"\n{len(results)} runs in {len({r['experiment'] for r in results})} experiments checked, {n_fail} failed; "
-          f"legacy time dtypes seen: {dtypes}")
+    print(f"\n{len(results)} runs in {len({r['experiment'] for r in results})} experiments checked, {n_fail} failed, "
+          f"{n_warn} with data warnings; legacy time dtypes seen: {dtypes}")
     if args.report:
         args.report.write_text(json.dumps(results, indent=2))
     return 1 if n_fail else 0

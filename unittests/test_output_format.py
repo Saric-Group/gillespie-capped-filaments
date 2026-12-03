@@ -104,6 +104,35 @@ class TestLegacy(unittest.TestCase):
         (self.tmp / "gillespie_lengths.bin").unlink()
         self.assertEqual(cgc_io.detect_legacy_time_dtype(self.tmp / "gillespie_interval_times.bin"), cgc_io.X87)
 
+    def test_empty_time_file(self):
+        self.write_run(cgc_io.X87)
+        (self.tmp / "gillespie_interval_times.bin").write_bytes(b"")
+        self.assertEqual(cgc_io.read_array(self.tmp / "gillespie_interval_times.bin").size, 0)
+
+    def test_detection_with_unflushed_tail(self):
+        # a killed job: the time file keeps 64 entries more than the frap file (fits both widths by size)
+        n = 64 * 4
+        frap_times = np.linspace(0.0, 10.0, n + 64)
+        np.zeros(n, dtype="<u4").tofile(self.tmp / "gillespie_frap.bin")
+        for long_double in (cgc_io.X87, "<f8"):
+            path = self.tmp / "gillespie_frap_times.bin"
+            path.write_bytes(cgc_io.encode_x87(frap_times) if long_double == cgc_io.X87 else frap_times.astype("<f8").tobytes())
+            self.assertEqual(cgc_io.detect_legacy_time_dtype(path), long_double)
+
+    def test_format_check_status(self):
+        from capped_filaments import format_check
+        self.write_run(cgc_io.X87)
+        (self.tmp / "cgc_input.json").write_text(json.dumps({"sim_time": 0.4, "print_interval": 0.1}))
+        result = format_check.check_run(self.tmp)
+        self.assertEqual(result["status"], "ok", result)
+        np.asarray([1.5, -2e-6], dtype="<f4").tofile(self.tmp / "gillespie_monomer_lifetimes.bin")
+        self.frap[:-1].tofile(self.tmp / "gillespie_frap.bin")  # one unflushed frap entry
+        result = format_check.check_run(self.tmp)
+        self.assertEqual(result["status"], "warn", result)
+        self.assertEqual(len(result["warnings"]), 2, result)
+        np.asarray([1.5, -1.0], dtype="<f4").tofile(self.tmp / "gillespie_monomer_lifetimes.bin")
+        self.assertEqual(format_check.check_run(self.tmp)["status"], "FAIL")
+
     def test_port_writes_format_only(self):
         self.write_run(cgc_io.X87)
         before = {p.name: p.read_bytes() for p in self.tmp.glob("*.bin")}
