@@ -6,7 +6,7 @@ PrintMode parse_print_mode(const std::string& name) {
     throw std::invalid_argument("Unknown print_mode '" + name + "', use 'standard' or 'visualise'.");
 }
 
-std::unique_ptr<BasePrinter> make_printer(PrintMode mode, float print_interval) {
+std::unique_ptr<BasePrinter> make_printer(PrintMode mode, double print_interval) {
     switch (mode) {
         case PrintMode::Visualise:
             return std::make_unique<VisualisationPrinter>(print_interval);
@@ -16,7 +16,7 @@ std::unique_ptr<BasePrinter> make_printer(PrintMode mode, float print_interval) 
     }
 }
 
-PrintGillespieState::PrintGillespieState(float print_interval) {
+PrintGillespieState::PrintGillespieState(double print_interval) {
     this->print_interval = print_interval;
     this->times_file = std::ofstream("gillespie_timesteps.bin", std::ios::binary);
     this->interval_times_file = std::ofstream("gillespie_interval_times.bin", std::ios::binary);
@@ -49,49 +49,34 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
     if ((gillespie_solver->gillespie_state->time - this->last_print) >= this->print_interval) {
         // as a little help, print the current time, percentage of simulation time and size of timestep to console
         std::printf(
-            "Time: %Lf, dt: %f\n", 
+            "Time: %f, dt: %f\n", 
             gillespie_solver->gillespie_state->time, 
             gillespie_solver->get_dt()
         );
     
-        this->interval_times_file.write(
-            reinterpret_cast<char*>(&gillespie_solver->gillespie_state->time), 
-            sizeof gillespie_solver->gillespie_state->time
-        );
-        
-        // write number of polymers to file
-        this->length_buffer = gillespie_solver->gillespie_state->polymers.size();
-        this->lengths_file.write(reinterpret_cast<char*>(&this->length_buffer), sizeof length_buffer);
-        
-        // write number of cappers to file
-        this->length_buffer = gillespie_solver->gillespie_state->n_cappers;
-        this->cappers_file.write(
-            reinterpret_cast<char *>(&this->length_buffer), 
-            sizeof this->length_buffer
-        );
-        
-        this->length_buffer = gillespie_solver->gillespie_state->n_sequestrated;
-        this->sequestrated_file.write(
-            reinterpret_cast<char *>(&this->length_buffer), 
-            sizeof this->length_buffer
-        );
+        using namespace output_format;
+        write_binary<real_t>(this->interval_times_file, gillespie_solver->gillespie_state->time);
+
+        // frame headers: number of polymers, cappers and sequestered complexes
+        write_binary<count_t>(this->lengths_file, gillespie_solver->gillespie_state->polymers.size());
+        write_binary<count_t>(this->cappers_file, gillespie_solver->gillespie_state->n_cappers);
+        write_binary<count_t>(this->sequestrated_file, gillespie_solver->gillespie_state->n_sequestrated);
 
         // for each polymer write length to length file and index to cappers file if capped
-        this->p_index_buffer = 0;
+        count_t p_index = 0;
         unsigned int n_cappers_found = 0;
         unsigned int n_sequestrated_found = 0;
         for(auto & polymer: gillespie_solver->gillespie_state->polymers) {
-            this->length_buffer = polymer.monomers.size();
-            this->lengths_file.write(reinterpret_cast<char*>(&length_buffer), sizeof length_buffer);
+            write_binary<count_t>(this->lengths_file, polymer.monomers.size());
             if (polymer.monomers.back() == 2) {
-                this->cappers_file.write(reinterpret_cast<char*>(&this->p_index_buffer), sizeof this->p_index_buffer);
+                write_binary<count_t>(this->cappers_file, p_index);
                 n_cappers_found++;
             }
             if (polymer.is_sequestrated) {
                 n_sequestrated_found++;
-                this->sequestrated_file.write(reinterpret_cast<char*>(&this->p_index_buffer), sizeof this->p_index_buffer);
+                write_binary<count_t>(this->sequestrated_file, p_index);
             }
-            this->p_index_buffer++;
+            p_index++;
         }
 
         // check if all cappers where found
@@ -114,15 +99,9 @@ void PrintGillespieState::print(GillespieSolver* gillespie_solver) {
         // set last print time
         this->last_print = gillespie_solver->gillespie_state->time;
     }
-    this->dt_buffer = gillespie_solver->get_dt();
-    // write time to file
-    this->times_file.write(reinterpret_cast<char*>(&this->dt_buffer), sizeof this->dt_buffer);
-
-    // write reaction index to file
-    this->process_file.write(
-        reinterpret_cast<char *>(&gillespie_solver->reaction_index), 
-        sizeof gillespie_solver->reaction_index
-    );
+    // every step: time step and id of the reaction that fired
+    output_format::write_binary<output_format::real_t>(this->times_file, gillespie_solver->get_dt());
+    output_format::write_binary<output_format::reaction_t>(this->process_file, gillespie_solver->reaction_index);
 
     // printf("n filaments: %d, reaction index: %d\n", (int)gillespie_solver->gillespie_state->polymers.size(), gillespie_solver->reaction_index);
     // printf("Last print time: %f, Current time: %f\n", this->last_print, gillespie_solver->time);

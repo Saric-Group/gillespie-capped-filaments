@@ -1,12 +1,14 @@
-from dataclasses import dataclass, asdict
 import json
 import os
 from pathlib import Path
-import ctypes
 
 import click
 import numpy as np
 import pandas as pd
+
+from . import io as cgc_io
+# the parameter classes used to live here; re-exported so existing imports keep working
+from .parameters import EquilibriumFilamentParameters, MultiFilamentParameters, SingleFilamentParameters  # noqa: F401
 
 
 def _flush_file(file_handle):
@@ -19,7 +21,7 @@ class CGCAnalysis:
 
     @staticmethod
     def _get_length_mmap(file_path: Path):
-        return np.memmap(file_path, dtype=ctypes.c_uint64)
+        return cgc_io.read_array(file_path, mmap=True)
 
     @staticmethod
     def get_frame_indices(len_file_path: Path):
@@ -112,23 +114,24 @@ class CGCAnalysis:
         ], dtype=np.int32)
 
     def _get_timestep_mmap(file_path: Path):
-        return np.memmap(file_path, dtype=ctypes.c_float)
+        return cgc_io.read_array(file_path, mmap=True)
 
     @staticmethod
     def load_timestep_file(file_path: Path):
-        return np.fromfile(file_path, dtype=ctypes.c_float)
+        # dtype from the run's output format, so this also reads e.g. the lifetime file correctly
+        return cgc_io.read_array(file_path)
     
     @staticmethod
     def load_interval_times_file(file_path: Path):
-        return np.fromfile(file_path, dtype=ctypes.c_longdouble)
+        return cgc_io.read_array(file_path)
     
     @staticmethod
     def _get_process_mmap(file_path: Path):
-        return np.memmap(file_path, dtype=ctypes.c_uint)
+        return cgc_io.read_array(file_path, mmap=True)
 
     @staticmethod
     def load_process_file(file_path: Path):
-        return np.fromfile(file_path, dtype=ctypes.c_uint)
+        return cgc_io.read_array(file_path)
     
     @staticmethod
     def print_directory_progress(
@@ -388,7 +391,7 @@ class CGCAnalysis:
             if verbose:
                 echo_func(f"Using frap_time from parameters: {frap_time}")
 
-        fluorescence_times_mmap = np.memmap(run_directory / "gillespie_frap_times.bin", mode='r', dtype=ctypes.c_longdouble)
+        fluorescence_times_mmap = cgc_io.read_array(run_directory / "gillespie_frap_times.bin", mmap=True)
 
         all_frap_files = list(run_directory.glob("gillespie_frap*.bin"))
         if verbose:
@@ -399,7 +402,7 @@ class CGCAnalysis:
         for target_frap_file in target_file_list:
             suffix = target_frap_file.stem.split("gillespie_frap_limit")[-1] if "gillespie_frap_limit" in target_frap_file.stem else ""
 
-            fluorescence_mmap = np.memmap(target_frap_file, mode='r', dtype=ctypes.c_uint32)
+            fluorescence_mmap = cgc_io.read_array(target_frap_file, mmap=True)
             frap_times, half_recovery_times = CGCAnalysis._evaluate_frap_file(
                 fluorescence_mmap, fluorescence_times_mmap, frap_time, pre_frap_bins, verbose=verbose, echo_func=echo_func
             )
@@ -435,8 +438,8 @@ class CGCAnalysis:
         Returns:
             tuple[float, float, float]: mean, std and length (in simulation time) of the window.
         """
-        fluorescence_mmap = np.memmap(run_directory / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
-        times_mmap = np.memmap(run_directory / "gillespie_frap_times.bin", mode='r', dtype=ctypes.c_longdouble)
+        fluorescence_mmap = cgc_io.read_array(run_directory / "gillespie_frap.bin", mmap=True)
+        times_mmap = cgc_io.read_array(run_directory / "gillespie_frap_times.bin", mmap=True)
 
         t_end = float(times_mmap[-1])
         last_bleach = np.ceil(t_end / frap_time - 1) * frap_time
@@ -752,7 +755,7 @@ class CGCAnalysisUtilities:
             results.update(spreads)
 
         # load fluorescence data
-        fluorescence_mmap = np.memmap(results_dir / "gillespie_frap.bin", mode='r', dtype=ctypes.c_uint32)
+        fluorescence_mmap = cgc_io.read_array(results_dir / "gillespie_frap.bin", mmap=True)
         results['mean_fluorescence'] = np.mean(fluorescence_mmap[-nlast_fluorescence:])
         results['std_fluorescence'] = np.std(fluorescence_mmap[-nlast_fluorescence:])
         for frap_file in (results_dir).glob("gillespie_frap_limit*.bin"):
@@ -761,107 +764,13 @@ class CGCAnalysisUtilities:
         
             length_limit = frap_file.stem.split("gillespie_frap_limit")[-1]
             int_length = int(length_limit) if length_limit.isdigit() else 0
-            results[f'mean_fluorescence{length_limit}'] = np.mean(np.memmap(
-                frap_file, mode='r', dtype=ctypes.c_uint32)[-nlast_fluorescence:]
+            results[f'mean_fluorescence{length_limit}'] = np.mean(cgc_io.read_array(
+                frap_file, mmap=True)[-nlast_fluorescence:]
             )
             if verbose:
                 print(f"Loaded mean FRAP fluorescence for length limit {length_limit}: {results[f'mean_fluorescence{length_limit}']:.2e}")
 
         return results
-
-@dataclass
-class SingleFilamentParameters:
-    hydrolysis_rate: float
-    addition_rate: float
-    dissociation_rate: float
-    sim_time: float
-
-    capping_rate: float = None
-
-    rng_seed: int = None
-    print_interval: float = None
-    print_mode: str = None # 'standard' or 'visualise'
-    monomer_lifetimes: bool = None
-    lifetime_filename: str = None
-
-    run_mode: str = 'single_filament'
-
-    def to_dict(self):
-        return {k: v for k, v in asdict(self).items() if v is not None}
-
-@dataclass
-class MultiFilamentParameters:
-    hydrolysis_rate: float
-    addition_rate: float
-    dissociation_rate: float
-    sim_time: float
-    
-    capping_rate: None |float = None
-    nucleation_rate: None |float = None
-    denucleation_rate: None |float = None
-
-    monomer_reservoir: None |int = None
-    capper_reservoir: None |float = None
-    poly_mono_fraction: None |float = None
-    sequestration_rate: None |float = None
-    second_order_start_growth: None |bool = None
-    splitting_rate: None |float = None
-    gtp_reservoir: None |int = None
-    gtp_recovery_rate: None |float = None
-
-    rng_seed: None |int = None
-    print_interval: None |float = None
-    print_mode: None | str = None # 'standard' or 'visualise'
-    monomer_lifetimes: None |bool = None
-    lifetime_filename: None |str = None
-    frap_time: None | float = None
-    fluorescence_limits: None | list[int] = None
-
-    run_mode: str = 'multi_filament'
-
-    def to_dict(self):
-        return {k: v for k, v in asdict(self).items() if v is not None}
-    
-    @classmethod
-    def from_file(cls, file_path: Path):
-        with open(file_path, 'r') as file:
-            param_dict = json.load(file)
-        
-        return cls(**param_dict)
-
-@dataclass
-class EquilibriumFilamentParameters:
-    addition_rate: float
-    dissociation_rate: float
-    monomer_reservoir: int
-    sim_time: float
-
-    wegner_multiplier: None | float = None # mult between on-rates on growing/shrinking end
-    capping_rate: None | float = None # deactivates capping if not set or 0.
-    nucleation_rate: None | float = None # automatically sets to addition rate if not set
-    denucleation_rate: None | float = None # sets to dissociation rate automatically
-    poly_mono_fraction: None | float = None # uses first order nucleation if no multiplicative factor is given
-    capper_reservoir: None | int = None
-
-    rng_seed: None | int = None
-    print_interval: None | float = None
-    print_mode: None | str = None # 'standard' or 'visualise'
-    monomer_lifetimes: None | bool = None
-    lifetime_filename: None | str = None
-    frap_time: None | float = None
-    fluorescence_limits: None | list[int] = None
-    
-    run_mode: str = 'equilibrium_filament'
-
-    def to_dict(self):
-        return {k: v for k, v in asdict(self).items() if v is not None}
-    
-    @classmethod
-    def from_file(cls, file_path: Path):
-        with open(file_path, 'r') as file:
-            param_dict = json.load(file)
-        
-        return cls(**param_dict)
 
 @click.group()
 def cli():

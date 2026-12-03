@@ -11,6 +11,7 @@
 class GillespieSolver;
 
 # include "gillespie_solver.h"
+# include "output_format.h"
 
 // Selects which printer the solver uses, set by "print_mode" in the input json
 enum class PrintMode {
@@ -26,16 +27,13 @@ public:
 };
 
 PrintMode parse_print_mode(const std::string& name);
-std::unique_ptr<BasePrinter> make_printer(PrintMode mode, float print_interval);
+std::unique_ptr<BasePrinter> make_printer(PrintMode mode, double print_interval);
 
 class PrintGillespieState : public BasePrinter {
 protected:
-    float print_interval;
-    long double last_print{0};
+    double print_interval;
+    double last_print{0};
 private:
-    long unsigned int length_buffer{0};
-    float dt_buffer{0};
-    long unsigned int p_index_buffer{0};
     std::ofstream times_file;
     std::ofstream interval_times_file;
     std::ofstream lengths_file;
@@ -43,7 +41,7 @@ private:
     std::ofstream cappers_file;
     std::ofstream sequestrated_file;
 public:
-    PrintGillespieState(float print_interval=0.F);
+    PrintGillespieState(double print_interval=0.0);
     void print(GillespieSolver* gillespie_solver) override;
     void finish() override;
 };
@@ -53,7 +51,7 @@ private:
     std::ofstream visualisation_file;
 
 public:
-    VisualisationPrinter(float print_interval=0.F) : PrintGillespieState(print_interval) {
+    VisualisationPrinter(double print_interval=0.0) : PrintGillespieState(print_interval) {
         this->visualisation_file.open("visualisation.txt");
     };
     void print(GillespieSolver* gillespie_solver) override;

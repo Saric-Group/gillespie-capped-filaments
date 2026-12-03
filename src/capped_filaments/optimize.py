@@ -9,6 +9,7 @@ import numpy as np
 from scipy.integrate import simpson
 
 from capped_filaments.cgc_interface import SingleFilamentParameters, MultiFilamentParameters, CGCAnalysis
+from capped_filaments import io as cgc_io
 
 class SPSA:
     def __init__(
@@ -213,7 +214,7 @@ class CGCOptimizer:
         Calculate the length distribution of polymers from the solver's output.
         """
 
-        monomer_lifetimes = CGCAnalysis.load_timestep_file(self.working_dir / "gillespie_monomer_lifetimes.bin")
+        monomer_lifetimes = cgc_io.read_array(self.working_dir / "gillespie_monomer_lifetimes.bin")
         if n_last is not None:
             # use only the last n_last lifetimes
             monomer_lifetimes = monomer_lifetimes[-n_last:]

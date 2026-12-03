@@ -1,8 +1,8 @@
 # include "test_reactions.h"
 
 bool approximatelyEqualRel(double a, double b, double relEpsilon) {
-    // float diff = std::abs(a - b);
-    // float rs = (std::max(std::abs(a), std::abs(b)) * relEpsilon);
+    // double diff = std::abs(a - b);
+    // double rs = (std::max(std::abs(a), std::abs(b)) * relEpsilon);
 	return (std::abs(a - b) <= (std::max(std::abs(a), std::abs(b)) * relEpsilon));
 };
 
@@ -19,13 +19,13 @@ int test_nucleation() {
     // test monomer reservoir
     dsolver.add_reaction(
         std::make_unique<Nucleation>(
-            std::make_unique<MonomerReservoir>(1.F)
+            std::make_unique<MonomerReservoir>(1.0)
         )
     );
 
     // Test rates for multiple steps
     for(unsigned int ii=0; ii<n_monomers/2; ii++){
-        if (!dsolver.is_rate_equal(0, (float)(n_monomers-ii*2)/n_monomers)) {
+        if (!dsolver.is_rate_equal(0, (double)(n_monomers-ii*2)/n_monomers)) {
             std::printf("Unexpected rate in Monomer Reservoir\n");
             return 0;
         }
@@ -33,7 +33,7 @@ int test_nucleation() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in Monomer Reservoir\n");
         return 0;
     }
@@ -62,13 +62,13 @@ int test_nucleation() {
     // test gtp reservoir
     dsolver.add_reaction(
         std::make_unique<Nucleation>(
-            std::make_unique<GTPReservoir>(1.F)
+            std::make_unique<GTPReservoir>(1.0)
         )
     );
 
     // Test rates for multiple steps
     for(unsigned int ii=0; ii<n_gtp/2; ii++){
-        if (!dsolver.is_rate_equal(0, (float)(n_gtp-ii*2)/n_gtp)) {
+        if (!dsolver.is_rate_equal(0, (double)(n_gtp-ii*2)/n_gtp)) {
             std::printf("Unexpected rate in GTP Reservoir\n");
             return 0;
         }
@@ -76,7 +76,7 @@ int test_nucleation() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in GTP Reservoir\n");
         return 0;
     }
@@ -105,7 +105,7 @@ int test_nucleation() {
     // test monomer and gtp reservoir
     dsolver.add_reaction(
         std::make_unique<Nucleation>(
-            std::make_unique<MonomerGTPReservoir>(1.F)
+            std::make_unique<MonomerGTPReservoir>(1.0)
         )
     );
 
@@ -113,7 +113,7 @@ int test_nucleation() {
     for(unsigned int ii=0; ii<n_monomers/2; ii++){
         if (!dsolver.is_rate_equal(
             0, 
-            ((float)(n_monomers-ii*2)/n_monomers)*((float)(n_gtp-ii*2)/n_gtp)
+            ((double)(n_monomers-ii*2)/n_monomers)*((double)(n_gtp-ii*2)/n_gtp)
         )) {
             std::printf("Unexpected rate in Monomer GTP Reservoir\n");
             return 0;
@@ -122,7 +122,7 @@ int test_nucleation() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in Monomer GTP Reservoir\n");
         return 0;
     }
@@ -150,7 +150,7 @@ int test_hydrolysis() {
 
     dsolver.add_reaction(
         std::make_unique<Hydrolysis>(
-            std::make_unique<HydrolysisRate>(1.F)
+            std::make_unique<HydrolysisRate>(1.0)
         )
     );
 
@@ -169,7 +169,7 @@ int test_hydrolysis() {
 
     // Test rates for multiple steps
     for(unsigned int ii=0; ii<10000; ii++){
-        if (!dsolver.is_rate_equal(0, (float)(10000-ii))) {
+        if (!dsolver.is_rate_equal(0, (double)(10000-ii))) {
             std::printf("Unexpected rate in Hydrolysis\n");
             return 0;
         }
@@ -177,7 +177,7 @@ int test_hydrolysis() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in Hydrolysis\n");
         return 0;
     }
@@ -221,7 +221,7 @@ int test_addition() {
     dsolver.initialize_rng();
 
     dsolver.gillespie_state = new GillespieState(n_monomers, n_cappers, n_gtp);
-    Nucleation nucleator(std::make_unique<MonomerReservoir>(1.F));
+    Nucleation nucleator(std::make_unique<MonomerReservoir>(1.0));
     // nucleate 10 polymers
     for(unsigned int ii=0; ii<n_polymers; ii++){
         nucleator.react(dsolver.gillespie_state, nullptr);
@@ -229,13 +229,13 @@ int test_addition() {
 
     dsolver.add_reaction(
         std::make_unique<EndGrowth>(
-            std::make_unique<MonomerReservoirUncapped>(1.F)
+            std::make_unique<MonomerReservoirUncapped>(1.0)
         )
     );
 
     // Test rates for multiple steps
     for(unsigned int ii=0; ii<n_monomers-n_polymers*2; ii++){
-        if (!dsolver.is_rate_equal(0, (float)n_polymers*(float)(n_monomers-ii-n_polymers*2)/n_monomers)) {
+        if (!dsolver.is_rate_equal(0, (double)n_polymers*(double)(n_monomers-ii-n_polymers*2)/n_monomers)) {
             std::printf("Unexpected rate in End Growth\n");
             return 0;
         }
@@ -243,7 +243,7 @@ int test_addition() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in End Growth\n");
         return 0;
     }
@@ -275,13 +275,13 @@ int test_addition() {
 
     dsolver.add_reaction(
         std::make_unique<EndGrowth>(
-            std::make_unique<GTPReservoirUncapped>(1.F)
+            std::make_unique<GTPReservoirUncapped>(1.0)
         )
     );
 
     // Test rates for multiple steps
     for(unsigned int ii=0; ii<n_gtp-n_polymers*2; ii++){
-        if (!dsolver.is_rate_equal(0, (float)n_polymers*(float)(n_gtp-ii-n_polymers*2)/n_gtp)) {
+        if (!dsolver.is_rate_equal(0, (double)n_polymers*(double)(n_gtp-ii-n_polymers*2)/n_gtp)) {
             std::printf("Unexpected rate in GTP Reservoir End Growth\n");
             return 0;
         }
@@ -289,7 +289,7 @@ int test_addition() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in GTP Reservoir End Growth\n");
         return 0;
     }
@@ -321,7 +321,7 @@ int test_addition() {
 
     dsolver.add_reaction(
         std::make_unique<EndGrowth>(
-            std::make_unique<MonomerGTPReservoirUncapped>(1.F)
+            std::make_unique<MonomerGTPReservoirUncapped>(1.0)
         )
     );
 
@@ -329,7 +329,7 @@ int test_addition() {
     for(unsigned int ii=0; ii<n_gtp-n_polymers*2; ii++){
         if (!dsolver.is_rate_equal(
             0, 
-            (float)n_polymers*(float)(n_monomers-ii-n_polymers*2)/n_monomers*(float)(n_gtp-ii-n_polymers*2)/n_gtp
+            (double)n_polymers*(double)(n_monomers-ii-n_polymers*2)/n_monomers*(double)(n_gtp-ii-n_polymers*2)/n_gtp
         )) {
             std::printf("Unexpected rate in Monomer GTP Reservoir End Growth\n");
             return 0;
@@ -338,7 +338,7 @@ int test_addition() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in Monomer GTP Reservoir End Growth\n");
         return 0;
     }
@@ -385,13 +385,13 @@ int test_capping() {
 
     dsolver.add_reaction(
         std::make_unique<EndCapping>(
-            std::make_unique<CapperReservoirUncapped>(1.F)
+            std::make_unique<CapperReservoirUncapped>(1.0)
         )
     );
 
     // Test rates for multiple steps
     for(unsigned int ii=0; ii<n_cappers; ii++){
-        if (!dsolver.is_rate_equal(0, (float)(n_polymers-ii)*(float)(n_cappers-ii)/n_cappers)) {
+        if (!dsolver.is_rate_equal(0, (double)(n_polymers-ii)*(double)(n_cappers-ii)/n_cappers)) {
             std::printf("Unexpected rate in End Capping limited by cappers\n");
             return 0;
         }
@@ -399,7 +399,7 @@ int test_capping() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in End Capping limited by cappers\n");
         return 0;
     }
@@ -413,7 +413,7 @@ int test_capping() {
     }
 
     for(unsigned int ii=0; ii<n_polymers; ii++){
-        if (!dsolver.is_rate_equal(0, (float)(n_polymers-ii)*(float)(n_cappers-ii)/(n_cappers))) {
+        if (!dsolver.is_rate_equal(0, (double)(n_polymers-ii)*(double)(n_cappers-ii)/(n_cappers))) {
             std::printf("Unexpected rate in End Capping limited by polymers\n");
             return 0;
         }
@@ -421,7 +421,7 @@ int test_capping() {
             return 0;
         }
     }
-    if (!dsolver.is_rate_equal(0, 0.F)) {
+    if (!dsolver.is_rate_equal(0, 0.0)) {
         std::printf("Unexpected non-zero rate in End Capping limited by polymers\n");
         return 0;
     }
@@ -437,17 +437,17 @@ int test_capping() {
     // add hydrolysis, shrinkage and denucleation reactions
     dsolver.add_reaction(
         std::make_unique<Hydrolysis>(
-            std::make_unique<HydrolysisRate>(0.01F)
+            std::make_unique<HydrolysisRate>(0.01)
         )
     );
     dsolver.add_reaction(
         std::make_unique<StartShrinkage>(
-            std::make_unique<HydrolisedStartRate>(0.1F)
+            std::make_unique<HydrolisedStartRate>(0.1)
         )
     );
     dsolver.add_reaction(
         std::make_unique<Denucleation>(
-            std::make_unique<DenucleationRate>(0.1F)
+            std::make_unique<DenucleationRate>(0.1)
         )
     );
 
@@ -488,7 +488,7 @@ int test_capping() {
         return 0;
     }
     for(unsigned int ii=0; ii<4; ii++){
-        if(!dsolver.is_rate_equal(ii, 0.F)){
+        if(!dsolver.is_rate_equal(ii, 0.0)){
             std::printf("Rate not zero in empty state\n");
             return 0;
         }
@@ -508,12 +508,12 @@ int test_eq_start_shrinkage() {
         state.polymers.back().n_gdp = 5;
         state.n_gdp += 5;
     }
-    EqStartShrinkage shrinkage(std::make_unique<PolymerDependentRate>(1.F));
+    EqStartShrinkage shrinkage(std::make_unique<PolymerDependentRate>(1.0));
 
     // random number r picks polymer floor(r * n_polymers)
-    const float randnums[3] = {0.1F, 0.5F, 0.9F};
+    const double randnums[3] = {0.1, 0.5, 0.9};
     for (unsigned int p = 0; p < 3; p++) {
-        float r = randnums[p];
+        double r = randnums[p];
         if (!shrinkage.react(&state, &r)) {
             std::printf("EqStartShrinkage react failed\n");
             return 0;
@@ -533,7 +533,7 @@ int test_eq_start_shrinkage() {
     // dimers denucleate instead of shrinking
     GillespieState dimer_state(100, 0, 0);
     dimer_state.nucleate();
-    float r = 0.F;
+    double r = 0.0;
     if (!shrinkage.react(&dimer_state, &r) || !dimer_state.polymers.empty() || dimer_state.n_gtp != 0) {
         std::printf("EqStartShrinkage did not denucleate a dimer\n");
         return 0;
