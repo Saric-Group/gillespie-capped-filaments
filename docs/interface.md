@@ -3,7 +3,7 @@
 This page is the contract between the C++ solver and the Python package. If you change a key, a default or a dtype on one side, change the other side and this page in the same commit.
 
 - Input keys are parsed in `lib/gillespie_solver/main.cpp`; the Python side is the parameter classes at the end of `src/capped_filaments/cgc_interface.py`.
-- Output files are written by `lib/gillespie_solver/printers.cpp` and the state classes in `lib/gillespie_solver/gillespie_states.h`; the Python readers are the `CGCAnalysis.load_*` / `_get_*_mmap` methods in `cgc_interface.py`.
+- Output files are written by `lib/gillespie_solver/printers.cpp` and the state classes in `lib/gillespie_solver/gillespie_states.h`, all through `write_binary` in `lib/gillespie_solver/output_format.h`, which defines the on-disk types. The Python readers are in `src/capped_filaments/io.py` (`read_array`, `iter_frames`); the `CGCAnalysis.load_*` methods use them.
 
 > **May change:** the tables below are written by hand from `main.cpp`. Generating them from one key definition, and making the solver reject unknown keys, is planned.
 
@@ -11,7 +11,7 @@ This page is the contract between the C++ solver and the Python package. If you 
 
 `cgcfilaments -in <file>` reads one JSON object (default file `cgc_input.json`). `run_mode` selects the solver. Keys marked **required** must be present; any other missing key gets the default shown. **Unknown keys are ignored without a warning**, so check spelling.
 
-On the Python side, use the parameter class of the run mode and write `params.to_dict()`: fields left at `None` are dropped, so the C++ default applies.
+On the Python side, use the parameter class of the run mode (`capped_filaments.parameters`, also importable from `cgc_interface`) and write `params.to_dict()`: fields left at `None` are dropped, so the C++ default applies.
 
 | Python class | `run_mode` |
 |---|---|
@@ -77,20 +77,27 @@ Growth and shrinkage at both ends (no hydrolysis), see [model.md](model.md#equil
 
 ## Output files
 
-All files are written to the solver's working directory. Binary files are flat streams in native byte order with no header; the Python dtype is what `CGCAnalysis` reads.
+All files are written to the solver's working directory. Binary files are flat little-endian streams of one fixed-width type each, with no header, so they have the same size and meaning on every machine (output format version 2). Next to them the solver writes **`output_format.json`** with the format version and the NumPy dtype of every binary file the run can produce:
 
-| File | Written | C++ type → Python dtype | Content |
+```json
+{"format_version": 2, "byte_order": "little",
+ "files": {"gillespie_timesteps.bin": "<f8", "gillespie_process.bin": "<u4", ...}}
+```
+
+Read the files with `capped_filaments.io.read_array(path)` (or `iter_frames` for frame files): the dtype is taken from that file, so analysis code never names a dtype.
+
+| File | Written | dtype | Content |
 |---|---|---|---|
-| `gillespie_timesteps.bin` | every step | `float` → `c_float` | time step dt |
-| `gillespie_process.bin` | every step | `unsigned int` → `c_uint` | id of the reaction that fired (order in [model.md](model.md)) |
-| `gillespie_interval_times.bin` | every frame | `long double` → `c_longdouble` | simulated time of the frame |
-| `gillespie_lengths.bin` | every frame | `unsigned long` → `c_uint64` | frame = `[n_filaments, L_0, …, L_{n−1}]`, lengths include a tip capper |
-| `gillespie_cappers.bin` | every frame | `unsigned long` → `c_uint64` | frame = `[n_capped, i_0, …]`, indices into that frame's filament list |
-| `gillespie_sequestrated.bin` | every frame | `unsigned long` → `c_uint64` | frame = `[n_sequestered, i_0, …]`, same indexing |
-| `gillespie_monomer_lifetimes.bin` | whenever a monomer leaves a filament | `float` → `c_float` | time between the monomer's binding and unbinding. Not written for cappers or for sequestered complexes |
-| `gillespie_frap.bin` | at every change of the fluorescent count, and at each bleach | `unsigned int` → `c_uint32` | number of fluorescent (unbleached) monomers in filaments |
-| `gillespie_frap_times.bin` | with every `gillespie_frap.bin` entry | `long double` → `c_longdouble` | time of the entry |
-| `gillespie_frap_limit<L>.bin` | with every `gillespie_frap.bin` entry | `unsigned int` → `c_uint32` | fluorescent monomers in filaments of length ≥ L |
+| `gillespie_timesteps.bin` | every step | `<f8` | time step dt |
+| `gillespie_process.bin` | every step | `<u4` | id of the reaction that fired (order in [model.md](model.md)) |
+| `gillespie_interval_times.bin` | every frame | `<f8` | simulated time of the frame |
+| `gillespie_lengths.bin` | every frame | `<u8` | frame = `[n_filaments, L_0, …, L_{n−1}]`, lengths include a tip capper |
+| `gillespie_cappers.bin` | every frame | `<u8` | frame = `[n_capped, i_0, …]`, indices into that frame's filament list |
+| `gillespie_sequestrated.bin` | every frame | `<u8` | frame = `[n_sequestered, i_0, …]`, same indexing |
+| `gillespie_monomer_lifetimes.bin` | whenever a monomer leaves a filament | `<f8` | time between the monomer's binding and unbinding. Not written for cappers or for sequestered complexes |
+| `gillespie_frap.bin` | at every change of the fluorescent count, and at each bleach | `<u4` | number of fluorescent (unbleached) monomers in filaments |
+| `gillespie_frap_times.bin` | with every `gillespie_frap.bin` entry | `<f8` | time of the entry |
+| `gillespie_frap_limit<L>.bin` | with every `gillespie_frap.bin` entry | `<u4` | fluorescent monomers in filaments of length ≥ L |
 | `visualisation.txt` | every frame, `print_mode: "visualise"` | text | `TIME: <t>`, then one line per filament with its monomer types |
 
 Notes:
@@ -102,4 +109,8 @@ Notes:
 - The FRAP files are written at every change of the fluorescent count, not per frame, so they can be much larger than the other files.
 - `run_mode: "single_filament"` and `"equilibrium_filament"` write the same per-step and per-frame files.
 
-> **Platform warning:** `long double` is 16 bytes on x86-64 Linux (the cluster) and 8 bytes on Apple Silicon. `gillespie_interval_times.bin` and `gillespie_frap_times.bin` written on one cannot be read with `c_longdouble` on the other. Evaluate runs on the machine type that produced them, or read these two files with an explicit dtype.
+## Older runs (format version 1)
+
+Run directories without `output_format.json` were written before format version 2 (December 2026). `capped_filaments.io` reads them with `LEGACY_FORMAT`: `gillespie_timesteps.bin` and the lifetime file are `<f4`, the frame files `<u8`, process and FRAP counts `<u4`. The two time files (`gillespie_interval_times.bin`, `gillespie_frap_times.bin`) hold a C++ `long double`, whose size depends on the machine that ran the solver: 16-byte x87 extended precision on x86-64 Linux (the cluster), 8 bytes on Apple Silicon. The reader detects the width per file (entry count against `gillespie_lengths.bin` / `gillespie_frap.bin`) and decodes x87 values to float64.
+
+`python -m capped_filaments.format_check <experiments dir>` checks a sample of run directories (sizes, entry counts, time values) without loading large files. With `--port` it writes an `output_format.json` into each legacy run that passed, recording the detected dtypes (`format_version` stays 1, x87 files are marked `"x87"`). No data file is changed; reading then no longer needs detection. Each run is reported `ok`, `warn` (readable, but with data defects such as a few entries lost at the end of a killed job, a truncated last frame or a few negative lifetimes) or `FAIL` (a file cannot be read with the expected format); `--port` skips `FAIL` runs. On the cluster data (December 2026, 74 sampled runs) every run was readable and every legacy time file was x87.

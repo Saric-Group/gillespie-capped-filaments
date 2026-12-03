@@ -7,7 +7,7 @@ BaseReaction::BaseReaction(std::unique_ptr<BaseRateCalulator> rate_calculator)
 
 // TODO: this would all be faster if they had pointers to the polymers
 
-int Hydrolysis::react(BaseVState* gillespie_state, float *randnum)
+int Hydrolysis::react(BaseVState* gillespie_state, double *randnum)
 {   
     this->gtp_counter=0;
     this->p_index=0;
@@ -34,7 +34,7 @@ int Hydrolysis::react(BaseVState* gillespie_state, float *randnum)
     return 0;
 }
 
-int EndCapping::react(BaseVState* gillespie_state, float* randnum) {
+int EndCapping::react(BaseVState* gillespie_state, double* randnum) {
     // all possible capping sites
     *randnum *= gillespie_state->polymers.size() - gillespie_state->n_cappers;
 
@@ -55,7 +55,7 @@ int EndCapping::react(BaseVState* gillespie_state, float* randnum) {
     return 0;
 }
 
-int StartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
+int StartShrinkage::react(BaseVState* gillespie_state, double* randnum) {
     this->p_index = 0;
     this->gdp_start_counter = 0;
     this->n_gdp_start = 0;
@@ -89,7 +89,7 @@ int StartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
     return 0;
 }
 
-int EndGrowth::react(BaseVState* gillespie_state, float* randnum) {
+int EndGrowth::react(BaseVState* gillespie_state, double* randnum) {
     this->p_index = 0;
     this->uncapped_counter = 0;
 
@@ -109,12 +109,12 @@ int EndGrowth::react(BaseVState* gillespie_state, float* randnum) {
 }
 
 // multi-filament/reservoir reactions
-int Nucleation::react(BaseVState* gillespie_state, float* randnum) {
+int Nucleation::react(BaseVState* gillespie_state, double* randnum) {
     gillespie_state->nucleate();
     return 1;
 }
 
-int Denucleation::react(BaseVState* gillespie_state, float* randnum) {
+int Denucleation::react(BaseVState* gillespie_state, double* randnum) {
     this->p_index = 0;
     this->lentwo_polymer_counter = 0;
 
@@ -149,18 +149,18 @@ int Denucleation::react(BaseVState* gillespie_state, float* randnum) {
     return 0;
 }
 
-int Sequestration::react(BaseVState* gillespie_state, float* randnum) {
+int Sequestration::react(BaseVState* gillespie_state, double* randnum) {
     gillespie_state->nucleate_capped(true); // mark as sequestration using true
     return 1;
 }
 
-int RecoverGTP::react(BaseVState* gillespie_state, float* randnum) {
+int RecoverGTP::react(BaseVState* gillespie_state, double* randnum) {
     // TODO: maybe it makes sense to do n at a time here? If yes also add to rate.
     gillespie_state->dehydrolysed_gtp--;
     return 1;
 }
 
-int GTPReservoirStartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
+int GTPReservoirStartShrinkage::react(BaseVState* gillespie_state, double* randnum) {
     if (StartShrinkage::react(gillespie_state, randnum)) {
         gillespie_state->dehydrolysed_gtp++;
         return 1;
@@ -168,7 +168,7 @@ int GTPReservoirStartShrinkage::react(BaseVState* gillespie_state, float* randnu
     return 0;
 }
 
-int Splitting::react(BaseVState* gillespie_state, float* randnum) {
+int Splitting::react(BaseVState* gillespie_state, double* randnum) {
     this->site_index = 0;
     this->m_index = 0;
     this->p_index = 0;
@@ -206,11 +206,11 @@ int Splitting::react(BaseVState* gillespie_state, float* randnum) {
     return 0;
 }
 
-int StartGrowth::react(BaseVState* gillespie_state, float* randnum) {
+int StartGrowth::react(BaseVState* gillespie_state, double* randnum) {
     // this->p_index = 0;
 
     // number of available sites for growth
-    *randnum *= (float)(gillespie_state->polymers.size());
+    *randnum *= (double)(gillespie_state->polymers.size());
     gillespie_state->grow_start((unsigned int)*randnum);
     return 1;
 

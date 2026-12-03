@@ -16,18 +16,18 @@ class BasePrinter;
 class GillespieSolver
 {
 protected:
-    std::vector<float> rates;
+    std::vector<double> rates;
     std::vector<std::unique_ptr<BaseReaction>> reactions;
 
-    std::uniform_real_distribution<float> *uniform_dist;
+    std::uniform_real_distribution<double> *uniform_dist;
     std::mt19937 * generator;
 
     // step variables
-    float step_rate {0};
-    float dt {0};
-    float rate_sum {0};
-    float r2 {0};
-    float react_random_number {0};
+    double step_rate {0};
+    double dt {0};
+    double rate_sum {0};
+    double r2 {0};
+    double react_random_number {0};
 public:
     unsigned int reaction_index {0};
     // Needs to be more precise to account for long simulations
@@ -42,17 +42,17 @@ public:
     // it should now be passed to all functions by reference https://stackoverflow.com/questions/30905487/how-can-i-pass-stdunique-ptr-into-a-function
     BaseVState* gillespie_state;
 
-    float get_dt(){return this->dt;};
+    double get_dt(){return this->dt;};
     void initialize_rng(){
         std::random_device rd; this->generator = new std::mt19937(rd());
-        this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);
+        this->uniform_dist = new std::uniform_real_distribution<double>(0, 1);
     };
     void initialize_rng(int seed){
         this->generator = new std::mt19937(seed);
-        this->uniform_dist = new std::uniform_real_distribution<float>(0, 1);
+        this->uniform_dist = new std::uniform_real_distribution<double>(0, 1);
     };
     void add_reaction(std::unique_ptr<BaseReaction>);
     // BaseVState& state(){return (BaseVState&)*gillespie_state;};
     virtual int step(); // defined virtual to allow possible overriding in child classes, eg. FRAPSolver
-    int run(float t_max);
+    int run(double t_max);
 };

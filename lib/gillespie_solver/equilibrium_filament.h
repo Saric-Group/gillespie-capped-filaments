@@ -8,8 +8,8 @@
 
 class MonomerReservoirPolymerRate :  public BaseReservoirCalculator {
     public:
-        MonomerReservoirPolymerRate(float rate) : BaseReservoirCalculator(rate) {};
-        int calculate_rate(BaseVState*, float*) override;
+        MonomerReservoirPolymerRate(double rate) : BaseReservoirCalculator(rate) {};
+        int calculate_rate(BaseVState*, double*) override;
 };
 
 class EqStartGrowth : public BaseReaction {
@@ -18,7 +18,7 @@ class EqStartGrowth : public BaseReaction {
         unsigned int uncapped_counter {0};
     public:
         EqStartGrowth(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class EqStartShrinkage : public BaseReaction {
@@ -26,7 +26,7 @@ class EqStartShrinkage : public BaseReaction {
         unsigned int p_index {0};
     public:
         EqStartShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class EqEndShrinkage : public BaseReaction {
@@ -35,28 +35,28 @@ class EqEndShrinkage : public BaseReaction {
         unsigned int uncapped_counter {0};
     public:
         EqEndShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class EquilibriumFilament : public GillespieSolver {
 public:
     EquilibriumFilament() {};
     EquilibriumFilament(
-        float addition_rate, float dissociation_rate,
-        float wegner_multiplier = 10.0F,
-        float capping_rate = 0.0F,
+        double addition_rate, double dissociation_rate,
+        double wegner_multiplier = 10.0,
+        double capping_rate = 0.0,
         unsigned int monomer_reservoir = 0, unsigned int capper_reservoir = 0,
-        float poly_mono_fraction = 0.F,
+        double poly_mono_fraction = 0.0,
         bool monomer_lifetimes = false, std::string lifetime_filename = "gillespie_monomer_lifetimes.bin"
     );
     ~EquilibriumFilament();
 
     void populate_reactions(
-        float addition_rate, float dissociation_rate,
-        float wegner_multiplier,
-        float capping_rate,
+        double addition_rate, double dissociation_rate,
+        double wegner_multiplier,
+        double capping_rate,
         unsigned int monomer_reservoir, unsigned int capper_reservoir,
-        float poly_mono_fraction,
+        double poly_mono_fraction,
         bool monomer_lifetimes, std::string lifetime_filename
     );
 };
@@ -67,24 +67,24 @@ class EquilibriumFilamentFRAP : public EquilibriumFilament
         int step_result;
 
     protected:
-        float frap_time {0.F};
-        long double time_since_last_frap {0.F};
+        double frap_time {0.0};
+        double time_since_last_frap {0.0};
 
     public:
         FRAPGillespieState* frap_state;
 
         EquilibriumFilamentFRAP(
-            float addition_rate, float dissociation_rate,
-            float wegner_multiplier = 10.0F,
-            float capping_rate = 0.0F,
+            double addition_rate, double dissociation_rate,
+            double wegner_multiplier = 10.0,
+            double capping_rate = 0.0,
             unsigned int monomer_reservoir = 0, unsigned int capper_reservoir = 0,
-            float poly_mono_fraction = 0.F,
+            double poly_mono_fraction = 0.0,
             bool monomer_lifetimes = false, std::string lifetime_filename = "gillespie_monomer_lifetimes.bin",
-            float frap_time=0.F
+            double frap_time=0.0
         ) : frap_time(frap_time) {
             this->frap_state = new FRAPGillespieState(
                 monomer_reservoir, capper_reservoir,
-                0.F, lifetime_filename
+                0.0, lifetime_filename
             );
             this->frap_state->fluorescent_monomers = 0;
             this->gillespie_state = static_cast<GillespieState*>(this->frap_state);
@@ -108,9 +108,9 @@ class EquilibriumFilamentFRAP : public EquilibriumFilament
                     }
                 }
                 this->frap_state->fluorescent_monomers = 0;
-                this->time_since_last_frap = 0.F;
+                this->time_since_last_frap = 0.0;
                 this->frap_state->write_fluorescence();
-                std::printf("FRAP event at time %.4f\n", static_cast<float>(this->frap_state->time));
+                std::printf("FRAP event at time %.4f\n", static_cast<double>(this->frap_state->time));
             }
             
             this->step_result = GillespieSolver::step(); // sets this->dt

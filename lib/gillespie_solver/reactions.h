@@ -11,7 +11,7 @@ class BaseReaction {
         BaseReaction() {};
         BaseReaction(std::unique_ptr<BaseRateCalulator>);
         virtual ~BaseReaction(){};
-        virtual int react(BaseVState*, float*) = 0;
+        virtual int react(BaseVState*, double*) = 0;
 };
 
 class Hydrolysis : public BaseReaction {
@@ -21,7 +21,7 @@ class Hydrolysis : public BaseReaction {
         unsigned int m_index {0};
     public:
         using BaseReaction::BaseReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class EndCapping : public BaseReaction {
@@ -30,7 +30,7 @@ class EndCapping : public BaseReaction {
         unsigned int uncapped_counter {0};
     public:
         using BaseReaction::BaseReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class StartShrinkage : public BaseReaction {
@@ -40,7 +40,7 @@ class StartShrinkage : public BaseReaction {
         unsigned int n_gdp_start {0};
     public:
         StartShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class EndGrowth : public BaseReaction {
@@ -49,7 +49,7 @@ class EndGrowth : public BaseReaction {
         unsigned int uncapped_counter {0};
     public:
         using BaseReaction::BaseReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 // multi-filament/reservoir reactions
@@ -62,7 +62,7 @@ class ReservoirReaction : public BaseReaction {
 class Nucleation : public ReservoirReaction {
     public:
         using ReservoirReaction::ReservoirReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class Denucleation : public ReservoirReaction {
@@ -71,19 +71,19 @@ class Denucleation : public ReservoirReaction {
         unsigned int lentwo_polymer_counter {0};
     public:
         using ReservoirReaction::ReservoirReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class RecoverGTP : public ReservoirReaction {
     public:
         using ReservoirReaction::ReservoirReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class GTPReservoirStartShrinkage : public StartShrinkage{
     public:
         GTPReservoirStartShrinkage(std::unique_ptr<BaseRateCalulator> rate_calculator) : StartShrinkage(std::move(rate_calculator)) {};
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class Splitting : public BaseReaction {
@@ -94,13 +94,13 @@ class Splitting : public BaseReaction {
         unsigned int n_sites {0};
     public:
         using BaseReaction::BaseReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class Sequestration : public ReservoirReaction {
     public:
         using ReservoirReaction::ReservoirReaction;
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };
 
 class StartGrowth : public BaseReaction {
@@ -108,5 +108,5 @@ class StartGrowth : public BaseReaction {
     //     unsigned int p_index {0};
     public:
         StartGrowth(std::unique_ptr<BaseRateCalulator> rate_calculator) : BaseReaction(std::move(rate_calculator)) {};
-        int react(BaseVState*, float*) override;
+        int react(BaseVState*, double*) override;
 };

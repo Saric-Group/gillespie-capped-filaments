@@ -27,7 +27,7 @@ Python and C++ are not linked. The only coupling is:
 
 1. **Input.** A parameter class (`SingleFilamentParameters`, `MultiFilamentParameters`, `EquilibriumFilamentParameters`) is turned into a dict with `to_dict()`, which drops every field that is `None`, and written as `cgc_input.json`. Keys missing from the JSON get the solver's default.
 2. **Process.** `cgcfilaments -in <file>` (default `cgc_input.json`) runs in the current working directory and writes all output files there. It prints progress to stdout and exits with a non-zero code if the input is invalid or a reaction fails.
-3. **Output.** The binary files are flat streams without a header. `CGCAnalysis` reads them with `np.memmap`/`np.fromfile` and fixed dtypes.
+3. **Output.** The binary files are flat streams without a header; `output_format.json` next to them gives the dtype of each. `capped_filaments.io` reads them with those dtypes (and older runs with a fixed legacy table).
 
 Both sides must agree on key names and on dtypes. All keys and files are listed in [interface.md](interface.md).
 
@@ -54,7 +54,9 @@ Both sides must agree on key names and on dtypes. All keys and files are listed 
 
 All commands take `-d <run directory>`. `CGCAnalysisUtilities.load_evaluations(<run>)` reads everything in `evaluations/` back into one dict for analysis code.
 
-> **May change:** the evaluations live in `cgc_interface.py` together with the parameter classes and readers; splitting it into modules is planned.
+The package is split into `parameters.py` (input classes), `io.py` (binary readers, output format) and `cgc_interface.py` (evaluations and CLI; still re-exports the parameter classes).
+
+> **May change:** the evaluations and the CLI may be split further.
 
 ## Optimisation
 

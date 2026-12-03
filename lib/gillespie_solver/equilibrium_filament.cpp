@@ -1,12 +1,12 @@
 #include "equilibrium_filament.h"
 
-int MonomerReservoirPolymerRate::calculate_rate(BaseVState* gillespie_state, float* out_rate) {
+int MonomerReservoirPolymerRate::calculate_rate(BaseVState* gillespie_state, double* out_rate) {
     *out_rate = this->rate*gillespie_state->polymers.size();
     this->multiply_monomer_reservoir_rate(gillespie_state, out_rate);
     return 1;
 }
 
-int EqStartGrowth::react(BaseVState* gillespie_state, float* randnum) {
+int EqStartGrowth::react(BaseVState* gillespie_state, double* randnum) {
     this->p_index = 0;
     this->uncapped_counter = 0;
 
@@ -27,7 +27,7 @@ int EqStartGrowth::react(BaseVState* gillespie_state, float* randnum) {
     return 0;
 }
 
-int EqStartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
+int EqStartShrinkage::react(BaseVState* gillespie_state, double* randnum) {
     // every polymer can lose a monomer at its start (rate: PolymerDependentRate),
     // so pick one uniformly; dimers fall apart (denucleation) instead of shrinking
     if (gillespie_state->polymers.empty()) {
@@ -37,7 +37,7 @@ int EqStartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
     *randnum *= gillespie_state->polymers.size();
     this->p_index = static_cast<unsigned int>(*randnum);
     if (this->p_index >= gillespie_state->polymers.size()) {
-        // guard against float rounding at the upper end
+        // guard against double rounding at the upper end
         this->p_index = gillespie_state->polymers.size() - 1;
     }
 
@@ -49,7 +49,7 @@ int EqStartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
     return 1;
 }
 
-int EqEndShrinkage::react(BaseVState* gillespie_state, float* randnum) {
+int EqEndShrinkage::react(BaseVState* gillespie_state, double* randnum) {
     this->p_index = 0;
     this->uncapped_counter = 0;
 
@@ -74,11 +74,11 @@ int EqEndShrinkage::react(BaseVState* gillespie_state, float* randnum) {
 
 // EquilibriumFilament constructor and initialization
 EquilibriumFilament::EquilibriumFilament(
-    float addition_rate, float dissociation_rate,
-    float wegner_multiplier, 
-    float capping_rate, 
+    double addition_rate, double dissociation_rate,
+    double wegner_multiplier, 
+    double capping_rate, 
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction,
+    double poly_mono_fraction,
     bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
     // Initialize state with GTP reservoir if provided
@@ -102,19 +102,19 @@ EquilibriumFilament::EquilibriumFilament(
 }
 
 void EquilibriumFilament::populate_reactions(
-    float addition_rate, float dissociation_rate,
-    float wegner_multiplier,
-    float capping_rate, 
+    double addition_rate, double dissociation_rate,
+    double wegner_multiplier,
+    double capping_rate, 
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction,
+    double poly_mono_fraction,
     bool monomer_lifetimes, std::string lifetime_filename
 ) {
-    float start_growth_rate = addition_rate / wegner_multiplier;
-    float end_shrinkage_rate = dissociation_rate / wegner_multiplier;
+    double start_growth_rate = addition_rate / wegner_multiplier;
+    double end_shrinkage_rate = dissociation_rate / wegner_multiplier;
     
     // Nucleation only dependent on reservoir
     std::unique_ptr<BaseRateCalulator> nucleation_rate_calculator;
-    if (poly_mono_fraction != 0.F) {
+    if (poly_mono_fraction != 0.0) {
             nucleation_rate_calculator = std::make_unique<MonomerReservoirSecondOrder>(addition_rate, poly_mono_fraction);
     } else {
         nucleation_rate_calculator = std::make_unique<MonomerReservoir>(addition_rate);
