@@ -27,20 +27,26 @@ int EqStartGrowth::react(BaseVState* gillespie_state, float* randnum) {
     return 0;
 }
 
-int EqStartShrinkage::react(BaseVState* gillespie_state, float* randum) {
-    this->p_index = 0;
-    
-    while (this->p_index < gillespie_state->polymers.size()) {
-        if (gillespie_state->polymers[this->p_index].size() > 2) {
-            gillespie_state->shrink_start(this->p_index);
-            return 1;
-        } else {
-            gillespie_state->denucleate(this->p_index);
-            return 1;
-        }
-        this->p_index++;
+int EqStartShrinkage::react(BaseVState* gillespie_state, float* randnum) {
+    // every polymer can lose a monomer at its start (rate: PolymerDependentRate),
+    // so pick one uniformly; dimers fall apart (denucleation) instead of shrinking
+    if (gillespie_state->polymers.empty()) {
+        std::printf("EqStartShrinkage failed: no polymers\n");
+        return 0;
     }
-    return 0;
+    *randnum *= gillespie_state->polymers.size();
+    this->p_index = static_cast<unsigned int>(*randnum);
+    if (this->p_index >= gillespie_state->polymers.size()) {
+        // guard against float rounding at the upper end
+        this->p_index = gillespie_state->polymers.size() - 1;
+    }
+
+    if (gillespie_state->polymers[this->p_index].size() > 2) {
+        gillespie_state->shrink_start(this->p_index);
+    } else {
+        gillespie_state->denucleate(this->p_index);
+    }
+    return 1;
 }
 
 int EqEndShrinkage::react(BaseVState* gillespie_state, float* randnum) {

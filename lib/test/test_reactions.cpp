@@ -496,3 +496,47 @@ int test_capping() {
 
     return 1;
 }
+
+int test_eq_start_shrinkage() {
+    // regression test: EqStartShrinkage used to always act on polymer 0
+    GillespieState state(100, 0, 0);
+    for (unsigned int p = 0; p < 3; p++) {
+        state.polymers.push_back(VPolymer());
+        for (unsigned int m = 0; m < 5; m++) {
+            state.polymers.back().monomers.push_back(1);
+        }
+        state.polymers.back().n_gdp = 5;
+        state.n_gdp += 5;
+    }
+    EqStartShrinkage shrinkage(std::make_unique<PolymerDependentRate>(1.F));
+
+    // random number r picks polymer floor(r * n_polymers)
+    const float randnums[3] = {0.1F, 0.5F, 0.9F};
+    for (unsigned int p = 0; p < 3; p++) {
+        float r = randnums[p];
+        if (!shrinkage.react(&state, &r)) {
+            std::printf("EqStartShrinkage react failed\n");
+            return 0;
+        }
+        if (state.polymers[p].size() != 4) {
+            std::printf("EqStartShrinkage did not shrink polymer %u\n", p);
+            return 0;
+        }
+    }
+    for (auto &polymer : state.polymers) {
+        if (polymer.size() != 4) {
+            std::printf("EqStartShrinkage shrank a polymer more than once\n");
+            return 0;
+        }
+    }
+
+    // dimers denucleate instead of shrinking
+    GillespieState dimer_state(100, 0, 0);
+    dimer_state.nucleate();
+    float r = 0.F;
+    if (!shrinkage.react(&dimer_state, &r) || !dimer_state.polymers.empty() || dimer_state.n_gtp != 0) {
+        std::printf("EqStartShrinkage did not denucleate a dimer\n");
+        return 0;
+    }
+    return 1;
+}
