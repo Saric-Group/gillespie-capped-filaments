@@ -4,6 +4,8 @@
 # include <set>
 # include <fstream>
 
+# include "output_format.h"
+
 struct VPolymer
 {   
 public:
@@ -32,7 +34,7 @@ public:
     unsigned int gtp_reservoir{0};
     unsigned int dehydrolysed_gtp {0}; // TODO: is this necessary?
 
-    long double time {0};
+    double time {0};
     std::vector<VPolymer> polymers;
 
     virtual ~BaseVState() = default;
@@ -227,8 +229,8 @@ public:
 class TimedGillespieState : public GillespieState
 {
 public:
-    float last_lifetime {0};
-    std::vector<std::vector<float>> lifetimes;
+    double last_lifetime {0};
+    std::vector<std::vector<double>> lifetimes;
     std::ofstream lifetime_file;
 
     TimedGillespieState(std::string lifetime_filename) : GillespieState()
@@ -265,10 +267,7 @@ public:
         // TODO: for clarity sake this could be a bytestream that the printer writes to file?
         this->last_lifetime = this->time - this->lifetimes[p_index].front();
         if (this->polymers[p_index].monomers.front() != 2 && !(this->polymers[p_index].is_sequestrated)) {
-            this->lifetime_file.write(
-                reinterpret_cast<char*>(&this->last_lifetime),
-                sizeof this->last_lifetime
-            );
+            output_format::write_binary<output_format::real_t>(this->lifetime_file, this->last_lifetime);
         }
         
         this->lifetimes[p_index].erase(this->lifetimes[p_index].begin());
@@ -279,10 +278,7 @@ public:
         this->last_lifetime = this->time - this->lifetimes[p_index].back();
 
         if (this->polymers[p_index].monomers.back() != 2 && !(this->polymers[p_index].is_sequestrated)) {
-            this->lifetime_file.write(
-                reinterpret_cast<char*>(&this->last_lifetime),
-                sizeof this->last_lifetime
-            );
+            output_format::write_binary<output_format::real_t>(this->lifetime_file, this->last_lifetime);
         }
 
         this->lifetimes[p_index].pop_back();
@@ -296,7 +292,7 @@ public:
 
     void nucleate() override {
         GillespieState::nucleate();
-        this->lifetimes.push_back(std::vector<float>());
+        this->lifetimes.push_back(std::vector<double>());
         this->lifetimes.back().push_back(this->time);
         this->lifetimes.back().push_back(this->time);
     }
@@ -308,10 +304,7 @@ public:
 
             if (this->polymers[p_index].monomers[i] != 2 && !(this->polymers[p_index].is_sequestrated)) {
                 // only print non-capper lifetimes
-                this->lifetime_file.write(
-                    reinterpret_cast<char*>(&this->last_lifetime),
-                    sizeof this->last_lifetime
-                );
+                output_format::write_binary<output_format::real_t>(this->lifetime_file, this->last_lifetime);
             }
         }
         
@@ -322,7 +315,7 @@ public:
 
     void nucleate_capped(bool is_sequestration=false) override {
         GillespieState::nucleate_capped(is_sequestration);
-        this->lifetimes.push_back(std::vector<float>());
+        this->lifetimes.push_back(std::vector<double>());
         this->lifetimes.back().push_back(this->time);
         this->lifetimes.back().push_back(this->time);
     }
@@ -345,7 +338,7 @@ public:
         }
 
         // new polymer created, need to move lifetimes
-        this->lifetimes.push_back(std::vector<float>());
+        this->lifetimes.push_back(std::vector<double>());
         for (unsigned int i = m_index + 1; i < this->lifetimes[p_index].size(); i++) {
             this->lifetimes.back().push_back(this->lifetimes[p_index][i]);
         }
@@ -415,23 +408,14 @@ class FRAPGillespieState : public TimedGillespieState
                     }
                 }
             }
-            this->fluorescence_limit_files[limit_index].write(
-                reinterpret_cast<char*>(&count),
-                sizeof count
-            );
+            output_format::write_binary<output_format::fluorescence_t>(this->fluorescence_limit_files[limit_index], count);
 
-            // std::printf("Wrote fluorescence limit %d count %d at time %Lf\n", limit, count, this->time);
+            // std::printf("Wrote fluorescence limit %d count %d at time %f\n", limit, count, this->time);
         };
 
         void write_fluorescence() {
-            this->frap_times_file.write(
-                reinterpret_cast<char*>(&this->time),
-                sizeof this->time
-            );
-            this->frap_file.write(
-                reinterpret_cast<char*>(&this->fluorescent_monomers),
-                sizeof this->fluorescent_monomers
-            );
+            output_format::write_binary<output_format::real_t>(this->frap_times_file, this->time);
+            output_format::write_binary<output_format::fluorescence_t>(this->frap_file, this->fluorescent_monomers);
 
             for (unsigned int i = 0; i < this->fluorescence_limits.size(); i++) {
                 this->write_limit_fluorescence(i);

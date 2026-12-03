@@ -10,7 +10,7 @@ class ResetRate : public BaseRateCalulator
 {
 public:
     using BaseRateCalulator::BaseRateCalulator;
-    int calculate_rate(BaseVState* gillespie_state, float*out_rate) override {
+    int calculate_rate(BaseVState* gillespie_state, double*out_rate) override {
         if (gillespie_state->polymers.size() == 1 && gillespie_state->polymers[0].monomers.size() == 1 && gillespie_state->polymers[0].monomers[0] == 2) {
             *out_rate = this->rate;
         } else {
@@ -24,7 +24,7 @@ class ResetState : public BaseReaction
 {
 public:
     using BaseReaction::BaseReaction;
-    int react(BaseVState* gillespie_state, float*randnum) override {
+    int react(BaseVState* gillespie_state, double*randnum) override {
         gillespie_state->polymers[0].monomers[0] = 0;
         gillespie_state->polymers[0].monomers.push_back(0);
         gillespie_state->n_gtp = 2;
@@ -40,7 +40,7 @@ class ResetTimedState : public ResetState
 {
 public:
     using ResetState::ResetState;
-    int react(BaseVState* gillespie_state, float*randnum) override {
+    int react(BaseVState* gillespie_state, double*randnum) override {
         ResetState::react(gillespie_state, randnum);
         ((TimedGillespieState*)gillespie_state)->lifetimes[0][0] = gillespie_state->time;
         ((TimedGillespieState*)gillespie_state)->lifetimes[0].push_back(gillespie_state->time);
@@ -52,9 +52,9 @@ class SingleFilamentGillespie : public GillespieSolver
 {
 public:
     SingleFilamentGillespie(
-        float hydrolysis_rate, float dissociation_rate, 
-        float addition_rate, 
-        float capping_rate=0.F, float reset_rate=0.F,
+        double hydrolysis_rate, double dissociation_rate, 
+        double addition_rate, 
+        double capping_rate=0.0, double reset_rate=0.0,
         bool monomer_lifetimes=false, std::string lifetime_filename="gillespie_monomer_lifetimes.bin"
     );
     ~SingleFilamentGillespie();

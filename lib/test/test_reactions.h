@@ -8,8 +8,8 @@ bool approximatelyEqualRel(double a, double b, double relEpsilon);
 
 class DebugSolver : public GillespieSolver {
 public:
-    float get_rate(unsigned int index){
-        float rate{0.F};
+    double get_rate(unsigned int index){
+        double rate{0.0};
 
         this->reactions[index]->rate_calculator->calculate_rate(
             this->gillespie_state, &rate
@@ -17,8 +17,8 @@ public:
 
         return rate;
     }
-    int is_rate_equal(unsigned int index, float value) {
-        float rate{0.F};
+    int is_rate_equal(unsigned int index, double value) {
+        double rate{0.0};
 
         this->reactions[index]->rate_calculator->calculate_rate(
             this->gillespie_state, &rate

@@ -1,12 +1,12 @@
 # include "multi_filament.h"
 
 MultiFilament::MultiFilament(
-    float hydrolysis_rate, float dissociation_rate, 
-    float addition_rate, float capping_rate, 
-    float nucleation_rate, float denucleation_rate,
+    double hydrolysis_rate, double dissociation_rate, 
+    double addition_rate, double capping_rate, 
+    double nucleation_rate, double denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction, float sequestration_rate, float splitting_rate,
-    unsigned int gtp_reservoir, float gtp_recovery_rate,
+    double poly_mono_fraction, double sequestration_rate, double splitting_rate,
+    unsigned int gtp_reservoir, double gtp_recovery_rate,
     bool second_order_start_growth,
     bool monomer_lifetimes, std::string lifetime_filename
 ) : GillespieSolver() {
@@ -31,24 +31,24 @@ MultiFilament::MultiFilament(
 }
 
 void MultiFilament::populate_reactions(
-    float hydrolysis_rate, float dissociation_rate, 
-    float addition_rate, float capping_rate, 
-    float nucleation_rate, float denucleation_rate,
+    double hydrolysis_rate, double dissociation_rate, 
+    double addition_rate, double capping_rate, 
+    double nucleation_rate, double denucleation_rate,
     unsigned int monomer_reservoir, unsigned int capper_reservoir,
-    float poly_mono_fraction, float sequestration_rate, float splitting_rate,
-    unsigned int gtp_reservoir, float gtp_recovery_rate,
+    double poly_mono_fraction, double sequestration_rate, double splitting_rate,
+    unsigned int gtp_reservoir, double gtp_recovery_rate,
     bool second_order_start_growth, bool monomer_lifetimes, std::string lifetime_filename
 ) {
-    if (nucleation_rate <= 0.F) {nucleation_rate = addition_rate;};
-    if (denucleation_rate <= 0.F) {denucleation_rate = dissociation_rate;};
-    if (gtp_recovery_rate <= 0.F) {gtp_recovery_rate = hydrolysis_rate;};
+    if (nucleation_rate <= 0.0) {nucleation_rate = addition_rate;};
+    if (denucleation_rate <= 0.0) {denucleation_rate = dissociation_rate;};
+    if (gtp_recovery_rate <= 0.0) {gtp_recovery_rate = hydrolysis_rate;};
 
     // nucleation
     std::unique_ptr<BaseRateCalulator> nucleation_rate_calculator;
     if (monomer_reservoir && gtp_reservoir) {
         nucleation_rate_calculator = std::make_unique<MonomerGTPReservoir>(nucleation_rate);
     } else if (monomer_reservoir) {
-        if (poly_mono_fraction != 0.F) {
+        if (poly_mono_fraction != 0.0) {
             nucleation_rate_calculator = std::make_unique<MonomerReservoirSecondOrder>(nucleation_rate, poly_mono_fraction);
         } else {
             nucleation_rate_calculator = std::make_unique<MonomerReservoir>(nucleation_rate);

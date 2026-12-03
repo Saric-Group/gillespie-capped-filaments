@@ -35,7 +35,7 @@ int GillespieSolver::step() {
         }
         this->step_rate += rates[i];
     }
-    if (this->step_rate == 0.F) {
+    if (this->step_rate == 0.0) {
         std::printf("No reactions possible\n");
         return 0;
     }
@@ -57,11 +57,11 @@ int GillespieSolver::step() {
 
     // Perform reaction
     this->react_random_number = this->uniform_dist->operator()(*this->generator);
-    if (this->react_random_number == 1.F) {
-        // set to 0.F if random number is accidentally endpoint
+    if (this->react_random_number == 1.0) {
+        // set to 0.0 if random number is accidentally endpoint
         // Apparently in most compilers there is a rare chance that the random number is 1
         // https://en.cppreference.com/w/cpp/numeric/random/uniform_real_distribution
-        this->react_random_number = 0.F;
+        this->react_random_number = 0.0;
     }
     if (! this->reactions[reaction_index]->react(this->gillespie_state, &this->react_random_number)) {
         std::printf("Reaction failed\nReaction rates\n");
@@ -76,7 +76,7 @@ int GillespieSolver::step() {
     return 1;
 }
 
-int GillespieSolver::run(float t_max) {
+int GillespieSolver::run(double t_max) {
     if (this->printer == nullptr) {
         std::printf("Printer not set\nSetting default printer.\n");
         this->printer = std::make_unique<PrintGillespieState>();
@@ -84,7 +84,7 @@ int GillespieSolver::run(float t_max) {
 
     while (this->gillespie_state->time < t_max) {
         if (! this->step()) {
-            std::printf("Step failed for time %Lf\n", this->gillespie_state->time);
+            std::printf("Step failed for time %f\n", this->gillespie_state->time);
             return 0;
         }
         this->printer->print(this);

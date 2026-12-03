@@ -6,13 +6,14 @@ using json = nlohmann::json;
 # include "single_filament.h"
 # include "multi_filament.h"
 # include "equilibrium_filament.h"
+# include "output_format.h"
 
 # include <string>
 # include <memory>
 # include <stdexcept>
 
 std::unique_ptr<BasePrinter> printer_from_config(const json& config) {
-    float print_interval = config.value("print_interval", 0.F);
+    double print_interval = config.value("print_interval", 0.0);
     std::string print_mode = config.value("print_mode", std::string("standard"));
     printf("Print mode: %s, print interval: %f\n", print_mode.c_str(), print_interval);
     try {
@@ -48,13 +49,18 @@ int main(int argc, char* argv[]) {
 
     json config = json::parse(config_file);
 
+    if (!output_format::host_is_little_endian()) {
+        printf("Big-endian machines are not supported: output files are little endian.\n");
+        return 1;
+    }
+
     std::string run_mode = config["run_mode"];
     if (run_mode == "single_filament") {
-        float hydrolysis_rate = config["hydrolysis_rate"]; // rate of GTP hydrolysis
-        float addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
-        float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
+        double hydrolysis_rate = config["hydrolysis_rate"]; // rate of GTP hydrolysis
+        double addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
+        double dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
         
-        float capping_rate = 0; // fraction of cappers
+        double capping_rate = 0; // fraction of cappers
         if (config.find("capping_rate") == config.end()) {
             printf("No capping rate specified, set to 0.\n");
         } else {
@@ -62,7 +68,7 @@ int main(int argc, char* argv[]) {
             capping_rate = config["capping_rate"];
         }
         
-        float sim_time = config["sim_time"]; // 5e5/k_h # as in SI
+        double sim_time = config["sim_time"]; // 5e5/k_h # as in SI
         int rng_seed = 123;
         if (config.find("rng_seed") != config.end()) {
             rng_seed = config["rng_seed"];
@@ -91,7 +97,7 @@ int main(int argc, char* argv[]) {
         SingleFilamentGillespie sv_solver(
             hydrolysis_rate, dissociation_rate,
             addition_rate, capping_rate,
-            0.F, // reset rate always 0 for now, makes resetting take no time
+            0.0, // reset rate always 0 for now, makes resetting take no time
             monomer_lifetimes, lifetime_filename
         );
         sv_solver.initialize_rng(rng_seed);
@@ -101,6 +107,7 @@ int main(int argc, char* argv[]) {
             return 1;
         }
 
+        output_format::write_output_format(lifetime_filename, {});
         if (! sv_solver.run(sim_time)) {
             printf("Simulation failed on run.\n");
             return 1;
@@ -112,11 +119,11 @@ int main(int argc, char* argv[]) {
 
         return 0;
     } else if (run_mode == "multi_filament"){
-        float hydrolysis_rate = config["hydrolysis_rate"]; // rate of GTP hydrolysis
-        float addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
-        float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
+        double hydrolysis_rate = config["hydrolysis_rate"]; // rate of GTP hydrolysis
+        double addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
+        double dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
         
-        float capping_rate = 0; // fraction of cappers
+        double capping_rate = 0; // fraction of cappers
         if (config.find("capping_rate") == config.end()) {
             printf("No capping rate specified, set to 0.\n");
         } else {
@@ -124,7 +131,7 @@ int main(int argc, char* argv[]) {
             capping_rate = config["capping_rate"];
         }
 
-        float nucleation_rate = 0.F;
+        double nucleation_rate = 0.0;
         if (config.find("nucleation_rate") == config.end()) {
             printf("No nucleation rate specified, set to addition rate.\n");
         } else {
@@ -132,7 +139,7 @@ int main(int argc, char* argv[]) {
             nucleation_rate = config["nucleation_rate"];
         }
 
-        float denucleation_rate = 0.F;
+        double denucleation_rate = 0.0;
         if (config.find("denucleation_rate") == config.end()) {
             printf("No denucleation rate specified, set dissociation rate.\n");
         } else {
@@ -156,7 +163,7 @@ int main(int argc, char* argv[]) {
             gtp_reservoir = config["gtp_reservoir"];
         }
 
-        float poly_mono_fraction = 0.F;
+        double poly_mono_fraction = 0.0;
         if (config.find("poly_mono_fraction") == config.end()) {
             printf("No polymer to monomer fraction specified, using first order nucleation.\n");
         } else {
@@ -178,7 +185,7 @@ int main(int argc, char* argv[]) {
         if (second_order_start_growth) {
             printf("Second order start growth defined.\n");
 
-            if (poly_mono_fraction == 0.F) {
+            if (poly_mono_fraction == 0.0) {
                 printf("Second order start growth requires definition of poly_mono_fraction, which is currently not defined.\n");
                 return 1;
             }
@@ -187,7 +194,7 @@ int main(int argc, char* argv[]) {
         }
         
 
-        float splitting_rate = 0.F;
+        double splitting_rate = 0.0;
         if (config.find("splitting_rate") == config.end()) {
             printf("No splitting rate specified, no splitting reaction added.\n");
         } else {
@@ -203,7 +210,7 @@ int main(int argc, char* argv[]) {
             capper_reservoir = config["capper_reservoir"];
         }
 
-        float sequestration_rate = 0.F;
+        double sequestration_rate = 0.0;
         if (config.find("sequestration_rate") == config.end()) {
             printf("No sequestration rate specified, no sequestration reaction added.\n");
         } else {
@@ -223,7 +230,7 @@ int main(int argc, char* argv[]) {
             printf("No RNG seed specified, using 123.\n");
         }
 
-        float gtp_recovery_rate = 0.F;
+        double gtp_recovery_rate = 0.0;
         if (config.find("gtp_recovery_rate") == config.end()) {
             printf("No GTP recovery rate specified, set to hydrolysis rate.\n");
         } else {
@@ -232,7 +239,7 @@ int main(int argc, char* argv[]) {
         }
 
         // FRAP settings
-        float frap_time = 0.F;
+        double frap_time = 0.0;
         if (config.find("frap_time") != config.end()) {
             frap_time = config["frap_time"];
             printf("FRAP time defined at %f\n", frap_time);
@@ -272,10 +279,10 @@ int main(int argc, char* argv[]) {
             printf("No lifetime filename specified, using default 'gillespie_monomer_lifetimes.bin'.\n");
         }
 
-        float sim_time = config["sim_time"];
+        double sim_time = config["sim_time"];
 
         std::unique_ptr<MultiFilament> sv_solver;
-        if (frap_time > 0.F) {
+        if (frap_time > 0.0) {
             auto frap_solver = std::make_unique<FRAPSolver>(
                 hydrolysis_rate, dissociation_rate,
                 addition_rate, capping_rate, // capping rate 0
@@ -312,6 +319,7 @@ int main(int argc, char* argv[]) {
             return 1;
         }
 
+        output_format::write_output_format(lifetime_filename, fluorescence_limits);
         if (! sv_solver->run(sim_time)) {
             printf("Simulation failed on run.\n");
             return 1;
@@ -323,10 +331,10 @@ int main(int argc, char* argv[]) {
         printf("Cappers: %d\n", sv_solver->gillespie_state->n_cappers);
         return 0;
     } else if (run_mode == "equilibrium_filament") {
-        float addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
-        float dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
+        double addition_rate = config["addition_rate"]; // rate of GTP monomer attachment
+        double dissociation_rate = config["dissociation_rate"]; // rate of GDP monomer detachment
         
-        float wegner_multiplier = 10.F;
+        double wegner_multiplier = 10.0;
         if (config.find("wegner_multiplier") != config.end()) {
             wegner_multiplier = config["wegner_multiplier"];
             printf("Wegner multiplier defined at %f\n", wegner_multiplier);
@@ -334,7 +342,7 @@ int main(int argc, char* argv[]) {
             printf("No Wegner multiplier specified, using default 10.\n");
         }
 
-        float capping_rate = 0; // fraction of cappers
+        double capping_rate = 0; // fraction of cappers
         if (config.find("capping_rate") == config.end()) {
             printf("No capping rate specified, set to 0.\n");
         } else {
@@ -352,7 +360,7 @@ int main(int argc, char* argv[]) {
             monomer_reservoir = config["monomer_reservoir"];
         }
 
-        float poly_mono_fraction = 0.F;
+        double poly_mono_fraction = 0.0;
         if (config.find("poly_mono_fraction") == config.end()) {
             printf("No polymer to monomer fraction specified, using first order nucleation.\n");
         } else {
@@ -375,7 +383,7 @@ int main(int argc, char* argv[]) {
             printf("No RNG seed specified, using 123.\n");
         }
 
-        float frap_time = 0.F;
+        double frap_time = 0.0;
         if (config.find("frap_time") != config.end()) {
             frap_time = config["frap_time"];
             printf("FRAP time defined at %f\n", frap_time);
@@ -399,10 +407,10 @@ int main(int argc, char* argv[]) {
             printf("No lifetime filename specified, using default 'gillespie_monomer_lifetimes.bin'.\n");
         }
 
-        float sim_time = config["sim_time"];
+        double sim_time = config["sim_time"];
         
         std::unique_ptr<EquilibriumFilament> sv_solver;
-        if (frap_time > 0.F) {
+        if (frap_time > 0.0) {
             sv_solver = std::make_unique<EquilibriumFilamentFRAP>(
                 addition_rate, dissociation_rate,
                 wegner_multiplier,
@@ -431,6 +439,7 @@ int main(int argc, char* argv[]) {
             return 1;
         } 
 
+        output_format::write_output_format(lifetime_filename, {});
         if (! sv_solver->run(sim_time)) {
             printf("Simulation failed on run.\n");
             return 1;
