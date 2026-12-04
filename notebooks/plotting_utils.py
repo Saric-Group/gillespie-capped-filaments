@@ -25,7 +25,6 @@ Contents (functions are grouped as staticmethods of a class per topic):
     Legends            entry, handles, headed_columns, collapse_headers
 """
 import argparse
-import ctypes
 import json
 import shutil
 import subprocess
@@ -423,8 +422,8 @@ class SimulationLoaders:
         results['frap_times'] = frap_results[:, 0]
         results['half_recovery_times'] = frap_results[:, 1]
 
-        fluorescence_mmap = np.memmap(Paths.raw_file(results_dir, "gillespie_frap.bin"), mode='r', dtype=ctypes.c_uint32)
-        results['mean_fluorescence'] = np.mean(fluorescence_mmap[-50000:])
+        from capped_filaments import io as cgc_io
+        results['mean_fluorescence'] = np.mean(cgc_io.read_entries(Paths.raw_file(results_dir, "gillespie_frap.bin"), -50000, None))
         return results
 
     @staticmethod
@@ -516,15 +515,17 @@ class CGCVisualiser:
         """Returns (frame_times, frame_array), see load_visualisation_frames."""
         frame_array = CGCVisualiser.read_frames(self.vis_file)
         # the text file rounds times to 6 significant digits, use the binary interval times instead
-        frame_times = np.fromfile(self.run_directory / 'gillespie_interval_times.bin', dtype=ctypes.c_longdouble).astype(np.float64)
+        from capped_filaments import io as cgc_io
+        frame_times = np.asarray(cgc_io.read_array(self.run_directory / 'gillespie_interval_times.bin'), dtype=np.float64)
         if len(frame_times) != len(frame_array):
             raise ValueError(f'{len(frame_array)} frames in {self.vis_file.name}, but {len(frame_times)} interval times.')
         return frame_times, frame_array
 
     def load_steps(self):
         """Returns (step_times, reactions): simulation time after each step and the index of the reaction that fired."""
-        dts = np.fromfile(self.run_directory / 'gillespie_timesteps.bin', dtype=ctypes.c_float)
-        reactions = np.fromfile(self.run_directory / 'gillespie_process.bin', dtype=ctypes.c_uint)
+        from capped_filaments import io as cgc_io
+        dts = cgc_io.read_array(self.run_directory / 'gillespie_timesteps.bin')
+        reactions = cgc_io.read_array(self.run_directory / 'gillespie_process.bin')
         return np.cumsum(dts, dtype=np.float64), reactions
 
     @staticmethod
