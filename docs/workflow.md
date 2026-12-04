@@ -105,7 +105,7 @@ Snakemake decides what to run from the files and markers (`created.txt`, `gilles
 - **Redo a step:** delete its output or marker, or use `--forcerun <rule>` (with `--forcerun run_solver`, everything downstream reruns too).
 - **Add runs to an experiment:** change `write_inputs.py` (newer than `created.txt`, so the checkpoint reruns). The scripts usually refuse to overwrite existing run directories; write new ones or delete old ones first.
 - **New solver version:** rebuilding the binary does **not** rerun finished runs (the run rule uses the binary as an `ancient` input). To rerun an experiment with the new solver, delete its runs' `gillespie.finished` or use `--forcerun run_solver`. `solver_commit.txt` in each run directory shows which version wrote it.
-- **Failed or killed jobs:** `rerun-incomplete` and up to 3 retries per job are set in the profiles; `keep-going` lets the other runs finish. A run whose input the solver refuses fails at once with `Input error:` lines in `<run>_run.log`.
+- **Failed or killed jobs:** `rerun-incomplete` and up to 3 retries per job are set in the profiles; `keep-going` lets the other runs finish. A run whose input the solver refuses fails at once with `Input error:` lines in `<run>_run.log`. An occasional failure with `FileNotFoundError: ... .snakemake/iocache/latest.pkl` in the SLURM log is a Snakemake race between job steps that start at the same moment; the retry succeeds.
 
 Experiments written by the old workflow (before December 2026: `experiments/snakefile.smk`) use the same markers and file names, so the new workflow treats their finished runs as done.
 
