@@ -46,7 +46,7 @@ Rates are in 1/s and times in s (any unit works as long as it is consistent; the
 | `denucleation_rate` | float | `0` → `dissociation_rate` | | rate at which a dimer whose minus end is not GTP falls apart |
 | `capping_rate` | float | `0` | k_cap | `0` = no capping reaction |
 | `capper_reservoir` | int | `0` | Ñ_reg | total regulators. `0` = capping is not scaled by the free regulator fraction |
-| `sequestration_rate` | float | `0` | k_seq | `0` = no sequestration. Needs `monomer_reservoir` (checked) and `poly_mono_fraction > 0` (not checked: with `0` the rate is infinite); see [model.md](model.md#multi_filament) for the relation to K_seq |
+| `sequestration_rate` | float | `0` | k_seq | `0` = no sequestration. Needs `monomer_reservoir` and `poly_mono_fraction > 0` (both checked: the solver exits otherwise); see [model.md](model.md#multi_filament) for the relation to K_seq |
 | `splitting_rate` | float | `0` | k_sev | severing per bond. `0` = no severing |
 | `second_order_start_growth` | bool | `false` | | growth at the minus end; needs `poly_mono_fraction`. Not used in the paper |
 | `gtp_reservoir` | int | `0` | | legacy GTP-reservoir model; cannot be combined with `poly_mono_fraction`. Not used in the paper |
@@ -73,7 +73,7 @@ Growth and shrinkage at both ends (no hydrolysis), see [model.md](model.md#equil
 | `capper_reservoir` | int | `0` | with `0`, capping has a constant total rate `capping_rate` (not per end) |
 | `frap_time` | float | `0` | as in `multi_filament` |
 
-`EquilibriumFilamentParameters` also has `nucleation_rate`, `denucleation_rate` and `fluorescence_limits`; the solver ignores them in this mode.
+`EquilibriumFilamentParameters` also accepts `nucleation_rate`, `denucleation_rate` and `fluorescence_limits`, so that old inputs still load; the solver ignores them in this mode and `to_dict()` does not write them (`EquilibriumFilamentParameters.IGNORED_KEYS`).
 
 ## Output files
 

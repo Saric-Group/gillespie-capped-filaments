@@ -6,8 +6,24 @@ Keys, defaults and meanings: ``docs/interface.md``.
 from __future__ import annotations
 
 import json
+import numbers
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+
+def _as_count(value, name: str):
+    """A reservoir size as int (the solver reads unsigned int): integral floats are converted, others rejected."""
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, numbers.Integral):
+        value = int(value)
+    elif isinstance(value, numbers.Real):
+        if not float(value).is_integer():
+            raise ValueError(f"{name} must be a whole number, got {value}")
+        value = int(value)
+    if value < 0:
+        raise ValueError(f"{name} must not be negative, got {value}")
+    return value
 
 
 @dataclass
@@ -42,7 +58,7 @@ class MultiFilamentParameters:
     denucleation_rate: None |float = None
 
     monomer_reservoir: None |int = None
-    capper_reservoir: None |float = None
+    capper_reservoir: None |int = None
     poly_mono_fraction: None |float = None
     sequestration_rate: None |float = None
     second_order_start_growth: None |bool = None
@@ -59,6 +75,11 @@ class MultiFilamentParameters:
     fluorescence_limits: None | list[int] = None
 
     run_mode: str = 'multi_filament'
+
+    def __post_init__(self):
+        self.capper_reservoir = _as_count(self.capper_reservoir, "capper_reservoir")
+        self.monomer_reservoir = _as_count(self.monomer_reservoir, "monomer_reservoir")
+        self.gtp_reservoir = _as_count(self.gtp_reservoir, "gtp_reservoir")
 
     def to_dict(self):
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -79,8 +100,9 @@ class EquilibriumFilamentParameters:
 
     wegner_multiplier: None | float = None # mult between on-rates on growing/shrinking end
     capping_rate: None | float = None # deactivates capping if not set or 0.
-    nucleation_rate: None | float = None # automatically sets to addition rate if not set
-    denucleation_rate: None | float = None # sets to dissociation rate automatically
+    # Ignored by the solver in this mode (see IGNORED_KEYS): accepted so that old inputs still load, never written.
+    nucleation_rate: None | float = None
+    denucleation_rate: None | float = None
     poly_mono_fraction: None | float = None # uses first order nucleation if no multiplicative factor is given
     capper_reservoir: None | int = None
 
@@ -90,12 +112,18 @@ class EquilibriumFilamentParameters:
     monomer_lifetimes: None | bool = None
     lifetime_filename: None | str = None
     frap_time: None | float = None
-    fluorescence_limits: None | list[int] = None
+    fluorescence_limits: None | list[int] = None  # ignored by the solver in this mode, see IGNORED_KEYS
     
     run_mode: str = 'equilibrium_filament'
 
+    IGNORED_KEYS = ("nucleation_rate", "denucleation_rate", "fluorescence_limits")
+
+    def __post_init__(self):
+        self.capper_reservoir = _as_count(self.capper_reservoir, "capper_reservoir")
+        self.monomer_reservoir = _as_count(self.monomer_reservoir, "monomer_reservoir")
+
     def to_dict(self):
-        return {k: v for k, v in asdict(self).items() if v is not None}
+        return {k: v for k, v in asdict(self).items() if v is not None and k not in self.IGNORED_KEYS}
     
     @classmethod
     def from_file(cls, file_path: Path):

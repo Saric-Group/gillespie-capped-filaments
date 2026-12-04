@@ -221,6 +221,11 @@ int main(int argc, char* argv[]) {
                 printf("Sequestration requires definition of a monomer reservoir, which is currently not defined.\n");
                 return 1;
             }
+            // the sequestration rate is divided by poly_mono_fraction (CapperMonomerReservoirSecondOrder)
+            if (sequestration_rate != 0.0 && poly_mono_fraction == 0.0) {
+                printf("Sequestration requires a non-zero poly_mono_fraction, which is currently not defined.\n");
+                return 1;
+            }
         }
 
         int rng_seed = 123;
