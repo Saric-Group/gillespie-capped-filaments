@@ -25,20 +25,19 @@ The optimisation code (`capped_filaments.optimize`) runs the solver in a loop in
 
 Python and C++ are not linked. The only coupling is:
 
-1. **Input.** A parameter class (`SingleFilamentParameters`, `MultiFilamentParameters`, `EquilibriumFilamentParameters`) is turned into a dict with `to_dict()`, which drops every field that is `None`, and written as `cgc_input.json`. Keys missing from the JSON get the solver's default.
+1. **Input.** A parameter class (`SingleFilamentParameters`, `MultiFilamentParameters`, `EquilibriumFilamentParameters`) is turned into a dict with `to_dict()`, which drops every field that is `None`, and written as `cgc_input.json`. Keys missing from the JSON get the solver's default. The allowed keys are defined once, in `src/capped_filaments/input_keys.json`: the solver embeds that file and refuses an input with unknown keys, wrong types or missing required keys, and `to_dict()` applies the same check.
 2. **Process.** `cgcfilaments -in <file>` (default `cgc_input.json`) runs in the current working directory and writes all output files there. It prints progress to stdout and exits with a non-zero code if the input is invalid or a reaction fails.
 3. **Output.** The binary files are flat streams without a header; `output_format.json` next to them gives the dtype of each. `capped_filaments.io` reads them with those dtypes (and older runs with a fixed legacy table).
 
 Both sides must agree on key names and on dtypes. All keys and files are listed in [interface.md](interface.md).
 
-> **May change:** the solver does not reject unknown keys today, so a misspelled key silently falls back to the default. Strict checking is planned.
 
 ## Experiment and run directories
 
-- An **experiment** is a directory `experiments/<exp>/` with a `write_inputs.py` that creates one **run directory** per parameter set, each containing a `cgc_input.json`. The prefix of `<exp>` says which solver mode it uses: `sf_` single filament, `mf_` multi filament, `ef_` equilibrium filament, `optimise_` parameter optimisation.
+- An **experiment** is a directory `experiments/<exp>/` with a `write_inputs.py` that creates one **run directory** per parameter set, each containing a `cgc_input.json`. By convention the prefix of `<exp>` says which solver mode it uses: `sf_` single filament, `mf_` multi filament, `ef_` equilibrium filament, `optimise_` parameter optimisation. The workflow does not rely on the prefix: it reads the run mode from each `cgc_input.json`.
 - `write_inputs.py` may also write an `extra_parameters.json` per run with sweep variables that are not solver inputs (for example a capping multiplier). Analysis code reads it next to `cgc_input.json`.
 - Run outputs are git-ignored (`*.bin`, `*.json`, `*.txt`, `evaluations/`). Only the scripts are versioned, and they live on the `experiment-analysis/*` branches, not on `main`.
-- The workflow expects the solver at `<repo>/build/cgcfilaments` and run directories exactly two levels below `experiments/` (it calls `../../../build/cgcfilaments`).
+- The workflow builds the solver at `<repo>/build/cgcfilaments` and expects run directories directly below the experiment directory (`<experiments_dir>/<exp>/<run>/cgc_input.json`); `experiments_dir` defaults to `experiments/` and can point anywhere, see [workflow.md](workflow.md). Each run directory gets `solver_commit.txt` with the solver version that wrote it.
 
 ## Evaluations
 

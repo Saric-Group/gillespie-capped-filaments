@@ -1,0 +1,21 @@
+# Snakemake workflow of capped_filaments: build the solver, run every parameter set of an experiment, evaluate.
+# Run from the repository root (Snakemake finds this file there):
+#   snakemake --cores 4                                                   # build build/cgcfilaments
+#   snakemake --profile profiles/slurm --config experiments='[<exp>]'     # run experiments on SLURM
+# Documentation: docs/workflow.md
+
+configfile: "config/config.yaml"
+
+
+include: "rules/common.smk"
+include: "rules/build.smk"
+include: "rules/experiments.smk"
+include: "rules/run.smk"
+include: "rules/evaluate.smk"
+
+
+rule all:
+    # all requested experiments, or only the solver build if none are given
+    input:
+        lambda wildcards: [experiment_path(e, "all_finished.txt") for e in requested_experiments()] or [SOLVER]
+    default_target: True

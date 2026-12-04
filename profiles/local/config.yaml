@@ -1,0 +1,7 @@
+# Local profile, no SLURM: snakemake --profile profiles/local --config experiments='[<exp>]'   (docs/workflow.md)
+cores: 4
+use-conda: false
+rerun-triggers: mtime
+rerun-incomplete: true
+keep-going: true
+printshellcmds: true
