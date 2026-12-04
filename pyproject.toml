@@ -20,5 +20,8 @@ authors = [
 packages = ["capped_filaments"]
 package-dir = {"" = "src"}
 
+[tool.setuptools.package-data]
+capped_filaments = ["input_keys.json"]  # key definition, also embedded in the solver
+
 [project.scripts]
 cgc_interface = "capped_filaments.cgc_interface:cli"

@@ -1,4 +1,5 @@
 # include "test_reactions.h"
+# include "test_input_validation.h"
 
 int main() {
     if (! test_nucleation()) {
@@ -20,6 +21,11 @@ int main() {
 
     if (! test_eq_start_shrinkage()) {
         printf("Test equilibrium start shrinkage failed\n");
+        return 1;
+    }
+
+    if (! test_input_validation()) {
+        printf("Test input validation failed\n");
         return 1;
     }
 
