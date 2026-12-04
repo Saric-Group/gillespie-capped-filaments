@@ -4,8 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "capped_filaments"
-# requires-python = ">=3.9"
+requires-python = ">=3.11"  # typing.Self in the pure-Python prototype
 version = "0.0.1"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",  # optimize.py
+    "click",  # cgc_interface command
+]
 authors = [
     {name = "Felix Wodaczek"},
 ]

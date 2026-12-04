@@ -559,10 +559,9 @@ class CGCAnalysisCLI:
         help='Path to the directory containing the cgc_filaments output files.'
     )
     @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True,
+        'dump', '--dump/--no-dump', '-D',
         default=True,
-        help='Dump results to a CSV file.'
+        help='Dump results to a CSV file (default; --no-dump writes nothing).'
     )
     @click.option(
         'n_last', '--n_last', '-n',
@@ -601,9 +600,9 @@ class CGCAnalysisCLI:
         help='Minimum length of visible polymers for counting monomers.'
     )
     @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True, default=True,
-        help='Dump results to a JSON file.'
+        'dump', '--dump/--no-dump', '-D',
+        default=True,
+        help='Dump results to a JSON file (default; --no-dump writes nothing).'
     )
     def calculate_statistics(run_directory: str, vis_polymer_min_length: int = 2, vis_monomer_min_length: int = 2, dump: bool = False):
         """Calculate statistics from polymer length file."""
@@ -627,10 +626,9 @@ class CGCAnalysisCLI:
         help='Print verbose output.'
     )
     @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True,
+        'dump', '--dump/--no-dump', '-D',
         default=True,
-        help='Dump results to CSV files.'
+        help='Dump results to CSV files (default; --no-dump writes nothing).'
     )
     def calculate_mf_distributions(run_directory: str, verbose: bool = False, dump: bool = False):
         """Calculate polymer and length distributions."""
@@ -660,10 +658,9 @@ class CGCAnalysisCLI:
         help='Number of bins to consider before each FRAP event.'
     )
     @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True,
+        'dump', '--dump/--no-dump', '-D',
         default=True,
-        help='Dump results to CSV files.'
+        help='Dump results to CSV files (default; --no-dump writes nothing).'
     )
     def evaluate_frap(run_directory: str, frap_time: float | None = None, pre_frap_bins: int = 100, verbose: bool = False, dump: bool = True):
         """Evaluate FRAP (Fluorescence Recovery After Photobleaching) events."""
@@ -699,9 +696,9 @@ class CGCAnalysisCLI:
         help='The FRAP window starts this many mean half recovery times after the last bleach.'
     )
     @click.option(
-        'dump', '--dump', '-D',
-        is_flag=True, default=True,
-        help='Dump results to evaluations/temporal_spreads.json.'
+        'dump', '--dump/--no-dump', '-D',
+        default=True,
+        help='Dump results to evaluations/temporal_spreads.json (default; --no-dump writes nothing).'
     )
     def calculate_temporal_spreads(
         run_directory: str, min_length: int = 3, n_rate_blocks: int = 20, recovery_skip_half_times: float = 5.,

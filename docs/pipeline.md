@@ -52,7 +52,7 @@ Both sides must agree on key names and on dtypes. All keys and files are listed 
 | `evaluate-frap` | FRAP files, `cgc_input.json` | `half_recovery_times.csv` and `half_recovery_times<L>.csv` per fluorescence limit `L` (columns `frap_time,half_recovery_time`) |
 | `calculate-temporal-spreads` | lengths, steps, reactions, FRAP, `half_recovery_times.csv` | `temporal_spreads.json`: steady-state fluctuations over the second half of the run |
 
-All commands take `-d <run directory>`. `CGCAnalysisUtilities.load_evaluations(<run>)` reads everything in `evaluations/` back into one dict for analysis code.
+All commands take `-d <run directory>` and write their files by default; `--no-dump` computes without writing. `CGCAnalysisUtilities.load_evaluations(<run>)` reads everything in `evaluations/` back into one dict for analysis code.
 
 The package is split into `parameters.py` (input classes), `io.py` (binary readers, output format) and `cgc_interface.py` (evaluations and CLI; still re-exports the parameter classes).
 
