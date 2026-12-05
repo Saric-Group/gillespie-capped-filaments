@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "capped_filaments"
 requires-python = ">=3.11"  # typing.Self in the pure-Python prototype
-version = "0.0.1"
+version = "1.0.0"
 dependencies = [
     "numpy",
     "pandas",

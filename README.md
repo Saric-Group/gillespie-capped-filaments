@@ -21,6 +21,7 @@ snakemake --cores 4            # or by hand: cmake -S lib/cmake -B build && cmak
 ```
 
 Run one simulation in a fresh directory: the solver reads `cgc_input.json` and writes its output into the current directory.
+(A ready-made multi-filament input is in [`docs/examples/multi_filament_input.json`](docs/examples/multi_filament_input.json).)
 
 ```bash
 mkdir -p runs/example && cd runs/example
