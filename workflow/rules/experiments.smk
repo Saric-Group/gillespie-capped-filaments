@@ -5,8 +5,10 @@ localrules: write_inputs, finish_experiment
 
 checkpoint write_inputs:
     # A checkpoint: the run directories only exist after write_inputs.py has run, then they are found by globbing.
+    # ancient: a newer write_inputs.py (e.g. touched by a git checkout or merge) does not rerun the checkpoint, which would
+    # rewrite every cgc_input.json and so rerun every run. Regenerate on purpose: delete created.txt or --forcerun write_inputs.
     input:
-        os.path.join(EXPERIMENTS_DIR, "{experiment}", "write_inputs.py"),
+        ancient(os.path.join(EXPERIMENTS_DIR, "{experiment}", "write_inputs.py")),
     output:
         touch(os.path.join(EXPERIMENTS_DIR, "{experiment}", "created.txt")),
     params:
