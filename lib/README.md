@@ -13,7 +13,7 @@ cmake ../lib/cmake
 cmake --build .
 ```
 which places `cgcfilaments` in `build/`.
-The Snakemake workflow (`experiments/snakefile.smk`) and `capped_filaments.optimize.CGCOptimizer` expect the binary at this location.
+The Snakemake workflow (`workflow/`, rule `build_solver` builds it there) and `capped_filaments.optimize.CGCOptimizer` expect the binary at this location.
 
 ## Debugging
 
