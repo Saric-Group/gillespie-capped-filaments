@@ -8,6 +8,7 @@ dependencies:
   - numpy
   - pandas
   - scipy
+  - scikit-learn  # PCA in the optimisation figure (experiment-analysis/main)
   - click
   - python>=3.11
   - ipykernel

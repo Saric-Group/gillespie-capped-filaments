@@ -11,6 +11,8 @@ The key tables below are generated from `input_keys.json`; do not edit them by h
 
 `cgcfilaments -in <file>` reads one JSON object (default file `cgc_input.json`). `run_mode` selects the solver. Keys marked **required** must be present; any other missing key gets the default shown.
 
+Example of a multi-filament run with FRAP, monomer lifetimes and splitting: [`examples/multi_filament_input.json`](examples/multi_filament_input.json).
+
 **The input is checked strictly before the run starts.** The solver exits with code 1 and prints one `Input error:` line per problem if a key is unknown for the run mode (a typo such as `seed` instead of `rng_seed`), has the wrong type, has a value outside its choices, or if a required key is missing. Keys that a run mode accepts but does not use print an `Input warning:` and are otherwise ignored.
 
 Types: `float` is any number; `count` is a whole number ≥ 0 (`50` or `50.0`); `integer` is a whole number; `bool` is `true`/`false` (not `0`/`1`); `count_list` is a list of counts.
