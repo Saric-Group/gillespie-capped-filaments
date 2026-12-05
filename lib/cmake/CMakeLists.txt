@@ -5,6 +5,14 @@ project(CappedFilaments)
 # Include conda environment paths
 find_package(nlohmann_json 3.2.0 REQUIRED)
 
+# embed the input key definition (single source: src/capped_filaments/input_keys.json) into the solver;
+# CMake reconfigures when the JSON changes
+set(INPUT_KEYS_FILE ${CMAKE_SOURCE_DIR}/../../src/capped_filaments/input_keys.json)
+set(CGC_GENERATED_DIR ${CMAKE_BINARY_DIR}/generated)
+file(READ ${INPUT_KEYS_FILE} INPUT_KEYS_JSON)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${INPUT_KEYS_FILE})
+configure_file(${CMAKE_SOURCE_DIR}/../gillespie_solver/input_keys_spec.h.in ${CGC_GENERATED_DIR}/input_keys_spec.h @ONLY)
+
 # make a library from source files
 add_subdirectory(${CMAKE_SOURCE_DIR}/../gillespie_solver GillespieSolver)
 

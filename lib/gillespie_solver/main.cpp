@@ -7,6 +7,7 @@ using json = nlohmann::json;
 # include "multi_filament.h"
 # include "equilibrium_filament.h"
 # include "output_format.h"
+# include "input_validation.h"
 
 # include <string>
 # include <memory>
@@ -47,7 +48,26 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    json config = json::parse(config_file);
+    json config;
+    try {
+        config = json::parse(config_file);
+    } catch (const json::parse_error& e) {
+        printf("%s is not valid JSON: %s\n", json_path.c_str(), e.what());
+        return 1;
+    }
+
+    // strict input: unknown keys, wrong types and missing required keys stop the run (src/capped_filaments/input_keys.json)
+    InputCheck input_check = validate_input(config, input_spec());
+    for (const auto& warning : input_check.warnings) {
+        printf("Input warning: %s\n", warning.c_str());
+    }
+    if (!input_check.errors.empty()) {
+        for (const auto& error : input_check.errors) {
+            printf("Input error: %s\n", error.c_str());
+        }
+        printf("Refusing to run: %zu error(s) in %s. Valid keys: docs/interface.md\n", input_check.errors.size(), json_path.c_str());
+        return 1;
+    }
 
     if (!output_format::host_is_little_endian()) {
         printf("Big-endian machines are not supported: output files are little endian.\n");

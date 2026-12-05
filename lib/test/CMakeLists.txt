@@ -1,6 +1,7 @@
 add_library(
     Tests
     test_reactions.cpp
+    test_input_validation.cpp
 )
 
 # needed to find header files

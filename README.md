@@ -17,8 +17,7 @@ conda activate capped_filaments
 pip install -e .
 
 # 3. solver, ends up at build/cgcfilaments (the workflow expects it there)
-cmake -S lib/cmake -B build
-cmake --build build -j 4
+snakemake --cores 4            # or by hand: cmake -S lib/cmake -B build && cmake --build build -j 4
 ```
 
 Run one simulation in a fresh directory: the solver reads `cgc_input.json` and writes its output into the current directory.
@@ -57,15 +56,15 @@ cgc_interface calculate-temporal-spreads -d .
 ```
 
 This takes about a second. `evaluations/statistics.json` then holds the mean filament number, length and capper count.
-For sweeps on the cluster, use the Snakemake workflow ([docs/workflow.md](docs/workflow.md)).
+For parameter sweeps, put a `write_inputs.py` that writes one run directory per parameter set into `experiments/<exp>/` and let the Snakemake workflow run and evaluate them: `snakemake --profile profiles/local --config experiments=<exp>` locally, `--profile profiles/slurm` on the cluster ([docs/workflow.md](docs/workflow.md)).
 
 ## Repository layout
 
 - `lib/` – C++ solver. `lib/cmake/CMakeLists.txt` builds `cgcfilaments` and the C++ tests (`TestInstantiator`, run with `ctest`); see `lib/README.md` for debug builds.
 - `src/capped_filaments/` – Python package: input parameter classes, readers for the binary output, evaluations, CLI `cgc_interface`, parameter optimisation.
-- `experiments/` – the Snakemake workflow (`snakefile.smk`, SLURM profile `snake_profiles.yml`) that runs `cgcfilaments` and the evaluations for an experiment directory.
-- `Snakefile` – rebuilds `build/cgcfilaments` when the git HEAD changes.
-- `unittests/` – Python tests for the pure-Python reference solver (`python -m unittest discover unittests`).
+- `workflow/`, `config/`, `profiles/` – the Snakemake workflow: builds `build/cgcfilaments`, runs every parameter set of an experiment (on SLURM with `profiles/slurm`) and evaluates the runs ([docs/workflow.md](docs/workflow.md)).
+- `experiments/` – experiment directories (`<exp>/write_inputs.py`); their writers live on the `experiment-analysis/*` branches.
+- `unittests/` – Python tests (`python -m unittest discover unittests`): output format, strict input keys, pure-Python reference solver.
 - `docs/` – documentation.
 
 ## Branches

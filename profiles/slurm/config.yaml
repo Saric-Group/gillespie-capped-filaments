@@ -1,0 +1,16 @@
+# SLURM profile: snakemake --profile profiles/slurm --config experiments='[<exp>]'   (docs/workflow.md)
+executor: slurm
+jobs: 100                 # jobs submitted at the same time
+default-resources:
+  slurm_partition: "defaultp"
+  # slurm_account: "<account>"   # optional; without it the plugin guesses the account via sacctmgr
+  mem_mb: 2000
+  runtime: 1440           # minutes
+latency-wait: 120         # shared file system: wait for outputs written on compute nodes
+use-conda: false          # jobs use the active environment (conda activate capped_filaments; pip install -e .)
+rerun-triggers: mtime     # rerun only when inputs are newer, not when rule code or parameters change
+rerun-incomplete: true
+keep-going: true          # one failed run does not stop the others
+retries: 3
+printshellcmds: true
+scheduler: greedy

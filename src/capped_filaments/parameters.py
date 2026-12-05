@@ -1,7 +1,7 @@
 """Input parameters of ``cgcfilaments``: one dataclass per run mode.
 
-``to_dict()`` drops every field that is ``None``, so the solver's default applies; write the result as ``cgc_input.json``.
-Keys, defaults and meanings: ``docs/interface.md``.
+``to_dict()`` drops every field that is ``None``, so the solver's default applies, and checks the result against
+``input_keys.json`` (the solver's key definition); write it as ``cgc_input.json``. Keys, defaults and meanings: ``docs/interface.md``.
 """
 from __future__ import annotations
 
@@ -9,6 +9,16 @@ import json
 import numbers
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+from . import input_keys
+
+
+def _checked(config: dict) -> dict:
+    """Raise ValueError if the solver would refuse this input (see input_keys.json); returns config unchanged."""
+    errors, _ = input_keys.validate(config)
+    if errors:
+        raise ValueError("invalid cgc_input: " + "; ".join(errors))
+    return config
 
 
 def _as_count(value, name: str):
@@ -44,7 +54,7 @@ class SingleFilamentParameters:
     run_mode: str = 'single_filament'
 
     def to_dict(self):
-        return {k: v for k, v in asdict(self).items() if v is not None}
+        return _checked({k: v for k, v in asdict(self).items() if v is not None})
 
 @dataclass
 class MultiFilamentParameters:
@@ -82,7 +92,7 @@ class MultiFilamentParameters:
         self.gtp_reservoir = _as_count(self.gtp_reservoir, "gtp_reservoir")
 
     def to_dict(self):
-        return {k: v for k, v in asdict(self).items() if v is not None}
+        return _checked({k: v for k, v in asdict(self).items() if v is not None})
     
     @classmethod
     def from_file(cls, file_path: Path):
@@ -116,14 +126,14 @@ class EquilibriumFilamentParameters:
     
     run_mode: str = 'equilibrium_filament'
 
-    IGNORED_KEYS = ("nucleation_rate", "denucleation_rate", "fluorescence_limits")
+    IGNORED_KEYS = tuple(input_keys.ignored_keys("equilibrium_filament"))  # from input_keys.json
 
     def __post_init__(self):
         self.capper_reservoir = _as_count(self.capper_reservoir, "capper_reservoir")
         self.monomer_reservoir = _as_count(self.monomer_reservoir, "monomer_reservoir")
 
     def to_dict(self):
-        return {k: v for k, v in asdict(self).items() if v is not None and k not in self.IGNORED_KEYS}
+        return _checked({k: v for k, v in asdict(self).items() if v is not None and k not in self.IGNORED_KEYS})
     
     @classmethod
     def from_file(cls, file_path: Path):

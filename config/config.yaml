@@ -1,0 +1,25 @@
+# Configuration of the Snakemake workflow (workflow/Snakefile). Override any value on the command line, e.g.
+#   snakemake --profile profiles/slurm --config experiments='[mf_example]'
+# Documentation: docs/workflow.md
+
+# Directory that holds the experiment directories (relative to the repository root, or absolute).
+experiments_dir: experiments
+
+# Experiments to run: names of directories below experiments_dir that contain a write_inputs.py.
+# Empty: `snakemake` only builds the solver. A single name may also be given as experiments=<name>.
+experiments: []
+
+# Solver binary, built by the rule build_solver. Runs use it but are not rerun when it is rebuilt.
+solver: build/cgcfilaments
+# Extra CMake arguments for the build, e.g. "-DCMAKE_BUILD_TYPE=Release" (empty: CMake's default, as for the paper runs).
+cmake_args: ""
+
+# Evaluations per run mode (cgc_interface commands, see docs/pipeline.md). frap and temporal_spreads' FRAP part are
+# only used for runs with frap_time > 0; frap is dropped automatically for runs without it.
+evaluations:
+  multi_filament: [statistics, distributions, effective_rates, frap, temporal_spreads]
+  equilibrium_filament: [statistics, distributions, effective_rates, frap]
+  single_filament: []
+
+# Number of last reactions used by calculate-effective-rates.
+effective_rates_n_last: 100000
