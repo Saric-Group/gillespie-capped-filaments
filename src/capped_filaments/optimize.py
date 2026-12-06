@@ -181,7 +181,8 @@ class CGCOptimizer:
                 ``set_target_distribution``).
             optimise_params (list[str]): Field names of ``initial_params`` that the cost function's positional
                 arguments replace, in that order.
-            solver_path (Path, optional): The solver binary. Defaults to ``build/cgcfilaments`` in the checkout.
+            solver_path (Path, optional): The solver binary. Defaults to ``build/cgcfilaments`` in the checkout. It is
+                only needed by ``run_solver``, so an optimizer that only reads an existing run works without a build.
             working_dir (Path, optional): Where the runs happen; created if missing. Defaults to
                 ``./cgcfilaments_optimize``.
             log_file (Path, optional): Solver stdout and stderr of the last run. Defaults to
@@ -191,7 +192,6 @@ class CGCOptimizer:
 
         Raises:
             ValueError: If an entry of ``optimise_params`` is not a field of ``initial_params``.
-            FileNotFoundError: If the solver binary does not exist.
         """
         self.initial_params = initial_params
         self.target_distribution = target_distribution
@@ -210,9 +210,6 @@ class CGCOptimizer:
 
         if self.solver_path is None:
             self.solver_path = Path(__file__).parent.parent.parent / "build" / "cgcfilaments"
-        
-        if not self.solver_path.exists():
-            raise FileNotFoundError(f"'cgcfilaments' binary not found at {self.solver_path}. Please build the project first.")
 
         if self.working_dir is None:
             self.working_dir = Path(os.getcwd()).resolve() / 'cgcfilaments_optimize'
@@ -231,7 +228,12 @@ class CGCOptimizer:
 
         Writes ``cgc_input.json`` into ``working_dir`` (not validated) and waits for the solver. A failing solver is
         reported on stdout and not raised; the output files then belong to an incomplete run.
+
+        Raises:
+            FileNotFoundError: If the solver binary does not exist.
         """
+        if not Path(self.solver_path).exists():
+            raise FileNotFoundError(f"'cgcfilaments' binary not found at {self.solver_path}. Please build the project first.")
         self._current_param_dict = self.initial_params.to_dict()
         for param, value in zip(self.optimise_params, values):
             self._current_param_dict[param] = value
