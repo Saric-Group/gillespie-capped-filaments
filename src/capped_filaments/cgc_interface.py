@@ -1,3 +1,16 @@
+"""Evaluations of ``cgcfilaments`` runs and the ``cgc_interface`` command line.
+
+- ``CGCAnalysis``: readers for the binary output of one run directory and the evaluations that summarise it
+  (``calculate_statistics``, ``calculate_mf_distributions``, ``calculate_effective_rates``, ``evaluate_frap``,
+  ``calculate_temporal_spreads``). With ``dump=True`` they write their result to ``<run>/evaluations/``.
+- ``CGCAnalysisCLI`` and ``cli``: the same evaluations as ``cgc_interface <command> -d <run>`` (installed with the
+  package); these write by default (``--no-dump`` to only compute).
+- ``CGCAnalysisUtilities.load_evaluations``: read everything in ``<run>/evaluations/`` back into one dict.
+
+All binary files are read through ``capped_filaments.io``, so the dtypes come from the run's ``output_format.json``
+(or the legacy table for older runs). The parameter classes are re-exported from ``capped_filaments.parameters``.
+Output files and evaluation files are described in ``docs/interface.md`` and ``docs/pipeline.md``.
+"""
 import json
 import os
 from pathlib import Path
@@ -16,6 +29,12 @@ def _flush_file(file_handle):
     os.fsync(file_handle.fileno())
 
 class CGCAnalysis:
+    """Readers and evaluations for the output of one run directory; all methods are static.
+
+    Frame files (``gillespie_lengths.bin``, ``gillespie_cappers.bin``, ``gillespie_sequestrated.bin``) are flat
+    streams of frames ``[n, v_0, ..., v_{n-1}]``; the ``load_*_file`` readers split them into one array per frame.
+    Filament indices in the capper and sequestered frames refer to the filament list of the same frame only.
+    """
     def __init__(self):
         pass
 
@@ -25,6 +44,14 @@ class CGCAnalysis:
 
     @staticmethod
     def get_frame_indices(len_file_path: Path):
+        """Offset of each frame's header entry in a flat frame file.
+
+        Args:
+            len_file_path (Path): A frame file, usually ``gillespie_lengths.bin``.
+
+        Returns:
+            np.ndarray: int32 indices into the flat array, one per frame.
+        """
         flat_length_array = CGCAnalysis._get_length_mmap(len_file_path)
 
         frame_indices = []
@@ -50,13 +77,16 @@ class CGCAnalysis:
 
     @staticmethod
     def load_length_file(file_path: Path, step: int=1) -> list[list[int]]:
-        """Generate a list of lists of polymer lengths from the binary cgc_filaments creates.
+        """Filament lengths per frame from ``gillespie_lengths.bin``.
+
+        Lengths include a tip capper; sequestered complexes appear as filaments of length 2.
 
         Args:
-            file_path (Path): Binary file. Format: <length of frame>, n * <length of polymer> ... 
+            file_path (Path): Frame file. Format: ``n_filaments, L_0, ..., L_{n-1}`` per frame.
+            step (int, optional): Keep every ``step``-th frame. Defaults to 1.
 
         Returns:
-            list[list[int]]: Polymer lengths per frame.
+            list[np.ndarray]: One array of lengths per kept frame (views into a memory map).
         """
         return [
             frame for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)) if ((ii_frame%step) == 0)
@@ -64,18 +94,51 @@ class CGCAnalysis:
 
     @staticmethod
     def load_capper_file(file_path: Path, step: int=1) -> list[list[int]]:
+        """Indices of the capped filaments per frame from ``gillespie_cappers.bin``.
+
+        Sequestered complexes count as capped. Indices refer to the filament list of the same frame.
+
+        Args:
+            file_path (Path): Frame file. Format: ``n_capped, i_0, ...`` per frame.
+            step (int, optional): Keep every ``step``-th frame. Defaults to 1.
+
+        Returns:
+            list[np.ndarray]: One array of filament indices per kept frame.
+        """
         return [
             frame for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)) if ((ii_frame%step) == 0)
         ]
 
     @staticmethod
     def load_sequestration_file(file_path: Path, step: int=1) -> list[list[int]]:
+        """Indices of the sequestered complexes per frame from ``gillespie_sequestrated.bin``.
+
+        Args:
+            file_path (Path): Frame file. Format: ``n_sequestered, i_0, ...`` per frame.
+            step (int, optional): Keep every ``step``-th frame. Defaults to 1.
+
+        Returns:
+            list[np.ndarray]: One array of filament indices per kept frame.
+        """
         return [
             frame for ii_frame, frame in enumerate(CGCAnalysis._get_frame_iterator(file_path)) if ((ii_frame%step) == 0)
         ]
     
     @staticmethod
     def load_single_filament_length_file(file_path: Path, start: int=0, stop: int=None, step: int=1) -> list[int]:
+        """Lengths of a ``single_filament`` run, one per frame.
+
+        Assumes every frame holds exactly one filament (``[1, L]``), so the lengths are every second entry.
+
+        Args:
+            file_path (Path): ``gillespie_lengths.bin`` of a single-filament run.
+            start (int, optional): First frame. Defaults to 0.
+            stop (int, optional): End of the frame slice. Defaults to None (all).
+            step (int, optional): Keep every ``step``-th frame. Defaults to 1.
+
+        Returns:
+            np.ndarray: Integer lengths.
+        """
         length_mmap = CGCAnalysis._get_length_mmap(file_path)[1::2][start:stop:step]
         flat_lengths = np.zeros(len(length_mmap), dtype=int)
         flat_lengths[:] = length_mmap[:]
@@ -83,10 +146,19 @@ class CGCAnalysis:
 
     @staticmethod
     def extract_polymer_counts(length_file_path: Path) -> np.ndarray[int]:    
+        """Number of filaments per frame (including sequestered complexes), as a list."""
         return [len(frame) for frame in CGCAnalysis._get_frame_iterator(length_file_path)]
     
     @staticmethod
     def extract_mean_length(length_file_path: Path, min_length: int=0) -> np.ndarray[float]:
+        """Mean filament length over all frames.
+
+        Each frame contributes the mean length of its filaments with length ≥ ``min_length`` (0 if there are none);
+        the result is the unweighted mean of these per-frame values.
+
+        Returns:
+            float: Mean length.
+        """
         return np.mean([
             np.mean(lengths[lengths>=min_length]) if len(lengths[lengths>=min_length]) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
                 length_file_path
@@ -95,6 +167,10 @@ class CGCAnalysis:
     
     @staticmethod
     def extract_monomers_per_frame(length_file_path: Path, min_length: int=0) -> np.ndarray[int]:
+        """Total length of the filaments with length ≥ ``min_length``, per frame (int32 array).
+
+        Lengths include tip cappers, so this counts cappers on those filaments as well.
+        """
         return np.array([
             np.sum(lengths[lengths >= min_length]) if len(lengths[lengths >= min_length]) > 0 else 0 for lengths in CGCAnalysis._get_frame_iterator(
                 length_file_path
@@ -103,12 +179,14 @@ class CGCAnalysis:
 
     @staticmethod
     def extract_cappers_per_frame(cappers_file_path: Path) -> np.ndarray[int]:
+        """Number of entries per frame of a frame file (int32 array); for ``gillespie_cappers.bin`` the bound regulators."""
         return np.array([
             len(frame) for frame in CGCAnalysis._get_frame_iterator(cappers_file_path)
         ], dtype=np.int32)
     
     @staticmethod
     def extract_sequestrated_per_frame(sequestrated_file_path: Path) -> np.ndarray[int]:
+        """Number of sequestered complexes per frame from ``gillespie_sequestrated.bin`` (int32 array)."""
         return np.array([
             len(frame) for frame in CGCAnalysis._get_frame_iterator(sequestrated_file_path)
         ], dtype=np.int32)
@@ -118,11 +196,15 @@ class CGCAnalysis:
 
     @staticmethod
     def load_timestep_file(file_path: Path):
-        # dtype from the run's output format, so this also reads e.g. the lifetime file correctly
+        """Read a flat per-step or per-event file, e.g. ``gillespie_timesteps.bin`` (dt of every step).
+
+        The dtype comes from the run's output format, so this also reads the lifetime file correctly.
+        """
         return cgc_io.read_array(file_path)
     
     @staticmethod
     def load_interval_times_file(file_path: Path):
+        """Simulated time of every frame from ``gillespie_interval_times.bin`` (float64)."""
         return cgc_io.read_array(file_path)
     
     @staticmethod
@@ -131,6 +213,7 @@ class CGCAnalysis:
 
     @staticmethod
     def load_process_file(file_path: Path):
+        """Reaction id of every step from ``gillespie_process.bin``; ids are listed in ``docs/model.md``."""
         return cgc_io.read_array(file_path)
     
     @staticmethod
@@ -139,6 +222,7 @@ class CGCAnalysis:
         param_file_name: str = 'cgc_input.json',
         timestep_file_name: str = 'gillespie_timesteps.bin'
     ):
+        """Print how far a (running) simulation has got: summed time steps against ``sim_time``, and the mean step."""
         run_directory = Path(run_directory)
         parameters = json.load((run_directory / param_file_name).open('r'))
         timesteps = CGCAnalysis.load_timestep_file(run_directory / timestep_file_name)
@@ -152,6 +236,9 @@ class CGCAnalysis:
     @staticmethod
     def calculate_effective_rates(run_directory: Path, n_last=None, dump: bool = False):
         """Calculate effective rates from gillespie simulation output.
+
+        The effective rate of a reaction id is 1 / (mean simulated time between two firings of that reaction).
+        With ``dump`` the result is written to ``evaluations/effective_rates.csv``.
         
         Args:
             run_directory (Path): Directory containing gillespie_timesteps.bin and gillespie_process.bin
@@ -197,6 +284,9 @@ class CGCAnalysis:
     @staticmethod
     def calculate_statistics(run_directory: Path, vis_polymer_min_length: int = 2, vis_monomer_min_length: int = 2, dump: bool = False):
         """Calculate statistics from polymer length file.
+
+        Means and standard deviations are over frames. Missing capper or sequestered files give 0.
+        With ``dump`` the result is written to ``evaluations/statistics.json``.
         
         Args:
             run_directory (Path): Directory containing gillespie_lengths.bin
@@ -205,7 +295,10 @@ class CGCAnalysis:
             dump (bool, optional): Whether to save results to JSON. Defaults to False.
             
         Returns:
-            dict: Dictionary containing mean_polymer_count, std_polymer_count, mean_length, mean_vis_monomers, mean_vis_length.
+            dict: ``mean_polymer_count``, ``std_polymer_count`` (filaments per frame, including sequestered
+                complexes), ``mean_length``, ``mean_vis_length`` (filaments of length ≥ ``vis_polymer_min_length``),
+                ``mean_vis_monomers`` (total length of filaments ≥ ``vis_monomer_min_length`` per frame),
+                ``mean_cappers``, ``std_cappers``, ``mean_sequestrated``, ``std_sequestrated``.
         """
         run_directory = Path(run_directory)
 
@@ -256,6 +349,10 @@ class CGCAnalysis:
     @staticmethod
     def calculate_mf_distributions(run_directory: Path, verbose: bool = False, dump: bool = False, echo_func=None):
         """Calculate polymer and length distributions.
+
+        Histograms (density-normalised, unit-width bins centred on the integers) of the number of filaments per frame
+        and of the filament lengths pooled over all frames. With ``dump`` they are written to
+        ``evaluations/{polymer,length}_{hist,bin_edges}.csv``.
         
         Args:
             run_directory (Path): Directory containing gillespie_lengths.bin
@@ -365,6 +462,11 @@ class CGCAnalysis:
         echo_func=None
     ) -> dict[int, tuple[np.ndarray, np.ndarray]]:
         """Evaluate FRAP (Fluorescence Recovery After Photobleaching) events.
+
+        A bleach is detected where the fluorescent count is 0 at least ``frap_time`` after the previous bleach. The
+        half recovery time is the time until the count reaches half the mean of the ``pre_frap_bins`` entries before
+        the bleach. Done for ``gillespie_frap.bin`` (limit 0) and every ``gillespie_frap_limit<L>.bin``; with ``dump``
+        written to ``evaluations/half_recovery_times<L>.csv`` (no suffix for limit 0).
         
         Args:
             run_directory (Path): Directory containing FRAP binary files
@@ -711,8 +813,28 @@ class CGCAnalysisCLI:
         )
 
 class CGCAnalysisUtilities:
+    """Helpers for analysis code that works on many evaluated runs."""
     @staticmethod
     def load_evaluations(results_dir, nlast_fluorescence: int = 50000, verbose: bool = True):
+        """Read the evaluations of one run into a flat dict, plus the steady-state FRAP fluorescence.
+
+        Needs ``statistics.json``, the four distribution CSVs and ``effective_rates.csv`` in ``evaluations/``;
+        ``half_recovery_times*.csv`` and ``temporal_spreads.json`` are added if present. The mean and std of the
+        fluorescence are taken over the last ``nlast_fluorescence`` entries of ``gillespie_frap.bin``, which must
+        exist (and, for the means per length limit, of every ``gillespie_frap_limit<L>.bin``).
+
+        Args:
+            results_dir (Path): Run directory. Must be a ``Path``.
+            nlast_fluorescence (int, optional): Entries at the end of the FRAP files used for the fluorescence.
+                Defaults to 50000.
+            verbose (bool, optional): Print the mean fluorescence of each length limit. Defaults to True.
+
+        Returns:
+            dict: The keys of ``statistics.json`` and ``temporal_spreads.json`` (without ``settings``);
+                ``polymer_bin_edges``, ``polymer_hist``, ``length_bin_edges``, ``length_hist``, ``effective_rates``
+                (arrays); ``frap_times<L>`` and ``half_recovery_times<L>`` per FRAP file; ``mean_fluorescence``,
+                ``std_fluorescence`` and ``mean_fluorescence<L>``. Empty if ``evaluations/`` does not exist.
+        """
         results = {}
 
         evaluations_path = Path(results_dir) / "evaluations"
@@ -771,7 +893,7 @@ class CGCAnalysisUtilities:
 
 @click.group()
 def cli():
-    """CGC Filaments CLI."""
+    """Evaluate cgcfilaments runs: each command reads one run directory (-d) and writes to <run>/evaluations/."""
 
 cli.add_command(CGCAnalysisCLI.calculate_effective_rates)
 cli.add_command(CGCAnalysisCLI.calculate_statistics)

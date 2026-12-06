@@ -79,12 +79,14 @@ Feature branches may carry temporary test experiments, but these are removed bef
 
 ## Documentation
 
-The pages in `docs/` are plain Markdown and readable on GitHub. To browse them as a site:
+The pages in `docs/` are plain Markdown and readable on GitHub. The site adds the Python API reference, generated from the docstrings (`docs/python-api.md`). To build and browse it:
 
 ```bash
-pip install "mkdocs<2" mkdocs-material   # Material does not support MkDocs 2
-mkdocs serve
+pip install "mkdocs<2" mkdocs-material "mkdocstrings[python]"   # Material does not support MkDocs 2
+mkdocs serve                    # or: mkdocs build --strict, which fails on broken links and docstring problems
 ```
+
+The C++ classes are documented with `///` comments in the headers in `lib/gillespie_solver/`; [docs/developer/](docs/developer/solver.md) gives the overview and the checklists for extending the solver.
 
 ## Citation
 

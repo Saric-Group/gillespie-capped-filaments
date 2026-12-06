@@ -1,6 +1,13 @@
+"""Reactions of the pure-Python prototype (``gillespie_solver.py``): callables that change ``solver.state``.
+
+Each picks one eligible site uniformly with ``solver.rng`` and returns 1, or returns 0 if there is none. The
+``Timed*`` variants also keep ``solver.creation_times`` in step and append monomer lifetimes to
+``solver.survival_times``.
+"""
 from  .gillespie_solver import GillespieSolver
 
 class BaseReaction:
+    """Base class; does nothing and returns 1."""
     # TODO: all of these do multiple loops through state and only then pick from possibilities
     # this is not how Gillespie proposed it, but has the same effect
     def __init__(self, *args, **kwargs):
@@ -10,6 +17,7 @@ class BaseReaction:
         return 1
 
 class Nucleation(BaseReaction):
+    """Append a new filament of one GTP monomer."""
     def __call__(self, solver: GillespieSolver) -> None:
         solver.state.append([0])
         return 1
@@ -21,6 +29,7 @@ class TimedNucleation(Nucleation):
         return 1
 
 class Denucleation(BaseReaction):
+    """Remove a random single-monomer filament."""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.target_state: int = None
@@ -44,6 +53,7 @@ class TimedDenucleation(Denucleation):
         return 1
 
 class EndGrowth(BaseReaction):
+    """Add a GTP monomer to a random uncapped plus end."""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.target_state: int = None
@@ -68,6 +78,7 @@ class TimedEndGrowth(EndGrowth):
         return 1
 
 class StartShrinkage(BaseReaction):
+    """Remove the minus-end monomer of a random filament that is longer than one monomer and has GDP there."""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.target_state: int = None
@@ -92,6 +103,7 @@ class TimedStartShrinkage(StartShrinkage):
         return 1
 
 class Hydrolysis(BaseReaction):
+    """Turn a random GTP monomer of a filament longer than one monomer into GDP."""
     def __call__(self, solver: GillespieSolver) -> None:
         if not len(solver.state):
             return 0
@@ -110,6 +122,7 @@ class Hydrolysis(BaseReaction):
         return 1
 
 class EndCapping(BaseReaction):
+    """Add a capper to a random uncapped plus end."""
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.target_state: int = None

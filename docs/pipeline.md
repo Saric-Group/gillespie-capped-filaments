@@ -53,7 +53,7 @@ Both sides must agree on key names and on dtypes. All keys and files are listed 
 
 All commands take `-d <run directory>` and write their files by default; `--no-dump` computes without writing. `CGCAnalysisUtilities.load_evaluations(<run>)` reads everything in `evaluations/` back into one dict for analysis code.
 
-The package is split into `parameters.py` (input classes), `io.py` (binary readers, output format) and `cgc_interface.py` (evaluations and CLI; still re-exports the parameter classes).
+The package is split into `parameters.py` (input classes), `io.py` (binary readers, output format) and `cgc_interface.py` (evaluations and CLI; still re-exports the parameter classes). All are documented in the [Python API](python-api.md).
 
 > **May change:** the evaluations and the CLI may be split further.
 
