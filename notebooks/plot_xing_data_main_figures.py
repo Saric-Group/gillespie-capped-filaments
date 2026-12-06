@@ -20,7 +20,7 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
     python notebooks/plot_xing_data_main_figures.py --no-prettyfig       # plain matplotlib, no LaTeX
 
 Data: experimental CSVs from ``notebooks/experimental_data`` and the simulation runs in
-``experiments/mf_ncappers_caprate_multitarget_*`` (falling back to the NFSSync mirror for the raw .bin files,
+``experiments/mf_ncappers_caprate_multitarget_*`` (falling back to ``raw_data_dir`` of ``local_settings.json`` for the raw .bin files,
 exactly like the notebook loader).
 """
 import os

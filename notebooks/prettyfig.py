@@ -8,10 +8,8 @@ os.environ["LANG"] = "C.UTF-8"
 os.environ["LC_ALL"] = "C.UTF-8"
 locale.setlocale(locale.LC_ALL, "C.UTF-8")
 
-texlive2026 = "/nfs/scistore26/saricgrp/fwodacze/texlive/2026/bin/x86_64-linux"
-os.environ["PATH"] = texlive2026 + ":" + os.environ["PATH"]
-os.environ["TEXMFVAR"] = "/nfs/scistore26/saricgrp/fwodacze/texlive/2026/texmf-var"
-os.environ["TEXMFCONFIG"] = "/nfs/scistore26/saricgrp/fwodacze/texlive/2026/texmf-config"
+# The TeX installation (lualatex) is taken from PATH. plotting_utils.FigureStyle.activate puts the texlive_bin of
+# local_settings.json (repository root) first on PATH before importing this module.
 
 import matplotlib as mpl
 
@@ -21,9 +19,6 @@ DEFAULT_FONT = "Arial"
 FONT_SCALE = 1.0
 
 def load_pretty_figure_setup(font: str = DEFAULT_FONT):
-    # if mpl seems to work with the wrong latex executable, uncomment and adapt path according to your installation
-    # os.environ["PATH"] = os.path.expanduser("~/texlive/2026/bin/x86_64-linux") + ":" + os.environ["PATH"]
-    
     SHARED_PREAMBLE = R"""
         \usepackage{graphicx}
         \DeclareMathOperator{\arcsreg}{arcsreg}

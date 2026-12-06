@@ -12,7 +12,7 @@ Usage (inside the ``capped_filaments`` conda env, from anywhere):
     python notebooks/plot_sifig_hyperparam_scan.py --no-prettyfig  # plain matplotlib, no LaTeX
 
 Data: ``experiments/mf_pmfrac_onrate_meashyds_sonuc_setoff`` (evaluations locally, the raw ``gillespie_frap.bin`` and
-``gillespie_monomer_lifetimes.bin`` from the NFSSync mirror if they are not kept locally) and the experimental data of
+``gillespie_monomer_lifetimes.bin`` from ``raw_data_dir`` of ``local_settings.json`` if they are not kept locally) and the experimental data of
 Dunajova et al. in ``experimental_data``.
 """
 import itertools as it

@@ -5,6 +5,65 @@ A C++ solver (`cgcfilaments`) simulates the filaments, a Python package (`capped
 
 Full documentation: [`docs/`](docs/index.md) (rendered with MkDocs, see below).
 
+## Reproducing the figures of the paper
+
+This branch (`experiment-analysis/main`) holds the analysis of
+[Ye, Wodaczek, Šarić, Loose, *Effective control of treadmilling filaments by plus-end capping*, bioRxiv (2026)](https://doi.org/10.64898/2026.11.22.768371):
+one script per figure in `notebooks/`, the notebooks they were extracted from, and the input writers of the simulations in `experiments/<exp>/`.
+Everything below the "Quickstart" heading describes the simulation code and applies here as well.
+
+1. Set up the environment, the package and the solver (Quickstart steps 1–3). The solver only has to exist for the SI optimisation
+   figure, which reuses the deposited run of the optimum; no other script runs it. LaTeX is optional (see `--no-prettyfig`).
+2. Download the data from the OSF project (link follows with the release) and copy it into the repository:
+   the experiment directories into `experiments/`, the lab measurements into `notebooks/experimental_data/`.
+   If you keep the data elsewhere, edit `local_settings.json` (below).
+3. Run the scripts from the repository root:
+
+| Paper figure | Command | Data |
+|---|---|---|
+| Fig. 5b (snapshots) | `python notebooks/plot_filament_snapshots.py` | `experiments/mf_visualize` |
+| Fig. 5c–f | `python notebooks/plot_xing_data_main_figures.py` | `experiments/mf_ncappers_caprate_multitarget_{cap,capseq_highseq,highseq,split}`, `notebooks/experimental_data` |
+| Movie S7 | `python notebooks/make_movie_s7.py` | `experiments/mf_visualize` |
+| SI: observables | `python notebooks/plot_sifig_observables.py` | `experiments/mf_ncappers_caprate_multitarget_capseq_highseq` |
+| SI: normalised fluorescence | `python notebooks/plot_sifig_normalised_fluorescence.py` | `notebooks/experimental_data/FtsZ_L272E` |
+| SI: optimisation, table of optimised parameters | `python notebooks/plot_sifig_optimisation.py` | `experiments/optimise_mf_experimental_multitarget`, `notebooks/cgc_optimizer_run`, `notebooks/experimental_data` |
+| SI: hyperparameter scan | `python notebooks/plot_sifig_hyperparam_scan.py` | `experiments/mf_pmfrac_onrate_meashyds_sonuc_setoff`, `notebooks/experimental_data` |
+
+Figures are written to `notebooks/main_figures/` (hyperparameter scan: `notebooks/param_scan_outputs/`; `--outdir` changes it).
+Every script uses the paper's LaTeX style by default; `--no-prettyfig` draws the same figures with plain matplotlib and needs no LaTeX installation.
+Schematics, experimental figures and the final panel layout were made outside this repository.
+
+The simulation data was written by the solver before version 1.0.0 (output format 1), which
+`capped_filaments.io` still reads. Rerunning an experiment (`experiments/<exp>/write_inputs.py` and the Snakemake workflow)
+with this version gives statistically equivalent, not bit-identical, trajectories.
+
+### `local_settings.json`
+
+Machine-specific paths are set in `local_settings.json` in the repository root. Relative paths are relative to the repository root, `~` is expanded; a missing file or key means the default.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `experiments_dir` | `"experiments"` | experiment directories with the runs (`cgc_input.json`, `extra_parameters.json`, `evaluations/`) |
+| `raw_data_dir` | `"experiments"` | a copy of `experiments_dir` with the raw `.bin` files, for runs that do not keep them next to their evaluations |
+| `experimental_data_dir` | `"notebooks/experimental_data"` | lab measurements |
+| `texlive_bin` | `"/usr/bin"` | directory with `lualatex`, put first on `PATH`; only used by the LaTeX style |
+| `texmfvar`, `texmfconfig` | `null` | `TEXMFVAR` / `TEXMFCONFIG` of that TeX installation, if it needs them |
+
+For example, with the evaluations in the repository, the raw files on a network drive and a TeX Live installation in your home directory:
+
+```json
+{
+    "experiments_dir": "experiments",
+    "raw_data_dir": "/mnt/storage/capped_filaments/experiments",
+    "experimental_data_dir": "notebooks/experimental_data",
+    "texlive_bin": "~/texlive/2026/bin/x86_64-linux",
+    "texmfvar": null,
+    "texmfconfig": null
+}
+```
+
+To keep local edits out of `git status`: `git update-index --skip-worktree local_settings.json`.
+
 ## Quickstart
 
 ```bash

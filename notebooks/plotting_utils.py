@@ -12,7 +12,8 @@ before ``matplotlib.pyplot`` is imported. This module never imports pyplot at im
 works in notebooks, and scripts do the same through ``bs_putils.FigureStyle.parse_script_args`` (``--no-prettyfig`` / ``--font``).
 
 Contents (functions are grouped as staticmethods of a class per topic):
-    Paths              NOTEBOOK_DIR, EXPERIMENTS_DIR, EXPERIMENTAL_DATA_DIR, NFSSYNC_EXPERIMENTS, raw_file, raw_run_dir
+    LocalSettings      local_settings.json in the repository root: data directories and the TeX installation
+    Paths              REPO_DIR, NOTEBOOK_DIR, EXPERIMENTS_DIR, RAW_DATA_DIR, EXPERIMENTAL_DATA_DIR, raw_mirror, raw_file, raw_run_dir
     FigureStyle        activate (prettyfig or plain), script_argparser, parse_script_args, save_figure, log_fraction_ticks
     layout constants   FigureLayout, MAIN_LAYOUT, SI_LAYOUT, FigColors, fig_colors, FTSZ_CONCENTRATION
     experiments        FluorescenceData, RecoveryData, ExperimentData (data classes);
@@ -40,35 +41,81 @@ import matplotlib as mpl  # not pyplot, see the module docstring
 # ======================================================================================================
 # Paths
 # ======================================================================================================
-class Paths:
-    """Directories of the repository and the NFSSync mirror of the raw simulation output."""
+@dataclass(frozen=True)
+class LocalSettings:
+    """Machine-specific settings from ``local_settings.json`` in the repository root (missing file or key: default).
 
-    NOTEBOOK_DIR = Path(__file__).resolve().parent
-    EXPERIMENTS_DIR = NOTEBOOK_DIR.parent / "experiments"
-    EXPERIMENTAL_DATA_DIR = NOTEBOOK_DIR / "experimental_data"
-    # raw .bin files that are not kept locally live on this mirror (same layout as EXPERIMENTS_DIR)
-    NFSSYNC_EXPERIMENTS = Path('/drives/fwodacze/home/NFSSync/capped_filaments/experiments/experiments')
+    Relative paths are relative to the repository root; ``~`` is expanded.
+        experiments_dir        run directories (cgc_input.json, extra_parameters.json, evaluations/), default "experiments"
+        raw_data_dir           mirror of experiments_dir with the raw .bin files of runs that do not keep them locally,
+                               default "experiments" (no separate mirror)
+        experimental_data_dir  lab measurements, default "notebooks/experimental_data"
+        texlive_bin            directory with lualatex, put first on PATH by the prettyfig set-up only, default "/usr/bin"
+        texmfvar, texmfconfig  TEXMFVAR / TEXMFCONFIG for that installation, default null (not set)
+    """
+    experiments_dir: str = "experiments"
+    raw_data_dir: str = "experiments"
+    experimental_data_dir: str = "notebooks/experimental_data"
+    texlive_bin: str = "/usr/bin"
+    texmfvar: str | None = None
+    texmfconfig: str | None = None
+
+    FILE_NAME = "local_settings.json"
+
+    @classmethod
+    def load(cls, repo_dir: Path) -> "LocalSettings":
+        path = Path(repo_dir) / cls.FILE_NAME
+        if not path.exists():
+            return cls()
+        values = json.loads(path.read_text())
+        known = set(cls.__dataclass_fields__)
+        unknown = sorted(set(values) - known)
+        if unknown:
+            raise KeyError(f"{path}: unknown setting(s) {unknown}; allowed: {sorted(known)}")
+        return cls(**values)
 
     @staticmethod
-    def nfssync_mirror(run_dir: Path) -> Path:
-        """The NFSSync copy of a run directory below experiments/."""
-        return Paths.NFSSYNC_EXPERIMENTS / str(run_dir).split('experiments', 1)[-1].lstrip('/\\')
+    def resolve(repo_dir: Path, path: str) -> Path:
+        path = Path(path).expanduser()
+        return path if path.is_absolute() else Path(repo_dir) / path
+
+
+class Paths:
+    """Directories of the repository and of the simulation and experimental data (see LocalSettings)."""
+
+    NOTEBOOK_DIR = Path(__file__).resolve().parent
+    REPO_DIR = NOTEBOOK_DIR.parent
+    SETTINGS = LocalSettings.load(REPO_DIR)
+    EXPERIMENTS_DIR = LocalSettings.resolve(REPO_DIR, SETTINGS.experiments_dir)
+    # raw .bin files that are not kept next to the evaluations live in this mirror (same layout as EXPERIMENTS_DIR)
+    RAW_DATA_DIR = LocalSettings.resolve(REPO_DIR, SETTINGS.raw_data_dir)
+    EXPERIMENTAL_DATA_DIR = LocalSettings.resolve(REPO_DIR, SETTINGS.experimental_data_dir)
+
+    @staticmethod
+    def raw_mirror(run_dir: Path) -> Path:
+        """The copy of a run directory below EXPERIMENTS_DIR in RAW_DATA_DIR."""
+        run_dir = Path(run_dir)
+        try:
+            relative = run_dir.resolve().relative_to(Paths.EXPERIMENTS_DIR.resolve())
+        except ValueError:  # not below EXPERIMENTS_DIR: match on the last "experiments" component
+            relative = str(run_dir).split('experiments', 1)[-1].lstrip('/\\')
+        return Paths.RAW_DATA_DIR / relative
 
     @staticmethod
     def raw_file(run_dir: Path, name: str) -> Path:
-        """A raw output file of a run: the local one, or its NFSSync mirror."""
+        """A raw output file of a run: the local one, or its copy in RAW_DATA_DIR."""
         local = Path(run_dir) / name
         if local.exists():
             return local
-        return Paths.nfssync_mirror(run_dir) / name
+        return Paths.raw_mirror(run_dir) / name
 
     @staticmethod
     def raw_run_dir(run_dir: Path) -> Path:
-        """Directory that holds the raw .bin files: the run itself, or its NFSSync mirror."""
+        """Directory that holds the raw .bin files: the run itself, or its copy in RAW_DATA_DIR."""
         run_dir = Path(run_dir)
         if (run_dir / "gillespie_lengths.bin").exists():
             return run_dir
-        return Paths.nfssync_mirror(run_dir)
+        return Paths.raw_mirror(run_dir)
 
 
 # ======================================================================================================
@@ -85,12 +132,24 @@ class FigureStyle:
         prettyfig=True loads the LaTeX/pgf set-up of prettyfig.py; otherwise matplotlib keeps its defaults, and with
         headless=True (scripts) the non-interactive Agg backend is selected."""
         if prettyfig:
+            FigureStyle.use_texlive(Paths.SETTINGS)
             if str(Paths.NOTEBOOK_DIR) not in sys.path:
                 sys.path.insert(0, str(Paths.NOTEBOOK_DIR))
             from prettyfig import load_pretty_figure_setup
             load_pretty_figure_setup(font=font)
         elif headless:
             mpl.use("Agg")
+
+    @staticmethod
+    def use_texlive(settings: LocalSettings):
+        """Put settings.texlive_bin first on PATH and set TEXMFVAR / TEXMFCONFIG if given (prettyfig only)."""
+        import os
+        texlive_bin = str(Path(settings.texlive_bin).expanduser())
+        if os.environ.get("PATH", "").split(os.pathsep)[0] != texlive_bin:
+            os.environ["PATH"] = texlive_bin + os.pathsep + os.environ.get("PATH", "")
+        for variable, value in (("TEXMFVAR", settings.texmfvar), ("TEXMFCONFIG", settings.texmfconfig)):
+            if value:
+                os.environ[variable] = str(Path(value).expanduser())
 
     @staticmethod
     def script_argparser(description: str, outdir: Path = None, prettyfig: bool = True) -> argparse.ArgumentParser:
@@ -339,11 +398,11 @@ class FluorescenceTraces:
 # Simulation data
 # ======================================================================================================
 class SimulationLoaders:
-    """Loaders of simulation runs in experiments/ (evaluations, raw .bin files local or on NFSSync)."""
+    """Loaders of simulation runs in EXPERIMENTS_DIR (evaluations; raw .bin files local or in RAW_DATA_DIR)."""
 
     @staticmethod
     def load_evaluations_with_fallback(subdir: Path) -> dict:
-        """CGCAnalysisUtilities.load_evaluations of a run, retried on the NFSSync mirror (raw .bin files) if that fails."""
+        """CGCAnalysisUtilities.load_evaluations of a run, retried on its RAW_DATA_DIR copy (raw .bin files) if that fails."""
         from capped_filaments.cgc_interface import CGCAnalysisUtilities
         try:
             results_dict = CGCAnalysisUtilities.load_evaluations(subdir, verbose=False)
@@ -351,9 +410,9 @@ class SimulationLoaders:
             results_dict = {}
         if len(results_dict) == 0:
             try:
-                results_dict = CGCAnalysisUtilities.load_evaluations(Paths.nfssync_mirror(subdir), verbose=False)
+                results_dict = CGCAnalysisUtilities.load_evaluations(Paths.raw_mirror(subdir), verbose=False)
             except Exception:
-                print(f"Error loading evaluations for {subdir} (also not found in NFSSync).")
+                print(f"Error loading evaluations for {subdir} (also not found in {Paths.RAW_DATA_DIR}).")
                 results_dict = {}
         return results_dict
 
@@ -405,7 +464,7 @@ class SimulationLoaders:
     @staticmethod
     def load_param_scan_evaluations(results_dir: Path) -> dict:
         """Evaluations of a parameter-scan run (statistics, distributions, effective rates, FRAP) plus the mean
-        fluorescence of the last 50000 frames of gillespie_frap.bin (local or NFSSync). Empty dict without evaluations/."""
+        fluorescence of the last 50000 frames of gillespie_frap.bin (local or RAW_DATA_DIR). Empty dict without evaluations/."""
         results_dir = Path(results_dir)
         results = {}
         evaluations_path = results_dir / "evaluations"
@@ -461,7 +520,7 @@ class SimulationLoaders:
 
     @staticmethod
     def calc_lifetime_histogram(run_dir: Path, lifetime_bins: np.ndarray):
-        """Density of the last 50000 monomer lifetimes of a run (local or NFSSync) on lifetime_bins.
+        """Density of the last 50000 monomer lifetimes of a run (local or RAW_DATA_DIR) on lifetime_bins.
         Returns (density, lifetimes, median lifetime), or (None, None, None) without a lifetime file."""
         from capped_filaments.cgc_interface import CGCAnalysis
         lifetime_path = Paths.raw_file(run_dir, "gillespie_monomer_lifetimes.bin")

@@ -224,6 +224,7 @@ def figure_fluorescence_limits(target_df: pd.DataFrame):
 
 
 def main():
+    mf.ARGS.outdir = mf.ARGS.outdir.resolve()  # before the chdir below, so a relative --outdir is relative to the caller
     mf.ARGS.outdir.mkdir(parents=True, exist_ok=True)
     os.chdir(bs_putils.Paths.NOTEBOOK_DIR)
     target_df = load_target_runs()
