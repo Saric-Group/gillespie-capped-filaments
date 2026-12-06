@@ -6,12 +6,18 @@
 #include "rate_calculators.h"
 #include "reactions.h"
 
+/// run_mode "equilibrium_filament": filaments without hydrolysis that grow and shrink at both ends, the minus end
+/// slower by wegner_multiplier w. Reactions (docs/model.md): nucleation, minus-end growth, minus-end shrinkage,
+/// plus-end growth, plus-end shrinkage, (capping).
+
+/// k · N_fil · F / Ñ: minus-end growth.
 class MonomerReservoirPolymerRate :  public BaseReservoirCalculator {
     public:
         MonomerReservoirPolymerRate(double rate) : BaseReservoirCalculator(rate) {};
         int calculate_rate(BaseVState*, double*) override;
 };
 
+/// A GTP monomer is added at the minus end of a random filament whose minus end is not a capper.
 class EqStartGrowth : public BaseReaction {
     protected:
         unsigned int p_index {0};
@@ -21,6 +27,7 @@ class EqStartGrowth : public BaseReaction {
         int react(BaseVState*, double*) override;
 };
 
+/// A random filament loses its minus-end monomer; a dimer denucleates instead.
 class EqStartShrinkage : public BaseReaction {
     protected:
         unsigned int p_index {0};
@@ -29,6 +36,7 @@ class EqStartShrinkage : public BaseReaction {
         int react(BaseVState*, double*) override;
 };
 
+/// A random uncapped filament loses its plus-end monomer; a dimer denucleates instead.
 class EqEndShrinkage : public BaseReaction {
     protected:
         unsigned int p_index {0};
@@ -38,6 +46,7 @@ class EqEndShrinkage : public BaseReaction {
         int react(BaseVState*, double*) override;
 };
 
+/// The equilibrium-filament solver; nucleation uses addition_rate.
 class EquilibriumFilament : public GillespieSolver {
 public:
     EquilibriumFilament() {};
@@ -61,6 +70,7 @@ public:
     );
 };
 
+/// EquilibriumFilament with FRAP (frap_time > 0); bleaches like FRAPSolver.
 class EquilibriumFilamentFRAP : public EquilibriumFilament
 {   
     private:

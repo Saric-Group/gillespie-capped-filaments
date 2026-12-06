@@ -17,8 +17,12 @@ Installation and a first run: see the Quickstart in `README.md` in the repositor
 - [Interface](interface.md) – every input key (checked strictly by the solver) and every output file, with types. This is the contract between C++ and Python.
 - [Model](model.md) – the run modes and the reactions with their rates, in the notation of the paper.
 - [Workflow](workflow.md) – building the solver and running experiments with Snakemake, on the cluster or locally.
+- [Python API](python-api.md) – reference of the package `capped_filaments`, generated from the docstrings (only in the built site; on GitHub read the docstrings in `src/capped_filaments/`).
 
-Developer pages (solver internals, how to add a parameter, reaction or output file) will follow after the planned restructuring.
+Developer pages:
+
+- [Solver internals](developer/solver.md) – object model, state, one step, printers, precision of the C++ solver.
+- [Extending the solver](developer/extending.md) – checklists for adding an input key, a reaction, state, an output file, an evaluation or a run mode.
 
 ## Status of these pages
 

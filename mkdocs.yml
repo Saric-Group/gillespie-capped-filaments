@@ -33,3 +33,6 @@ nav:
   - Model: model.md
   - Workflow: workflow.md
   - Python API: python-api.md
+  - Developer:
+      - Solver internals: developer/solver.md
+      - Extending the solver: developer/extending.md

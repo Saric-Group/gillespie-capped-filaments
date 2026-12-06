@@ -1,4 +1,14 @@
 # pragma once
+/// The simulated state: filaments as vectors of monomer types, global counters and reservoir sizes, and the
+/// mutations that reactions apply. Header-only (gillespie_states.cpp is empty).
+///
+/// Three layers, each override calling its parent first:
+/// - GillespieState: changes the filaments and keeps the counters.
+/// - TimedGillespieState: also keeps the binding time of every monomer and writes a lifetime whenever a monomer
+///   leaves a filament (gillespie_monomer_lifetimes.bin).
+/// - FRAPGillespieState: also keeps a fluorescence flag per monomer and writes the FRAP files at every change of the
+///   fluorescent count.
+/// Per-monomer data of the upper layers lives in arrays parallel to `polymers`, which every mutation must keep in step.
 
 # include <vector>
 # include <set>
@@ -6,13 +16,14 @@
 
 # include "output_format.h"
 
+/// One filament. monomers[0] is the minus ("start") end, which shrinks; monomers.back() the plus ("end") end, which
+/// grows. Monomer types: 0 GTP, 1 GDP, 2 capper; at most one capper, always at the plus end.
 struct VPolymer
 {   
 public:
-    // TODO: could be interesting to instead collect the state vector as sets or something
-    unsigned int n_gtp {0};
-    unsigned int n_gdp {0};
-    bool is_sequestrated {false};
+    unsigned int n_gtp {0};  ///< GTP monomers in this filament
+    unsigned int n_gdp {0};  ///< GDP monomers in this filament
+    bool is_sequestrated {false};  ///< a sequestered complex [GTP, capper], not a real filament
     std::vector<int> monomers;
     VPolymer(/* args */){};
     ~VPolymer(){};
@@ -21,37 +32,57 @@ public:
 
 };
 
+/// State interface used by rate calculators, reactions and printers.
+///
+/// Free monomers are not stored: free = monomer_reservoir - (n_gtp + n_gdp); free regulators =
+/// capper_reservoir - n_cappers; uncapped plus ends = polymers.size() - n_cappers.
+/// Filament indices are not stable: denucleate() erases from the middle of `polymers` and split() appends the new
+/// piece at the back, so an index is only valid until the next mutation.
 class BaseVState
 {
 public:
-    unsigned int n_gtp {0}; // TODO: maybe also save n_denucleable (len 1)
-    unsigned int n_gdp {0};
-    unsigned int n_cappers {0};
-    unsigned int n_sequestrated {0};
+    unsigned int n_gtp {0};  ///< GTP monomers in all filaments (including sequestered complexes)
+    unsigned int n_gdp {0};  ///< GDP monomers in all filaments
+    unsigned int n_cappers {0};  ///< bound regulators: plus-end cappers and sequestered complexes
+    unsigned int n_sequestrated {0};  ///< sequestered complexes
 
-    unsigned int monomer_reservoir{0};
-    unsigned int capper_reservoir{0};
-    unsigned int gtp_reservoir{0};
-    unsigned int dehydrolysed_gtp {0}; // TODO: is this necessary?
+    unsigned int monomer_reservoir{0};  ///< total FtsZ (input monomer_reservoir; 0 = unlimited)
+    unsigned int capper_reservoir{0};  ///< total regulators (input capper_reservoir; 0 = unlimited)
+    unsigned int gtp_reservoir{0};  ///< legacy GTP-reservoir model (input gtp_reservoir)
+    unsigned int dehydrolysed_gtp {0};  ///< legacy GTP-reservoir model: released GDP not yet recovered
 
-    double time {0};
+    double time {0};  ///< simulated time
     std::vector<VPolymer> polymers;
 
     virtual ~BaseVState() = default;
+    /// Flush and close the files the state writes; called at the end of GillespieSolver::run.
     virtual void finish(){};
 
+    /// Add a GTP monomer at the plus end of filament p_index.
     virtual void grow_end(unsigned int p_index) = 0;
+    /// Add a GTP monomer at the minus end (only second_order_start_growth and equilibrium_filament).
     virtual void grow_start(unsigned int p_index) = 0;
+    /// Remove the minus-end monomer.
     virtual void shrink_start(unsigned int p_index) = 0;
+    /// Remove the plus-end monomer (or capper).
     virtual void shrink_end(unsigned int p_index) = 0;
+    /// Put a capper on the plus end; the caller makes sure it is uncapped.
     virtual void cap_end(unsigned int p_index) = 0;
+    /// Turn the GTP monomer m_index of filament p_index into GDP.
     virtual void hydrolyse(unsigned int p_index, unsigned int m_index) = 0;
+    /// Append a new filament [GTP, GTP].
     virtual void nucleate() = 0;
+    /// Remove filament p_index and return its monomers and capper to the reservoirs.
     virtual void denucleate(unsigned int p_index) = 0;
+    /// Append a new filament [GTP, capper]; with is_sequestration it is marked as a sequestered complex.
     virtual void nucleate_capped(bool is_sequestration=false) = 0;
+    /// Break the bond between monomers m_index and m_index + 1; the plus-end piece is appended as a new filament.
+    /// A break that would leave a single monomer or capper releases it instead (shrink_start / shrink_end), a broken
+    /// dimer denucleates, and m_index = size - 1 (no bond) is refused with a message.
     virtual void split(unsigned int p_index, unsigned int m_index) = 0;
 };
 
+/// The basic state: mutates the filaments and keeps the global and per-filament counters.
 class GillespieState : public BaseVState
 {
 public:
@@ -226,11 +257,14 @@ public:
     }
 };
 
+/// GillespieState plus monomer lifetimes: lifetimes[p][m] is the time monomer m of filament p bound. Whenever a
+/// monomer leaves a filament (shrinkage, denucleation) its lifetime is written to the lifetime file, except for
+/// cappers and the members of sequestered complexes. Used with monomer_lifetimes and in every FRAP run.
 class TimedGillespieState : public GillespieState
 {
 public:
-    double last_lifetime {0};
-    std::vector<std::vector<double>> lifetimes;
+    double last_lifetime {0};  ///< last lifetime computed
+    std::vector<std::vector<double>> lifetimes;  ///< binding time per monomer, parallel to `polymers`
     std::ofstream lifetime_file;
 
     TimedGillespieState(std::string lifetime_filename) : GillespieState()
@@ -349,14 +383,18 @@ public:
     }
 };
 
+/// TimedGillespieState plus a fluorescence flag per monomer. Monomers that bind are fluorescent, cappers and the
+/// monomer of a sequestered complex are not; the FRAP solvers bleach by clearing all flags every frap_time.
+/// write_fluorescence() appends (time, fluorescent count) to gillespie_frap_times.bin / gillespie_frap.bin, and the
+/// count restricted to filaments of length >= L to gillespie_frap_limit<L>.bin, at every change of the count.
 class FRAPGillespieState : public TimedGillespieState
 {   
     public:
-        unsigned int fluorescent_monomers {0};
-        std::vector<std::vector<uint8_t>> is_fluorescent;
+        unsigned int fluorescent_monomers {0};  ///< fluorescent monomers in all filaments
+        std::vector<std::vector<uint8_t>> is_fluorescent;  ///< flag per monomer, parallel to `polymers`
         std::ofstream frap_file, frap_times_file;
 
-        std::vector<unsigned int> fluorescence_limits;
+        std::vector<unsigned int> fluorescence_limits;  ///< L of each gillespie_frap_limit<L>.bin
         std::vector<std::ofstream> fluorescence_limit_files;
 
         FRAPGillespieState(std::string lifetime_filename) : TimedGillespieState(lifetime_filename) {
@@ -374,6 +412,7 @@ class FRAPGillespieState : public TimedGillespieState
             this->frap_times_file = std::ofstream("gillespie_frap_times.bin", std::ios::binary);
         };
 
+        /// Open gillespie_frap_limit<limit>.bin and write it with every FRAP entry from now on.
         void add_fluorescence_limit(unsigned int limit) {
             this->fluorescence_limits.push_back(limit);
             std::ofstream new_file(
@@ -396,6 +435,7 @@ class FRAPGillespieState : public TimedGillespieState
             }
         };
 
+        /// Count the fluorescent monomers in filaments of length >= the limit (a full scan) and write the count.
         void write_limit_fluorescence(unsigned int limit_index) {
             unsigned int limit = this->fluorescence_limits[limit_index];
             unsigned int count = 0;
@@ -413,6 +453,7 @@ class FRAPGillespieState : public TimedGillespieState
             // std::printf("Wrote fluorescence limit %d count %d at time %f\n", limit, count, this->time);
         };
 
+        /// Write one FRAP entry: time, total fluorescent count, and the count for every fluorescence limit.
         void write_fluorescence() {
             output_format::write_binary<output_format::real_t>(this->frap_times_file, this->time);
             output_format::write_binary<output_format::fluorescence_t>(this->frap_file, this->fluorescent_monomers);
