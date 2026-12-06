@@ -125,6 +125,7 @@ class FigureStyle:
     """Activate prettyfig or plain matplotlib (before pyplot is imported), shared script options, saving and ticks."""
 
     DEFAULT_FONT = "Arial"
+    export_data_dir = None  # set by --export-data: save_figure then also writes the plotted data (PlottedData)
 
     @staticmethod
     def activate(prettyfig: bool, font: str = DEFAULT_FONT, headless: bool = False):  # class-body name at definition time
@@ -161,12 +162,17 @@ class FigureStyle:
         if prettyfig:
             parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
             parser.add_argument("--font", default=FigureStyle.DEFAULT_FONT, help=f"font passed to prettyfig (default: {FigureStyle.DEFAULT_FONT})")
+        parser.add_argument("--export-data", type=Path, default=None, metavar="DIR",
+                            help="also write the data of every saved figure to DIR/<figure name>.csv (source data)")
         return parser
 
     @staticmethod
     def parse_script_args(parser: argparse.ArgumentParser) -> argparse.Namespace:
         """Parse the command line and activate the figure style (before pyplot is imported)."""
         args = parser.parse_args()
+        if getattr(args, "export_data", None) is not None:
+            FigureStyle.export_data_dir = Path(args.export_data)
+            FigureStyle.export_data_dir.mkdir(parents=True, exist_ok=True)
         use_prettyfig = hasattr(args, "no_prettyfig") and not args.no_prettyfig
         FigureStyle.activate(use_prettyfig, font=getattr(args, "font", FigureStyle.DEFAULT_FONT), headless=True)
         return args
@@ -177,6 +183,8 @@ class FigureStyle:
         savefig_kwargs.setdefault('dpi', 300)
         savefig_kwargs.setdefault('bbox_inches', 'tight')
         fig.savefig(path, **savefig_kwargs)
+        if FigureStyle.export_data_dir is not None:
+            PlottedData.write(fig, FigureStyle.export_data_dir / f"{Path(path).stem}.csv")
         if close:
             import matplotlib.pyplot as plt
             plt.close(fig)
@@ -189,6 +197,155 @@ class FigureStyle:
         xticklabels = [f"1/{int(1/x)}" for x in xticks]
         xticklabels = ["0"] + xticklabels[1:-1] + ["1"]
         return xticks, xticklabels
+
+
+class PlottedData:
+    """Source data of a figure: every line, marker set, error bar, band, bar and image of every axis, as plotted.
+
+    write(fig, path) gives one long-format CSV with the columns
+    axis, axis_title, xlabel, ylabel, artist, series, label, color, x, y, y_low, y_high, x_low, x_high, value:
+    one row per data point. artist is line, points (scatter; value = colour value), errorbar (y_low/y_high or
+    x_low/x_high), band (fill_between: y_low/y_high), bar (y = height, x_low/x_high = bar edges, y_low = bottom)
+    or reference (lines not in data coordinates, e.g. axhline); legend rows give the label of each legend colour.
+    Images go to <path stem>_axis<i>_image<j>.csv.
+    Legend-only artists without data are skipped.
+    """
+
+    COLUMNS = ["axis", "axis_title", "xlabel", "ylabel", "artist", "series", "label", "color",
+               "x", "y", "y_low", "y_high", "x_low", "x_high", "value"]
+
+    @staticmethod
+    def _label(artist):
+        label = artist.get_label()
+        return "" if label is None or str(label).startswith("_") else str(label)
+
+    @staticmethod
+    def _color(color):
+        try:
+            if isinstance(color, str):
+                return mpl.colors.to_hex(color, keep_alpha=True)
+            color = np.asarray(color)
+            if color.ndim == 2:
+                color = color[0] if len(color) else None
+            return mpl.colors.to_hex(color, keep_alpha=True) if color is not None else ""
+        except (ValueError, TypeError):
+            return ""
+
+    @staticmethod
+    def _band(path):
+        """y_low/y_high of a fill_between polygon (start, y1 forward, y2 backward, close); None if not that shape."""
+        verts = np.asarray(path.vertices, dtype=float)
+        n = (len(verts) - 3) // 2
+        if n < 1:
+            return None
+        forward, backward = verts[1:n + 1], verts[n + 2:2 * n + 2][::-1]
+        if len(backward) != n or not np.allclose(forward[:, 0], backward[:, 0]):
+            return None
+        return forward[:, 0], forward[:, 1], backward[:, 1]
+
+    @staticmethod
+    def rows(fig):
+        from matplotlib.collections import LineCollection, PathCollection, PolyCollection
+        from matplotlib.container import BarContainer, ErrorbarContainer
+        rows, images = [], []
+        for i, ax in enumerate(fig.axes):
+            base = dict(axis=i, axis_title=ax.get_title(), xlabel=ax.get_xlabel(), ylabel=ax.get_ylabel())
+            series = 0
+            container_labels = {}  # errorbar(label=...) labels the container, not its line and bars
+            for container in ax.containers:
+                if isinstance(container, ErrorbarContainer) and PlottedData._label(container):
+                    data_line, caplines, barlines = container.lines
+                    for artist in [data_line, *caplines, *barlines]:
+                        if artist is not None:
+                            container_labels[id(artist)] = PlottedData._label(container)
+
+            def add(artist_type, label, color, **columns):
+                nonlocal series
+                length = max(len(np.atleast_1d(v)) for v in columns.values())
+                for k in range(length):
+                    row = dict(base, artist=artist_type, series=series, label=label, color=color)
+                    row.update({key: np.atleast_1d(v)[k] if len(np.atleast_1d(v)) > 1 else np.atleast_1d(v)[0]
+                                for key, v in columns.items()})
+                    rows.append(row)
+                series += 1
+
+            bar_patches = set()
+            for container in ax.containers:
+                if isinstance(container, BarContainer):
+                    rects = [r for r in container.patches]
+                    bar_patches.update(id(r) for r in rects)
+                    if rects:
+                        add("bar", PlottedData._label(container), PlottedData._color(rects[0].get_facecolor()),
+                            x=[r.get_x() + r.get_width() / 2 for r in rects], y=[r.get_height() for r in rects],
+                            x_low=[r.get_x() for r in rects], x_high=[r.get_x() + r.get_width() for r in rects],
+                            y_low=[r.get_y() for r in rects])
+            for line in ax.lines:
+                x, y = (np.asarray(v, dtype=float) for v in line.get_data())
+                if x.size == 0:
+                    continue
+                kind = "line" if line.get_transform().contains_branch(ax.transData) else "reference"
+                if kind == "line" and line.get_linestyle() in ("None", "none", "", " "):
+                    kind = "points"
+                add(kind, PlottedData._label(line) or container_labels.get(id(line), ""), PlottedData._color(line.get_color()), x=x, y=y)
+            for coll in ax.collections:
+                label = PlottedData._label(coll) or container_labels.get(id(coll), "")
+                color = PlottedData._color(coll.get_facecolor() if len(coll.get_facecolor()) else coll.get_edgecolor())
+                if isinstance(coll, LineCollection):  # error bars
+                    segments = [np.asarray(s, dtype=float) for s in coll.get_segments() if len(s) == 2]
+                    if not segments:
+                        continue
+                    vertical = all(np.isclose(s[0, 0], s[1, 0]) for s in segments)
+                    if vertical:
+                        add("errorbar", label, PlottedData._color(coll.get_edgecolor()), x=[s[0, 0] for s in segments],
+                            y_low=[s[:, 1].min() for s in segments], y_high=[s[:, 1].max() for s in segments])
+                    else:
+                        add("errorbar", label, PlottedData._color(coll.get_edgecolor()), y=[s[0, 1] for s in segments],
+                            x_low=[s[:, 0].min() for s in segments], x_high=[s[:, 0].max() for s in segments])
+                elif isinstance(coll, PathCollection):  # scatter
+                    offsets = np.asarray(coll.get_offsets(), dtype=float)
+                    if offsets.size == 0:
+                        continue
+                    values = coll.get_array()
+                    columns = dict(x=offsets[:, 0], y=offsets[:, 1])
+                    if values is not None and len(values) == len(offsets):
+                        columns["value"] = np.asarray(values, dtype=float)
+                    add("points", label, color, **columns)
+                elif isinstance(coll, PolyCollection):  # fill_between bands
+                    for path in coll.get_paths():
+                        band = PlottedData._band(path)
+                        if band is not None:
+                            add("band", label, color, x=band[0], y_low=band[1], y_high=band[2])
+            for j, image in enumerate(ax.images):
+                images.append((i, j, np.asarray(image.get_array()), image.get_extent()))
+            if ax.get_legend() is not None:
+                PlottedData._legend_rows(rows, ax.get_legend(), base)
+        for legend in fig.legends:
+            PlottedData._legend_rows(rows, legend, dict(axis="figure", axis_title="", xlabel="", ylabel=""))
+        return rows, images
+
+    @staticmethod
+    def _legend_rows(rows, legend, base):
+        """One row per legend entry (artist legend): which label belongs to which colour."""
+        for handle, text in zip(legend.legend_handles, legend.get_texts()):
+            color = ""
+            for getter in ("get_color", "get_facecolor", "get_edgecolor"):
+                if handle is not None and hasattr(handle, getter):
+                    color = PlottedData._color(getattr(handle, getter)())
+                    if color:
+                        break
+            rows.append(dict(base, artist="legend", series="", label=text.get_text(), color=color))
+
+    @staticmethod
+    def write(fig, path: Path):
+        import pandas as pd
+        path = Path(path)
+        rows, images = PlottedData.rows(fig)
+        pd.DataFrame(rows, columns=PlottedData.COLUMNS).to_csv(path, index=False)
+        for i, j, array, extent in images:
+            image_path = path.with_name(f"{path.stem}_axis{i}_image{j}.csv")
+            header = f"image of axis {i}, extent (left, right, bottom, top) = {tuple(float(e) for e in extent)}"
+            np.savetxt(image_path, array.reshape(array.shape[0], -1), delimiter=",", header=header)
+        print(f"wrote {path}")
 
 
 A4_WIDTH = 8.26  # inches, 21 cm

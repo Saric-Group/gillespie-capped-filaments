@@ -83,6 +83,8 @@ def main():
         # no bbox_inches='tight', so the page keeps exactly snapshot_size_px
         fig.savefig(path, format='pdf', dpi=300)
         print(f"wrote {path} (frame {ii_frame})")
+        if bs_putils.FigureStyle.export_data_dir is not None:  # the monomer states shown (0 empty, 1 GTP, 2 GDP, 3 capper)
+            bs_putils.PlottedData.write(fig, bs_putils.FigureStyle.export_data_dir / f"{path.stem}.csv")
     plt.close(fig)
 
 

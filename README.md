@@ -15,7 +15,8 @@ Everything below the "Quickstart" heading describes the simulation code and appl
 1. Set up the environment and the package (Quickstart steps 1–2). No figure needs the solver: the SI optimisation figure reuses the
    deposited run of the optimum (`experiments/optimise_mf_experimental_multitarget/optimum`); only `--rerun` simulates it again (step 3). LaTeX is optional (see `--no-prettyfig`).
 2. Download the data from the ISTA Research Explorer (link follows with the release): zip archives that unpack into two folders,
-   `experiments/` (simulation runs) and `experimental_data/` (lab measurements, see "Experimental data" below). Unzip them all in one
+   `experiments/` (simulation runs) and `experimental_data/` (lab measurements, see "Experimental data" below), plus `figures/` (the plotted
+   values of every figure as CSV, not needed by the scripts). Unzip them all in one
    place, then copy the contents of `experiments/` into `experiments/` and of `experimental_data/` into `notebooks/experimental_data/`.
    The binary output of every run is compressed file by file; unpack it and check it against the checksums of the original files:
    `find experiments -name '*.bin.zst' -exec zstd -d --rm {} +`, then `sha256sum -c SHA256SUMS` in each experiment directory.
@@ -34,6 +35,8 @@ Everything below the "Quickstart" heading describes the simulation code and appl
 
 Figures are written to `notebooks/main_figures/` (hyperparameter scan: `notebooks/param_scan_outputs/`; `--outdir` changes it).
 Every script uses the paper's LaTeX style by default; `--no-prettyfig` draws the same figures with plain matplotlib and needs no LaTeX installation.
+`--export-data DIR` also writes the plotted values of every saved figure to `DIR/<figure name>.csv` (`plotting_utils.PlottedData`;
+the `figures/` folder of the deposited data was made this way).
 Schematics, experimental figures and the final panel layout were made outside this repository.
 
 The simulation data was written by the solver before version 1.0.0 (output format 1), which
