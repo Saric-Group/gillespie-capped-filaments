@@ -85,3 +85,15 @@ The pages in `docs/` are plain Markdown and readable on GitHub. To browse them a
 pip install "mkdocs<2" mkdocs-material   # Material does not support MkDocs 2
 mkdocs serve
 ```
+
+## Citation
+
+If you use this code, please cite
+
+> X. Ye, F. Wodaczek, A. Šarić, M. Loose. *Effective control of treadmilling filaments by plus-end capping.* bioRxiv (2026). [doi:10.64898/2026.11.22.768371](https://doi.org/10.64898/2026.11.22.768371)
+
+Citation metadata for the software: [`CITATION.cff`](CITATION.cff).
+
+## License
+
+Apache License 2.0, see [`LICENSE`](LICENSE).

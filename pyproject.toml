@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "capped_filaments"
 requires-python = ">=3.11"  # typing.Self in the pure-Python prototype
 version = "1.0.0"
+license = {text = "Apache-2.0"}
 dependencies = [
     "numpy",
     "pandas",
