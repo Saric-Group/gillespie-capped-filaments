@@ -15,7 +15,7 @@ experiments/<exp>/<run>/gillespie_*.bin               raw binary streams
 experiments/<exp>/<run>/evaluations/*.csv|json
         │  CGCAnalysisUtilities.load_evaluations(<run>)
         ▼
-notebooks / figure scripts                            (experiment-analysis/* branches)
+notebooks / figure scripts                            (experiment-analysis/main branch)
 ```
 
 The Snakemake workflow ([workflow.md](workflow.md)) runs the middle three steps for every run directory of an experiment.
@@ -36,7 +36,7 @@ Both sides must agree on key names and on dtypes. All keys and files are listed 
 
 - An **experiment** is a directory `experiments/<exp>/` with a `write_inputs.py` that creates one **run directory** per parameter set, each containing a `cgc_input.json`. By convention the prefix of `<exp>` says which solver mode it uses: `sf_` single filament, `mf_` multi filament, `ef_` equilibrium filament, `optimise_` parameter optimisation. The workflow does not rely on the prefix: it reads the run mode from each `cgc_input.json`.
 - `write_inputs.py` may also write an `extra_parameters.json` per run with sweep variables that are not solver inputs (for example a capping multiplier). Analysis code reads it next to `cgc_input.json`.
-- Run outputs are git-ignored (`*.bin`, `*.json`, `*.txt`, `evaluations/`). Only the scripts are versioned, and they live on the `experiment-analysis/*` branches, not on `main`.
+- Run outputs are git-ignored (`*.bin`, `*.json`, `*.txt`, `evaluations/`). Only the scripts are versioned, and the writers of the paper runs live on the `experiment-analysis/main` branch, not on `main`.
 - The workflow builds the solver at `<repo>/build/cgcfilaments` and expects run directories directly below the experiment directory (`<experiments_dir>/<exp>/<run>/cgc_input.json`); `experiments_dir` defaults to `experiments/` and can point anywhere, see [workflow.md](workflow.md). Each run directory gets `solver_commit.txt` with the solver version that wrote it.
 
 ## Evaluations

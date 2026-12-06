@@ -16,7 +16,7 @@ One Snakemake workflow, in the standard layout, run from the repository root. It
 
 ## Before you start
 
-- Check out the branch that has the experiment's `write_inputs.py`: the paper runs are on `experiment-analysis/main`, other experiments on `experiment-analysis/extra` or on a feature branch. The workflow files come from `main` and are the same on every branch.
+- Check out the branch that has the experiment's `write_inputs.py`: the paper runs are on `experiment-analysis/main`; a new experiment goes on a branch off `main`. The workflow files come from `main` and are the same on every branch.
 - `conda activate capped_filaments` and `pip install -e .`. The profiles set `use-conda: false`, so every job uses the active environment and needs the `cgc_interface` command.
 - Run every command below from the repository root.
 

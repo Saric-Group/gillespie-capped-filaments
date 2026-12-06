@@ -68,7 +68,8 @@ To keep local edits out of `git status`: `git update-index --skip-worktree local
 
 ```bash
 # 1. environment (nlohmann_json, numpy, pandas, matplotlib, snakemake, ...)
-#    CMake >= 3.10 and a C++14 compiler come from the system
+#    CMake >= 3.10 and a C++14 compiler come from the system.
+#    Without conda, the solver needs nlohmann_json >= 3.2 (e.g. apt install nlohmann-json3-dev, brew install nlohmann-json)
 conda env create -f environment.yml
 conda activate capped_filaments
 
@@ -123,18 +124,16 @@ For parameter sweeps, put a `write_inputs.py` that writes one run directory per 
 - `lib/` – C++ solver. `lib/cmake/CMakeLists.txt` builds `cgcfilaments` and the C++ tests (`TestInstantiator`, run with `ctest`); see `lib/README.md` for debug builds.
 - `src/capped_filaments/` – Python package: input parameter classes, readers for the binary output, evaluations, CLI `cgc_interface`, parameter optimisation.
 - `workflow/`, `config/`, `profiles/` – the Snakemake workflow: builds `build/cgcfilaments`, runs every parameter set of an experiment (on SLURM with `profiles/slurm`) and evaluates the runs ([docs/workflow.md](docs/workflow.md)).
-- `experiments/` – experiment directories (`<exp>/write_inputs.py`); their writers live on the `experiment-analysis/*` branches.
+- `experiments/` – experiment directories (`<exp>/write_inputs.py`); their writers live on the `experiment-analysis/main` branch.
 - `unittests/` – Python tests (`python -m unittest discover unittests`): output format, strict input keys, pure-Python reference solver.
 - `docs/` – documentation.
 
 ## Branches
 
-- `main` - solver (`lib`), Python package (`src`) and Snakemake workflow only. All changes to these go here (or to a feature branch off `main`).
-- `experiment-analysis/main` - everything needed for the paper figures: notebooks and figure scripts in `notebooks/`, the writers of the paper runs in `experiments/<exp>/`.
-- `experiment-analysis/extra` - all other notebooks and experiment writers.
+- `main` - solver (`lib`), Python package (`src`) and Snakemake workflow.
+- `experiment-analysis/main` - `main` plus everything needed for the paper figures: notebooks and figure scripts in `notebooks/`, the writers of the paper runs in `experiments/<exp>/`. The release tags are on this branch.
 
-Merges only go from `main` into the `experiment-analysis/*` branches, never back. Do not edit `lib/`, `src/` or the Snakemake files on an analysis branch.
-Feature branches may carry temporary test experiments, but these are removed before merging into `main`.
+Merges only go from `main` into `experiment-analysis/main`, never back: changes to `lib/`, `src/` or the Snakemake files are made on `main` (or a branch off it) and then merged.
 
 ## Documentation
 

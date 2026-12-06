@@ -3,18 +3,20 @@ channels:
   - conda-forge
   - bioconda
   - nodefaults
+# Lower bounds only (no lock file). The exact versions of an environment known to work are recorded in
+# docs/environment-snapshot.yml.
 dependencies:
-  - matplotlib
-  - numpy
-  - pandas
-  - scipy
-  - scikit-learn  # PCA in the optimisation figure (experiment-analysis/main)
-  - click
   - python>=3.11
+  - numpy>=2.0
+  - pandas>=2.2,<3  # the SLURM executor plugin requires pandas < 3
+  - scipy>=1.11
+  - matplotlib>=3.8
+  - scikit-learn>=1.3  # PCA in the optimisation figure (experiment-analysis/main)
+  - click>=8.0
   - ipykernel
-  - nlohmann_json
-  - bayesian-optimization<3.0
-  - bioconda::snakemake
+  - nlohmann_json>=3.2  # the solver's JSON library (lib/cmake/CMakeLists.txt)
+  - bayesian-optimization>=2.0,<3.0
+  - bioconda::snakemake>=8.0
   - pip
   - pip: # there is some package mismatch in conda, install via pip
     - snakemake-executor-plugin-slurm>=2.6.1,<2.7.0
