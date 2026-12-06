@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+/// Result of validate_input: the input is refused if `errors` is not empty.
 struct InputCheck {
     std::vector<std::string> errors;
     std::vector<std::string> warnings;

@@ -162,10 +162,12 @@ def check_run(run_directory: Path) -> dict:
 
 
 def find_runs(experiment: Path) -> list[Path]:
+    """Run directories of an experiment: the direct subdirectories that contain ``cgc_input.json``."""
     return sorted(p.parent for p in experiment.glob("*/cgc_input.json"))
 
 
 def main(argv=None) -> int:
+    """Command line (see the module docstring); returns 1 if any checked run has status FAIL."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("experiments_dir", type=Path)
     parser.add_argument("--experiment", nargs="*", help="experiment directory names (default: all)")

@@ -1,3 +1,13 @@
+"""Parameter optimisation by running ``cgcfilaments`` in a loop.
+
+``CGCOptimizer`` writes the current parameters as ``cgc_input.json`` into a working directory, runs the solver there
+(``run_solver``) and reads observables from the output: the monomer lifetime distribution, the treadmilling speed and
+the FRAP half recovery time. ``KBOptimizer`` scores the lifetime distribution against a target with the
+Kullback-Leibler divergence; ``MultiTargetOptimizer`` adds the speed and FRAP targets. Their cost functions take the
+optimised parameter values as positional arguments, so they can be passed to ``bayes_opt`` or ``SPSA``.
+
+Every evaluation overwrites the output of the previous one in the working directory.
+"""
 from dataclasses import dataclass
 import subprocess
 import json
@@ -12,6 +22,11 @@ from capped_filaments.cgc_interface import SingleFilamentParameters, MultiFilame
 from capped_filaments import io as cgc_io
 
 class SPSA:
+    """Simultaneous Perturbation Stochastic Approximation (Spall): gradient descent with a two-point gradient estimate.
+
+    Step k uses the gain a_k = a / (k + A)^alpha and the perturbation size c_k = c / k^gamma, with a random ±1
+    perturbation in every dimension.
+    """
     def __init__(
         self,
         a_numerator: float,
@@ -23,8 +38,17 @@ class SPSA:
         record_history: bool = True
     ):
         """
-        class for Simultaneous Perturbation Stochastic Approximation (SPSA).
-        Indexing of k is 1-based, starting with 0 will break the program.
+        Args:
+            a_numerator (float): a in a_k.
+            a_denomiator_offset (float): A in a_k (stability constant).
+            c_scale (float): c in c_k.
+            dimension (int): Number of parameters.
+            alpha (float, optional): Exponent of a_k. Defaults to 0.602.
+            gamma (float, optional): Exponent of c_k. Defaults to 0.101.
+            record_history (bool, optional): Append every step to ``history``; costs one extra function evaluation
+                per step. Defaults to True.
+
+        Indexing of k is 1-based; ``c_k(0)`` divides by zero.
         """
         self.alpha: float = alpha
         self.a_numerator: float = a_numerator
@@ -45,12 +69,11 @@ class SPSA:
         self.gamma = 1./6.
 
     def a_k(self, k: int):
-        """
-        Calculate the perturbation size for the k-th iteration.
-        """
+        """Gain (step size) of the k-th iteration: a / (k + A)^alpha."""
         return self.a_numerator / ((k + self.a_denominator_offset) ** self.alpha)
     
     def c_k(self, k: int):
+        """Perturbation size of the k-th iteration: c / k^gamma."""
         return self.c_scale / (k ** self.gamma)
 
     def delta_k(self, k: int):
@@ -61,6 +84,7 @@ class SPSA:
         return 2 * np.round(self._rng.random(self.dimension)) - 1
     
     def step(self, fun: Callable):
+        """One iteration: evaluate ``fun`` at theta ± c_k delta_k and move theta against the estimated gradient."""
         self._k += 1
         a_k = self.a_k(self._k)
         c_k = self.c_k(self._k)
@@ -97,10 +121,16 @@ class SPSA:
             theta_zero: np.ndarray = None,
             reset: bool = False
         ):
-        """
-        Optimize the function using SPSA.
-        :param fun: function to optimize, should take a vector of parameters as input.
-        :param max_iterations: maximum number of iterations to run.
+        """Minimise ``fun`` with SPSA.
+
+        Args:
+            fun (Callable): Function to minimise, called as ``fun(*theta)``.
+            max_iterations (int, optional): Number of iterations. Defaults to 1000.
+            theta_zero (np.ndarray, optional): Start point; defaults to the current theta (zeros initially).
+            reset (bool, optional): Restart at k = 0 and theta = 0 and clear the history. Defaults to False.
+
+        Returns:
+            np.ndarray: The final theta.
         """
         if reset:
             self._k = 0
@@ -120,17 +150,20 @@ class SPSA:
 
 @dataclass
 class TreadmillingSpeedParams:
+    """Treadmilling-speed target of ``MultiTargetOptimizer``: speed in nm/s and its weight ``lambda_`` in the cost."""
     target_speed: float
     lambda_: float = 1.0
     n_last: int | None = None
 
 @dataclass
 class FRAPParams:
+    """FRAP target of ``MultiTargetOptimizer``: half recovery time in s, its weight, and ``evaluate_frap``'s ``pre_frap_bins``."""
     target_half_recovery_time: float
     lambda_: float = 1.0
     pre_frap_bins: int = 100
 
 class CGCOptimizer:
+    """Runs ``cgcfilaments`` for parameter sets that differ from ``initial_params`` in ``optimise_params``."""
     def __init__(
             self,
             initial_params: Union[SingleFilamentParameters, MultiFilamentParameters], 
@@ -142,7 +175,23 @@ class CGCOptimizer:
             ka_units: bool = False
         ):
         """
-        Initialize the optimizer.
+        Args:
+            initial_params: Parameters of every run; ``to_dict()`` is called once here, so they must be valid.
+            target_distribution (np.ndarray): Target of the subclass' cost (``KBOptimizer`` sets it again with
+                ``set_target_distribution``).
+            optimise_params (list[str]): Field names of ``initial_params`` that the cost function's positional
+                arguments replace, in that order.
+            solver_path (Path, optional): The solver binary. Defaults to ``build/cgcfilaments`` in the checkout.
+            working_dir (Path, optional): Where the runs happen; created if missing. Defaults to
+                ``./cgcfilaments_optimize``.
+            log_file (Path, optional): Solver stdout and stderr of the last run. Defaults to
+                ``<working_dir>/optimisation.log``.
+            ka_units (bool, optional): Simulate in units of the addition rate: the solver gets ``addition_rate = 1``
+                and times are divided by the requested ``addition_rate`` when read back. Defaults to False.
+
+        Raises:
+            ValueError: If an entry of ``optimise_params`` is not a field of ``initial_params``.
+            FileNotFoundError: If the solver binary does not exist.
         """
         self.initial_params = initial_params
         self.target_distribution = target_distribution
@@ -178,10 +227,10 @@ class CGCOptimizer:
             self.working_dir.mkdir(exist_ok=True)
         
     def run_solver(self, *values):
-        """
-        Run the cgcfilaments solver with the given input file.
+        """Run the solver once with ``optimise_params`` set to ``values``.
 
-        :param input_file: Path to the input JSON file.
+        Writes ``cgc_input.json`` into ``working_dir`` (not validated) and waits for the solver. A failing solver is
+        reported on stdout and not raised; the output files then belong to an incomplete run.
         """
         self._current_param_dict = self.initial_params.to_dict()
         for param, value in zip(self.optimise_params, values):
@@ -210,8 +259,14 @@ class CGCOptimizer:
             logf.close()
 
     def get_lifetime_distribution(self, bins=100, n_last: int=None):
-        """
-        Calculate the length distribution of polymers from the solver's output.
+        """Density-normalised histogram of the monomer lifetimes of the last run.
+
+        Args:
+            bins (int | np.ndarray, optional): Passed to ``np.histogram``. Defaults to 100.
+            n_last (int, optional): Use only the last ``n_last`` lifetimes. Defaults to None (all).
+
+        Returns:
+            tuple[np.ndarray, np.ndarray]: Histogram and bin edges (in s if ``ka_units``).
         """
 
         monomer_lifetimes = cgc_io.read_array(self.working_dir / "gillespie_monomer_lifetimes.bin")
@@ -227,10 +282,13 @@ class CGCOptimizer:
         return lifetime_distribution, lifetime_bins_edges
 
     def get_treadmilling_speed(self):
-        """Extract the treadmilling speed in units of nm/s from the effective on-rate of the system
+        """Treadmilling speed of the last run in nm/s.
+
+        Effective on-rate k_on (1 - M / Ñ_FtsZ), with M the mean total filament length per frame (tip cappers
+        included), times 5 nm per monomer. Needs a ``multi_filament`` run with ``monomer_reservoir``.
 
         Returns:
-            _type_: _description_
+            float: Speed in nm/s.
         """
         
         parameters = MultiFilamentParameters(**self._current_param_dict)
@@ -244,7 +302,12 @@ class CGCOptimizer:
         return treadmilling_speed
     
     def get_half_recovery_time(self, pre_frap_bins: int = 100):
-        """Calculate the half recovery time from a FRAP experiment.
+        """Mean half recovery time of the last run (``CGCAnalysis.evaluate_frap``, all filaments).
+
+        Returns ``2 * frap_time`` with a warning if no recovery was found.
+
+        Raises:
+            ValueError: If the parameters have no ``frap_time``.
         """
         current_params = MultiFilamentParameters(**self._current_param_dict)
 
@@ -269,6 +332,10 @@ class CGCOptimizer:
         return np.mean(half_recovery_times)
 
 class KBOptimizer(CGCOptimizer):
+    """Fits the monomer lifetime distribution: cost = Kullback-Leibler divergence D(target || simulated).
+
+    Call ``set_target_distribution`` before the first cost evaluation; the cost function is ``lifetime_kb``.
+    """
     def __init__(
         self,
         pad_mode: Union[str, float] = None,
@@ -277,6 +344,14 @@ class KBOptimizer(CGCOptimizer):
         *args,
         **kwargs
     ):
+        """
+        Args:
+            pad_mode (str | float, optional): Value of the simulated distribution outside its range: None (0), a
+                constant, or ``"random"`` (exponential noise of scale ``pad_width``, then renormalised).
+            pad_width (float, optional): Scale of the ``"random"`` padding. Defaults to 1e-6.
+            n_lifetimes (int, optional): Use only the last ``n_lifetimes`` lifetimes. Defaults to None (all).
+            *args, **kwargs: Passed to ``CGCOptimizer``.
+        """
         super().__init__(*args, **kwargs)
 
         self.pad_mode: Union[str, float] = pad_mode
@@ -284,6 +359,7 @@ class KBOptimizer(CGCOptimizer):
         self.n_lifetimes: int = n_lifetimes
         
     def set_target_distribution(self, target_bins: np.ndarray, target_distribution: np.ndarray):
+        """Set the target lifetime histogram (bin edges and density) and clear the history."""
         self.target_bins = target_bins
         self.target_bin_centers = 0.5 * (target_bins[1:] + target_bins[:-1])
         self.target_distribution = target_distribution
@@ -323,9 +399,10 @@ class KBOptimizer(CGCOptimizer):
         return cost, simulated_bin_centers, lifetime_dist
 
     def lifetime_kb(self, *values):
-        """
-        Function to minimize. The function is the sum of squares of the difference
-        between the target lifetime distribution and the simulated lifetime distribution.
+        """Cost function: run the solver with ``values`` and return the Kullback-Leibler divergence of the lifetimes.
+
+        NaN bins (a run without lifetimes) are replaced by random values between 1e-6 and 1e-2; terms that are NaN
+        (target density 0) count as 0. Each call is appended to ``history``.
         """
         self.run_solver(*values)
 
@@ -341,6 +418,12 @@ class KBOptimizer(CGCOptimizer):
         return cost
     
 class MultiTargetOptimizer(KBOptimizer):
+    """Fits the lifetime distribution, the treadmilling speed and the FRAP half recovery time together.
+
+    cost = ``kb_lambda`` · KL divergence + λ_speed · |ln(v_target / v)| + λ_FRAP · |ln(t_target / t_half)|; the speed
+    and FRAP terms are only added after ``set_target_speed`` / ``set_target_half_recovery_time``. Needs
+    ``MultiFilamentParameters`` with ``frap_time`` for the FRAP term.
+    """
     def __init__(
         self,
         *args,
@@ -355,12 +438,18 @@ class MultiTargetOptimizer(KBOptimizer):
         self.kb_lambda: float = 1.0
 
     def set_target_speed(self, target_speed: float, lambda_: float = 1.0, n_last: int | None = None):
+        """Add the treadmilling-speed term (target in nm/s). ``n_last`` is stored but not used by the cost."""
         self.speed_params = TreadmillingSpeedParams(target_speed=target_speed, lambda_=lambda_, n_last=n_last)
 
     def set_target_half_recovery_time(self, target_half_recovery_time: float, lambda_: float = 1.0, pre_frap_bins: int = 100):
+        """Add the FRAP term (target half recovery time in s)."""
         self.frap_params = FRAPParams(target_half_recovery_time=target_half_recovery_time, lambda_=lambda_, pre_frap_bins=pre_frap_bins)
 
     def cost(self, *values):
+        """Cost function: run the solver with ``values`` and return the weighted sum of all terms.
+
+        Each call is printed and appended to ``history`` with the observables and the individual costs.
+        """
         self.run_solver(*values)
 
         cost = 0.0

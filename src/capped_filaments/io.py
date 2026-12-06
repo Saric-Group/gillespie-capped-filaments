@@ -79,6 +79,7 @@ class OutputFormat:
 
     @property
     def is_legacy(self) -> bool:
+        """True for format version 1 (no ``output_format.json``, or one written by ``write_output_format``)."""
         return self.version < 2
 
     def dtype(self, file_name: str) -> str:

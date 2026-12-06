@@ -24,10 +24,12 @@ DOCS_PATH = Path(__file__).resolve().parents[2] / "docs" / "interface.md"
 
 @lru_cache(maxsize=1)
 def spec() -> dict:
+    """The parsed ``input_keys.json`` (read once and cached; do not modify the returned dict)."""
     return json.loads(SPEC_PATH.read_text())
 
 
 def run_modes() -> list[str]:
+    """Names of all run modes, the allowed values of ``run_mode``."""
     return list(spec()["run_modes"])
 
 
@@ -46,6 +48,7 @@ def mode_keys(run_mode: str) -> dict[str, dict]:
 
 
 def ignored_keys(run_mode: str) -> dict[str, str]:
+    """Keys a run mode accepts with a warning but does not use, mapped to the reason."""
     return dict(spec()["run_modes"][run_mode].get("ignored", {}))
 
 
@@ -155,6 +158,7 @@ def _input_files(paths: list[str]):
 
 
 def main(argv=None) -> int:
+    """Command line (see the module docstring); returns the exit code: 1 if an input has errors or the docs are stale."""
     parser = argparse.ArgumentParser(prog="python -m capped_filaments.input_keys", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)

@@ -7,6 +7,11 @@
 # include "reactions.h"
 
 
+/// run_mode "multi_filament", the model of the paper: many filaments, a finite monomer pool and optional regulators.
+///
+/// The state is a GillespieState, or a TimedGillespieState with monomer_lifetimes. Arguments are the input keys of
+/// the same name (docs/interface.md); main.cpp reads them and passes them on positionally, so a new key has to be
+/// added here, in FRAPSolver and in main.cpp (checklist: docs/developer/extending.md).
 class MultiFilament : public GillespieSolver
 {
 public:
@@ -23,6 +28,10 @@ public:
     );
     ~MultiFilament();
 
+    /// Add the reactions in id order: nucleation, denucleation, hydrolysis, plus-end growth, minus-end shrinkage,
+    /// then, only when switched on, minus-end growth, capping, sequestration, severing and GTP recovery. The rate
+    /// calculator of each depends on which reservoirs are set. Zero nucleation, denucleation and GTP-recovery rates
+    /// default to addition_rate, dissociation_rate and hydrolysis_rate.
     void populate_reactions(
         double hydrolysis_rate, double dissociation_rate, 
         double addition_rate, double capping_rate, 
@@ -35,6 +44,9 @@ public:
     );
 };
 
+/// MultiFilament with FRAP (frap_time > 0): uses a FRAPGillespieState and, before the first step at least frap_time
+/// after the previous bleach, clears every fluorescence flag and writes a FRAP entry with count 0. Always writes
+/// the lifetime file, because FRAPGillespieState is a TimedGillespieState.
 class FRAPSolver : public MultiFilament
 {   
     private:
