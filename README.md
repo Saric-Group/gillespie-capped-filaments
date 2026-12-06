@@ -12,10 +12,13 @@ This branch (`experiment-analysis/main`) holds the analysis of
 one script per figure in `notebooks/`, the notebooks they were extracted from, and the input writers of the simulations in `experiments/<exp>/`.
 Everything below the "Quickstart" heading describes the simulation code and applies here as well.
 
-1. Set up the environment, the package and the solver (Quickstart steps 1–3). The solver only has to exist for the SI optimisation
-   figure, which reuses the deposited run of the optimum; no other script runs it. LaTeX is optional (see `--no-prettyfig`).
-2. Download the data from the OSF project (link follows with the release) and copy it into the repository:
-   the experiment directories into `experiments/`, the lab measurements into `notebooks/experimental_data/`.
+1. Set up the environment and the package (Quickstart steps 1–2). No figure needs the solver: the SI optimisation figure reuses the
+   deposited run of the optimum (`experiments/optimise_mf_experimental_multitarget/optimum`); only `--rerun` simulates it again (step 3). LaTeX is optional (see `--no-prettyfig`).
+2. Download the data from the OSF project (link follows with the release). It has two folders: copy the contents of its
+   `experiments/` (simulation runs) into `experiments/` and of its `experimental_data/` (lab measurements, see
+   "Experimental data" below) into `notebooks/experimental_data/`.
+   The binary output of every run is compressed file by file; unpack it and check it against the checksums of the original files:
+   `find experiments -name '*.bin.zst' -exec zstd -d --rm {} +`, then `sha256sum -c SHA256SUMS` in each experiment directory.
    If you keep the data elsewhere, edit `local_settings.json` (below).
 3. Run the scripts from the repository root:
 
@@ -26,7 +29,7 @@ Everything below the "Quickstart" heading describes the simulation code and appl
 | Movie S7 | `python notebooks/make_movie_s7.py` | `experiments/mf_visualize` |
 | SI: observables | `python notebooks/plot_sifig_observables.py` | `experiments/mf_ncappers_caprate_multitarget_capseq_highseq` |
 | SI: normalised fluorescence | `python notebooks/plot_sifig_normalised_fluorescence.py` | `notebooks/experimental_data/FtsZ_L272E` |
-| SI: optimisation, table of optimised parameters | `python notebooks/plot_sifig_optimisation.py` | `experiments/optimise_mf_experimental_multitarget`, `notebooks/cgc_optimizer_run`, `notebooks/experimental_data` |
+| SI: optimisation, table of optimised parameters | `python notebooks/plot_sifig_optimisation.py` | `experiments/optimise_mf_experimental_multitarget` (incl. `optimum/`), `notebooks/experimental_data` |
 | SI: hyperparameter scan | `python notebooks/plot_sifig_hyperparam_scan.py` | `experiments/mf_pmfrac_onrate_meashyds_sonuc_setoff`, `notebooks/experimental_data` |
 
 Figures are written to `notebooks/main_figures/` (hyperparameter scan: `notebooks/param_scan_outputs/`; `--outdir` changes it).
@@ -36,6 +39,25 @@ Schematics, experimental figures and the final panel layout were made outside th
 The simulation data was written by the solver before version 1.0.0 (output format 1), which
 `capped_filaments.io` still reads. Rerunning an experiment (`experiments/<exp>/write_inputs.py` and the Snakemake workflow)
 with this version gives statistically equivalent, not bit-identical, trajectories.
+
+### Experimental data
+
+`notebooks/experimental_data/` holds the fluorescence measurements of the Loose lab, one pair of directories per protein variant and
+condition (`FtsZ_L272E`, `SlmA{WT,R73D,BIS,R73DBIS}{Plus,Minus}DNA`):
+
+| Path | Content | Made by |
+|---|---|---|
+| `<dataset>_raw/<c> uM/<replicate>.csv` | one measured trace per replicate (`Time (sec)`, `Fluorescence intensity`) at regulator concentration `<c>` µM | measurement (SlmA wt + DNA: split from the lab's spreadsheet, one sheet per concentration) |
+| `<dataset>/fluorescence_vs_time_<ccccc>.csv` | the replicates of one concentration side by side (`;`-separated, first column time in s); `<ccccc>` is the concentration in µM × 10⁴, e.g. `01560` = 0.156 µM | "Data reshaping" in `analyse_fluorescence.ipynb` |
+| `<dataset>/has_background.json` | per concentration and replicate: whether the trace ends with a background measurement, which is subtracted before the fit | by hand |
+| `<dataset>/fluorescence_decrease_<dataset>_fitted.csv` | fitted steady-state decrease of the fluorescence, 1 − I_post/I_pre, per concentration (rows) and replicate (columns); first row: no regulator | `plot_sifig_normalised_fluorescence.py --dataset <dataset> --export-csv` (the fits of `analyse_fluorescence.ipynb`) |
+| top level: `fluorescence_decrease_*_fitted.csv`, `half_recovery_times_*.csv` | the three datasets of Fig. 5 (SlmA R73D + DNA, FtsZ L272E, SlmA wt + DNA): copies of their fitted decreases and their FRAP half-recovery times | copied by hand |
+| top level: `lifetime_probabilities_rad6.csv`, `dunajova_velocities.csv`, `dunajova_recovery_times.csv` | targets of the parameter fit: monomer lifetime distribution, and treadmilling speeds and half-recovery times of Dunajova et al. (Extended Data Fig. 1e/f) | – |
+
+The steady-state decrease of every dataset was fitted from all of its raw replicates (`_raw` → reshaped traces → fit) and is reported
+in the paper; the figures made in this repository use FtsZ L272E (SI, normalised fluorescence) and the three datasets of Fig. 5.
+To refit a dataset: `python notebooks/plot_sifig_normalised_fluorescence.py --dataset <dataset> --export-csv`. This overwrites only
+`<dataset>/fluorescence_decrease_<dataset>_fitted.csv`; copy it to the top level by hand if Fig. 5 should use it.
 
 ### `local_settings.json`
 

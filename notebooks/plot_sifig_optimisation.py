@@ -8,9 +8,11 @@ Transcribes the notebook sections "Experimental Data", "Multi-Parameter Optimisa
 
 It also prints the optimal parameters (SI table ``tab:optimised_params``).
 
-Panels a and b need a simulation with the optimal parameters. As in the notebook it is run with ``cgcfilaments`` in
-``--run-dir`` (default ``notebooks/cgc_optimizer_run``, 3000 s of simulated time). If that directory already holds a
-run with exactly these parameters it is re-used, pass ``--rerun`` to simulate again.
+Panels a and b need a simulation with the optimal parameters (3000 s of simulated time). By default the deposited run
+``experiments/optimise_mf_experimental_multitarget/optimum`` (part of the OSF data) is re-used; without it the script
+uses ``notebooks/cgc_optimizer_run`` and runs ``cgcfilaments`` there if that directory holds no run with exactly these
+parameters (as in the notebook). ``--rerun`` always simulates again, in ``notebooks/cgc_optimizer_run`` unless
+``--run-dir`` is given, so the deposited run is never overwritten.
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
@@ -30,8 +32,9 @@ import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
 _parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures")
-_parser.add_argument("--run-dir", type=Path, default=bs_putils.Paths.NOTEBOOK_DIR / "cgc_optimizer_run",
-                     help="working directory of the simulation with the optimal parameters")
+_parser.add_argument("--run-dir", type=Path, default=None,
+                     help="working directory of the simulation with the optimal parameters (default: the deposited run "
+                          "experiments/optimise_mf_experimental_multitarget/optimum if present, else notebooks/cgc_optimizer_run)")
 _parser.add_argument("--rerun", action="store_true", help="simulate again even if --run-dir holds a matching run")
 ARGS = bs_putils.FigureStyle.parse_script_args(_parser)
 
@@ -55,6 +58,10 @@ page_width = bs_putils.SI_LAYOUT.page_width
 linewidth = bs_putils.SI_LAYOUT.linewidth
 
 optimisation_dir = bs_putils.Paths.EXPERIMENTS_DIR / 'optimise_mf_experimental_multitarget'
+deposited_run_dir = optimisation_dir / 'optimum'  # the run of the optimum in the OSF data
+if ARGS.run_dir is None:
+    deposited = (deposited_run_dir / 'gillespie_monomer_lifetimes.bin').exists()
+    ARGS.run_dir = deposited_run_dir if deposited and not ARGS.rerun else bs_putils.Paths.NOTEBOOK_DIR / 'cgc_optimizer_run'
 optimised_params = ['hydrolysis_rate', 'dissociation_rate', 'addition_rate', 'poly_mono_fraction']
 
 
@@ -131,6 +138,9 @@ def evaluate_optimum(optimal: dict, probabilities, target_bins, interp_target) -
             cgc_optimizer._current_param_dict = cgc_optimizer.initial_params.to_dict()
             cgc_optimizer._current_param_dict.update(dict(zip(cgc_optimizer.optimise_params, run_values)))
         cgc_optimizer.run_solver = set_parameters_only
+    elif Path(ARGS.run_dir).resolve() == deposited_run_dir.resolve():
+        sys.exit(f"{deposited_run_dir} does not hold a run with the optimal parameters; not overwriting the deposited run. "
+                 "Pass --rerun to simulate in notebooks/cgc_optimizer_run.")
     else:
         print(f"Simulating the optimum in {ARGS.run_dir} ...")
 
