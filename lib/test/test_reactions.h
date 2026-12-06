@@ -3,6 +3,7 @@
 # include "rate_calculators.h"
 # include "multi_filament.h"
 # include "equilibrium_filament.h"
+# include "single_filament.h"
 
 bool approximatelyEqualRel(double a, double b, double relEpsilon);
 
@@ -50,3 +51,4 @@ int test_hydrolysis();
 int test_addition();
 int test_capping();
 int test_eq_start_shrinkage();
+int test_single_filament_reset();

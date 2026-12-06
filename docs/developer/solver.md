@@ -95,7 +95,7 @@ All binary output goes through `output_format::write_binary<T>` with the types i
 Each mode has a different known quirk:
 
 - **`multi_filament` severing:** `split` handles three special cases. Splitting at index 0 is minus-end shrinkage, splitting at index L−2 releases the plus-end monomer or capper, and a split dimer denucleates.
-- **`single_filament` reset:** the reset needs a lone capper, which shrinkage never produces, so a capped filament eventually stops the run (see [Model](../model.md#single_filament)).
+- **`single_filament` reset:** shrinkage stops at [GDP, capper], and the reset (a special reaction in `single_filament.h`) takes the filament from there back to [GTP, GTP] (see [Model](../model.md#single_filament)).
 - **`EndGrowth::react` failures:** it returns 0 without a message on failure, unlike the other reactions, which print "X failed".
 
 ## Tests

@@ -80,9 +80,9 @@ One filament that starts as [GTP, GTP], without reservoirs. Used for benchmarks 
 | 1 | minus-end shrinkage | k_off if length > 2 and GDP at the minus end |
 | 2 | plus-end growth | k_on if uncapped |
 | (3) | capping, if `capping_rate > 0` | k_cap if uncapped |
-| last | reset | k_off once only a capper is left (never reached, see below) |
+| last | reset | k_off once the filament is [GDP, capper]: it restarts as [GTP, GTP] |
 
-The reset reaction was meant to restart a filament that has shrunk away under its capper, but it never fires. It requires a filament that is a lone capper (length 1), while minus-end shrinkage requires length > 2, and the capper counts towards the length. A capped filament therefore stops shrinking at [GDP, capper], where no reaction is possible: nothing is left to hydrolyse, the plus end is capped, it is too short to shrink, and it is not a lone capper. **With capping, a run stops with "No reactions possible" (exit code 1)** once it reaches this state. Without capping, the filament never shrinks below two monomers and the run continues.
+Minus-end shrinkage stops at length 2, and the capper counts towards the length, so a capped filament shrinks down to [GDP, capper], where no other reaction is possible. The reset releases the last monomer at rate k_off; the capper falls off with it and the filament restarts as [GTP, GTP]. Without capping, the filament never shrinks below two monomers.
 
 ## `equilibrium_filament`
 
