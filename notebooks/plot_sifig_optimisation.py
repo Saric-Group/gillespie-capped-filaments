@@ -9,7 +9,7 @@ Transcribes the notebook sections "Experimental Data", "Multi-Parameter Optimisa
 It also prints the optimal parameters (SI table ``tab:optimised_params``).
 
 Panels a and b need a simulation with the optimal parameters (3000 s of simulated time). By default the deposited run
-``experiments/optimise_mf_experimental_multitarget/optimum`` (part of the OSF data) is re-used; without it the script
+``experiments/optimise_mf_experimental_multitarget/optimum`` (part of the published data) is re-used; without it the script
 uses ``notebooks/cgc_optimizer_run`` and runs ``cgcfilaments`` there if that directory holds no run with exactly these
 parameters (as in the notebook). ``--rerun`` always simulates again, in ``notebooks/cgc_optimizer_run`` unless
 ``--run-dir`` is given, so the deposited run is never overwritten.
@@ -58,7 +58,7 @@ page_width = bs_putils.SI_LAYOUT.page_width
 linewidth = bs_putils.SI_LAYOUT.linewidth
 
 optimisation_dir = bs_putils.Paths.EXPERIMENTS_DIR / 'optimise_mf_experimental_multitarget'
-deposited_run_dir = optimisation_dir / 'optimum'  # the run of the optimum in the OSF data
+deposited_run_dir = optimisation_dir / 'optimum'  # the run of the optimum in the published data
 if ARGS.run_dir is None:
     deposited = (deposited_run_dir / 'gillespie_monomer_lifetimes.bin').exists()
     ARGS.run_dir = deposited_run_dir if deposited and not ARGS.rerun else bs_putils.Paths.NOTEBOOK_DIR / 'cgc_optimizer_run'

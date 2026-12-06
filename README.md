@@ -14,9 +14,9 @@ Everything below the "Quickstart" heading describes the simulation code and appl
 
 1. Set up the environment and the package (Quickstart steps 1–2). No figure needs the solver: the SI optimisation figure reuses the
    deposited run of the optimum (`experiments/optimise_mf_experimental_multitarget/optimum`); only `--rerun` simulates it again (step 3). LaTeX is optional (see `--no-prettyfig`).
-2. Download the data from the OSF project (link follows with the release). It has two folders: copy the contents of its
-   `experiments/` (simulation runs) into `experiments/` and of its `experimental_data/` (lab measurements, see
-   "Experimental data" below) into `notebooks/experimental_data/`.
+2. Download the data from the ISTA Research Explorer (link follows with the release): zip archives that unpack into two folders,
+   `experiments/` (simulation runs) and `experimental_data/` (lab measurements, see "Experimental data" below). Unzip them all in one
+   place, then copy the contents of `experiments/` into `experiments/` and of `experimental_data/` into `notebooks/experimental_data/`.
    The binary output of every run is compressed file by file; unpack it and check it against the checksums of the original files:
    `find experiments -name '*.bin.zst' -exec zstd -d --rm {} +`, then `sha256sum -c SHA256SUMS` in each experiment directory.
    If you keep the data elsewhere, edit `local_settings.json` (below).
@@ -58,6 +58,8 @@ The steady-state decrease of every dataset was fitted from all of its raw replic
 in the paper; the figures made in this repository use FtsZ L272E (SI, normalised fluorescence) and the three datasets of Fig. 5.
 To refit a dataset: `python notebooks/plot_sifig_normalised_fluorescence.py --dataset <dataset> --export-csv`. This overwrites only
 `<dataset>/fluorescence_decrease_<dataset>_fitted.csv`; copy it to the top level by hand if Fig. 5 should use it.
+The deposited fits are the ones used in the paper. The SlmA fits (29 Aug 2026) were made with an earlier version of this fitting code:
+the script reproduces the FtsZ L272E fit exactly and gives slightly different values for the SlmA datasets.
 
 ### `local_settings.json`
 
