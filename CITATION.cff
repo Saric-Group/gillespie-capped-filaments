@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the article below (preferred-citation)."
+title: "capped_filaments: Gillespie simulations of capped, treadmilling filaments"
+type: software
+authors:
+  - family-names: "Wodaczek"
+    given-names: "Felix"
+    orcid: "https://orcid.org/0009-0000-1457-795X"
+    affiliation: "Institute of Science and Technology Austria"
+version: 1.0.0
+license: Apache-2.0
+repository-code: "https://github.com/FelixWodaczek/capped_filaments"
+preferred-citation:
+  type: article
+  status: preprint
+  title: "Effective control of treadmilling filaments by plus-end capping"
+  authors:
+    - family-names: "Ye"
+      given-names: "Xing"
+      affiliation: "Institute of Science and Technology Austria"
+    - family-names: "Wodaczek"
+      given-names: "Felix"
+      orcid: "https://orcid.org/0009-0000-1457-795X"
+      affiliation: "Institute of Science and Technology Austria"
+    - family-names: "Šarić"
+      given-names: "Anđela"
+      affiliation: "Institute of Science and Technology Austria"
+    - family-names: "Loose"
+      given-names: "Martin"
+      orcid: "https://orcid.org/0000-0001-7309-9724"
+      affiliation: "Institute of Science and Technology Austria"
+  journal: "bioRxiv"
+  year: 2026
+  month: 11
+  doi: "10.64898/2026.11.22.768371"
+  url: "https://doi.org/10.64898/2026.11.22.768371"
