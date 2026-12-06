@@ -9,9 +9,9 @@
 /// run_mode "single_filament": one filament without reservoirs, for benchmarks against analytical results.
 /// Reactions: hydrolysis, minus-end shrinkage, plus-end growth, (capping), reset.
 ///
-/// Known limitation: the reset never fires. main.cpp passes reset_rate 0, and a filament cannot shrink below two
-/// monomers, so the "only a capper left" state is never reached. With capping, a run therefore stops with
-/// "No reactions possible" (exit code 1) once the capped filament is a hydrolysed dimer.
+/// Known limitation: the reset never fires. ResetRate needs a lone capper (size 1), but StartShrinkage needs size > 2
+/// and the capper counts towards the size, so a capped filament stops at [GDP, capper]. No reaction is possible there,
+/// and with capping a run stops with "No reactions possible" (exit code 1).
 
 /// k if the filament consists of a capper only, else 0.
 class ResetRate : public BaseRateCalulator
@@ -58,7 +58,8 @@ public:
     };
 };
 
-/// The single-filament solver; starts with one filament [GTP, GTP]. main.cpp passes reset_rate = 0.
+/// The single-filament solver; starts with one filament [GTP, GTP]. main.cpp passes reset_rate 0, which the
+/// constructor replaces by dissociation_rate.
 class SingleFilamentGillespie : public GillespieSolver
 {
 public:
