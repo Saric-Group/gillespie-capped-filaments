@@ -540,3 +540,69 @@ int test_eq_start_shrinkage() {
     }
     return 1;
 }
+
+/// Counts the steps whose reaction was `reaction_id`; writes nothing.
+class CountingPrinter : public BasePrinter {
+public:
+    unsigned int reaction_id;
+    unsigned int count {0};
+    CountingPrinter(unsigned int reaction_id) : reaction_id(reaction_id) {};
+    void print(GillespieSolver* solver) override {
+        if (solver->reaction_index == this->reaction_id) {this->count++;}
+    };
+    void finish() override {};
+};
+
+int test_single_filament_reset() {
+    // regression test: the reset used to require a lone capper, which shrinkage never produces, so a capped
+    // single_filament run stopped with "No reactions possible" at [GDP, capper]
+    GillespieState state;
+    state.polymers.push_back(VPolymer());
+    state.polymers[0].monomers = {1, 2};
+    state.polymers[0].n_gdp = 1;
+    state.n_gdp = 1;
+    state.n_cappers = 1;
+
+    ResetState reset(std::make_unique<ResetRate>(2.0));
+    double rate {0.0};
+    reset.rate_calculator->calculate_rate(&state, &rate);
+    if (!approximatelyEqualRel(rate, 2.0, 1e-12)) {
+        std::printf("ResetRate is %f for [GDP, capper], expected 2\n", rate);
+        return 0;
+    }
+    double r = 0.5;
+    if (!reset.react(&state, &r)) {
+        return 0;
+    }
+    if (state.polymers.size() != 1 || state.polymers[0].monomers != std::vector<int>({0, 0})
+        || state.n_gtp != 2 || state.n_gdp != 0 || state.n_cappers != 0
+        || state.polymers[0].n_gtp != 2 || state.polymers[0].n_gdp != 0) {
+        std::printf("ResetState did not restart the filament as [GTP, GTP]\n");
+        return 0;
+    }
+    reset.rate_calculator->calculate_rate(&state, &rate);
+    if (rate != 0.0) {
+        std::printf("ResetRate is %f for [GTP, GTP], expected 0\n", rate);
+        return 0;
+    }
+    if (reset.react(&state, &r)) {
+        std::printf("ResetState reacted on [GTP, GTP]\n");
+        return 0;
+    }
+
+    // a capped run goes through many resets instead of stopping
+    SingleFilamentGillespie solver(1.0, 2.0, 1.0, 0.5);
+    solver.initialize_rng(1);
+    const unsigned int reset_id = 4;  // hydrolysis, shrinkage, growth, capping, reset
+    solver.printer = std::make_unique<CountingPrinter>(reset_id);
+    if (!solver.run(200.0)) {
+        std::printf("capped single_filament run failed\n");
+        return 0;
+    }
+    unsigned int n_resets = ((CountingPrinter*)solver.printer.get())->count;
+    if (n_resets < 5) {
+        std::printf("capped single_filament run reset only %u times\n", n_resets);
+        return 0;
+    }
+    return 1;
+}

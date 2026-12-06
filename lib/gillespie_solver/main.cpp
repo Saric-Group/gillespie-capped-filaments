@@ -117,7 +117,7 @@ int main(int argc, char* argv[]) {
         SingleFilamentGillespie sv_solver(
             hydrolysis_rate, dissociation_rate,
             addition_rate, capping_rate,
-            0.0, // reset rate always 0 for now, makes resetting take no time
+            0.0, // reset rate: 0 means dissociation_rate (see SingleFilamentGillespie)
             monomer_lifetimes, lifetime_filename
         );
         sv_solver.initialize_rng(rng_seed);

@@ -24,6 +24,11 @@ int main() {
         return 1;
     }
 
+    if (! test_single_filament_reset()) {
+        printf("Test single filament reset failed\n");
+        return 1;
+    }
+
     if (! test_input_validation()) {
         printf("Test input validation failed\n");
         return 1;
