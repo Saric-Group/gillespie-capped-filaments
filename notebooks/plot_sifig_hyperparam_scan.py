@@ -8,7 +8,7 @@ Transcribes the notebook sections, one PDF per hydrolysis rate (k_hyd = 0.137 1/
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
-    python notebooks/plot_sifig_hyperparam_scan.py                 # writes to notebooks/param_scan_outputs/
+    python notebooks/plot_sifig_hyperparam_scan.py                 # writes to figures/sifig_hyperparam_scan/
     python notebooks/plot_sifig_hyperparam_scan.py --no-prettyfig  # plain matplotlib, no LaTeX
 
 Data: ``experiments/mf_pmfrac_onrate_meashyds_sonuc_setoff`` (evaluations locally, the raw ``gillespie_frap.bin`` and
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-ARGS = bs_putils.FigureStyle.parse_script_args(bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "param_scan_outputs"))
+ARGS = bs_putils.FigureStyle.parse_script_args(bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.FIGURES_DIR / "sifig_hyperparam_scan"))
 
 import numpy as np
 import matplotlib.pyplot as plt

@@ -16,7 +16,7 @@ parameters (as in the notebook). ``--rerun`` always simulates again, in ``notebo
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
-    python notebooks/plot_sifig_optimisation.py                  # writes to notebooks/main_figures/
+    python notebooks/plot_sifig_optimisation.py                  # writes to figures/sifig_optimisation/
     python notebooks/plot_sifig_optimisation.py --rerun          # force a new simulation
     python notebooks/plot_sifig_optimisation.py --no-prettyfig   # plain matplotlib, no LaTeX
 
@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures")
+_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.FIGURES_DIR / "sifig_optimisation")
 _parser.add_argument("--run-dir", type=Path, default=None,
                      help="working directory of the simulation with the optimal parameters (default: the deposited run "
                           "experiments/optimise_mf_experimental_multitarget/optimum if present, else notebooks/cgc_optimizer_run)")

@@ -13,7 +13,8 @@ works in notebooks, and scripts do the same through ``bs_putils.FigureStyle.pars
 
 Contents (functions are grouped as staticmethods of a class per topic):
     LocalSettings      local_settings.json in the repository root: data directories and the TeX installation
-    Paths              REPO_DIR, NOTEBOOK_DIR, EXPERIMENTS_DIR, RAW_DATA_DIR, EXPERIMENTAL_DATA_DIR, raw_mirror, raw_file, raw_run_dir
+    Paths              REPO_DIR, NOTEBOOK_DIR, EXPERIMENTS_DIR, RAW_DATA_DIR, EXPERIMENTAL_DATA_DIR, FIGURES_DIR, figure_dir,
+                       raw_mirror, raw_file, raw_run_dir
     FigureStyle        activate (prettyfig or plain), script_argparser, parse_script_args, save_figure, log_fraction_ticks
     layout constants   FigureLayout, MAIN_LAYOUT, SI_LAYOUT, FigColors, fig_colors, FTSZ_CONCENTRATION
     experiments        FluorescenceData, RecoveryData, ExperimentData (data classes);
@@ -49,13 +50,15 @@ class LocalSettings:
         experiments_dir        run directories (cgc_input.json, extra_parameters.json, evaluations/), default "experiments"
         raw_data_dir           mirror of experiments_dir with the raw .bin files of runs that do not keep them locally,
                                default "experiments" (no separate mirror)
-        experimental_data_dir  lab measurements, default "notebooks/experimental_data"
+        experimental_data_dir  lab measurements, default "experimental_data"
+        figures_dir            output of the figure scripts and notebooks, one sub-directory per figure, default "figures"
         texlive_bin            directory with lualatex, put first on PATH by the prettyfig set-up only, default "/usr/bin"
         texmfvar, texmfconfig  TEXMFVAR / TEXMFCONFIG for that installation, default null (not set)
     """
     experiments_dir: str = "experiments"
     raw_data_dir: str = "experiments"
-    experimental_data_dir: str = "notebooks/experimental_data"
+    experimental_data_dir: str = "experimental_data"
+    figures_dir: str = "figures"
     texlive_bin: str = "/usr/bin"
     texmfvar: str | None = None
     texmfconfig: str | None = None
@@ -90,6 +93,16 @@ class Paths:
     # raw .bin files that are not kept next to the evaluations live in this mirror (same layout as EXPERIMENTS_DIR)
     RAW_DATA_DIR = LocalSettings.resolve(REPO_DIR, SETTINGS.raw_data_dir)
     EXPERIMENTAL_DATA_DIR = LocalSettings.resolve(REPO_DIR, SETTINGS.experimental_data_dir)
+    # same layout as the figures/ folder of the deposited data: figures/<figure>/ (e.g. fig5, sifig_optimisation)
+    FIGURES_DIR = LocalSettings.resolve(REPO_DIR, SETTINGS.figures_dir)
+
+    @staticmethod
+    def figure_dir(*parts: str) -> Path:
+        """FIGURES_DIR/<parts...>, created if missing. Scripts use the figure name (``figure_dir("fig5")``),
+        notebooks ``figure_dir("notebooks", "<notebook name>")``."""
+        path = Paths.FIGURES_DIR.joinpath(*parts)
+        path.mkdir(parents=True, exist_ok=True)
+        return path
 
     @staticmethod
     def raw_mirror(run_dir: Path) -> Path:
@@ -126,6 +139,8 @@ class FigureStyle:
 
     DEFAULT_FONT = "Arial"
     export_data_dir = None  # set by --export-data: save_figure then also writes the plotted data (PlottedData)
+    EXPORT_NEXT_TO_FIGURES = Path("<outdir>")  # --export-data without DIR
+    figure_name = None  # set before importing a script whose parser is shared (plot_sifig_observables -> main figures)
 
     @staticmethod
     def activate(prettyfig: bool, font: str = DEFAULT_FONT, headless: bool = False):  # class-body name at definition time
@@ -162,8 +177,9 @@ class FigureStyle:
         if prettyfig:
             parser.add_argument("--no-prettyfig", action="store_true", help="skip the LaTeX/pgf set-up of prettyfig.py")
             parser.add_argument("--font", default=FigureStyle.DEFAULT_FONT, help=f"font passed to prettyfig (default: {FigureStyle.DEFAULT_FONT})")
-        parser.add_argument("--export-data", type=Path, default=None, metavar="DIR",
-                            help="also write the data of every saved figure to DIR/<figure name>.csv (source data)")
+        parser.add_argument("--export-data", type=Path, nargs="?", const=FigureStyle.EXPORT_NEXT_TO_FIGURES, default=None, metavar="DIR",
+                            help="also write the data of every saved figure to DIR/<figure name>.csv (source data); "
+                                 "without DIR next to the figures (--outdir)")
         return parser
 
     @staticmethod
@@ -171,6 +187,10 @@ class FigureStyle:
         """Parse the command line and activate the figure style (before pyplot is imported)."""
         args = parser.parse_args()
         if getattr(args, "export_data", None) is not None:
+            if args.export_data == FigureStyle.EXPORT_NEXT_TO_FIGURES:
+                if getattr(args, "outdir", None) is None:
+                    parser.error("--export-data without DIR needs --outdir")
+                args.export_data = args.outdir
             FigureStyle.export_data_dir = Path(args.export_data)
             FigureStyle.export_data_dir.mkdir(parents=True, exist_ok=True)
         use_prettyfig = hasattr(args, "no_prettyfig") and not args.no_prettyfig

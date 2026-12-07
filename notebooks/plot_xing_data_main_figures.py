@@ -15,11 +15,11 @@ Transcribes the notebook sections, in notebook order:
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
-    python notebooks/plot_xing_data_main_figures.py                 # writes to notebooks/main_figures/
-    python notebooks/plot_xing_data_main_figures.py --outdir notebooks   # overwrite the notebook's PDFs
+    python notebooks/plot_xing_data_main_figures.py                 # writes to figures/fig5/
+    python notebooks/plot_xing_data_main_figures.py --export-data   # also the plotted values as CSV, next to the PDFs
     python notebooks/plot_xing_data_main_figures.py --no-prettyfig       # plain matplotlib, no LaTeX
 
-Data: experimental CSVs from ``notebooks/experimental_data`` and the simulation runs in
+Data: experimental CSVs from ``experimental_data`` and the simulation runs in
 ``experiments/mf_ncappers_caprate_multitarget_*`` (falling back to ``raw_data_dir`` of ``local_settings.json`` for the raw .bin files,
 exactly like the notebook loader).
 """
@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-ARGS = bs_putils.FigureStyle.parse_script_args(bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures"))
+ARGS = bs_putils.FigureStyle.parse_script_args(bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.FIGURES_DIR / (bs_putils.FigureStyle.figure_name or "fig5")))
 
 import numpy as np
 import matplotlib as mpl

@@ -8,7 +8,7 @@ Transcribes the notebook section "Multi Filament / Plotting": a video of a visua
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
-    python notebooks/make_movie_s7.py                          # writes notebooks/cgc_visualisation.mp4
+    python notebooks/make_movie_s7.py                          # writes figures/movie_s7/cgc_visualisation.mp4
     python notebooks/make_movie_s7.py --out /tmp/movie_s7.mp4
     python notebooks/make_movie_s7.py --run-dir experiments/mf_visualize --fps 10
 
@@ -25,7 +25,7 @@ import plotting_utils as bs_putils
 # plain matplotlib with the Agg backend (no prettyfig), selected before matplotlib.pyplot is imported
 _parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], prettyfig=False)
 _parser.add_argument("--run-dir", type=Path, default=bs_putils.Paths.EXPERIMENTS_DIR / "mf_visualize", help="visualisation run directory")
-_parser.add_argument("--out", type=Path, default=bs_putils.Paths.NOTEBOOK_DIR / "cgc_visualisation.mp4", help="output video (.mp4, or .gif without ffmpeg)")
+_parser.add_argument("--out", type=Path, default=bs_putils.Paths.FIGURES_DIR / "movie_s7" / "cgc_visualisation.mp4", help="output video (.mp4, or .gif without ffmpeg)")
 _parser.add_argument("--fps", type=int, default=10, help="frames per second")
 ARGS = bs_putils.FigureStyle.parse_script_args(_parser)
 
@@ -169,4 +169,5 @@ def make_movie(run_dir: Path, out_path: Path, fps: int):
 
 
 if __name__ == "__main__":
+    ARGS.out.parent.mkdir(parents=True, exist_ok=True)
     make_movie(ARGS.run_dir, ARGS.out, ARGS.fps)

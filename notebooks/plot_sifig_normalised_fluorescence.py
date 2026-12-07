@@ -12,7 +12,7 @@ With ``--export-csv`` the normalised decreases 1 - I_post/I_pre of all replicate
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
-    python notebooks/plot_sifig_normalised_fluorescence.py                          # FtsZ_L272E -> notebooks/main_figures/
+    python notebooks/plot_sifig_normalised_fluorescence.py                          # FtsZ_L272E -> figures/sifig_normalised_fluorescence/
     python notebooks/plot_sifig_normalised_fluorescence.py --dataset SlmAWTPlusDNA --export-csv
     python notebooks/plot_sifig_normalised_fluorescence.py --no-prettyfig           # plain matplotlib, no LaTeX
 """
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures")
+_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.FIGURES_DIR / "sifig_normalised_fluorescence")
 _parser.add_argument("--dataset", default="FtsZ_L272E", help="sub-directory of experimental_data (default: FtsZ_L272E)")
 _parser.add_argument("--export-csv", action="store_true", help="write fluorescence_decrease_<dataset>_fitted.csv")
 ARGS = bs_putils.FigureStyle.parse_script_args(_parser)

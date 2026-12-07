@@ -3,11 +3,11 @@
 Writes ``n_snapshots + 1`` PDFs (407 x 150 px at 96 px/in), one at every 1/n_snapshots of the animated frames (including the first
 and last frame), showing only the filament assembly with a frameless legend and no time label:
 
-    main_figures/cgc_visualisation_00of10.pdf ... cgc_visualisation_10of10.pdf
+    figures/fig5/b/cgc_visualisation_00of10.pdf ... cgc_visualisation_10of10.pdf
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
-    python notebooks/plot_filament_snapshots.py                      # writes to notebooks/main_figures/
+    python notebooks/plot_filament_snapshots.py                      # writes to figures/fig5/b/
     python notebooks/plot_filament_snapshots.py --no-prettyfig       # plain matplotlib, no LaTeX
     python notebooks/plot_filament_snapshots.py --run-dir experiments/mf_visualize
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import plotting_utils as bs_putils
 
 # the figure style (prettyfig or plain matplotlib) has to be activated before matplotlib.pyplot is imported
-_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.NOTEBOOK_DIR / "main_figures")
+_parser = bs_putils.FigureStyle.script_argparser(__doc__.split("\n")[0], outdir=bs_putils.Paths.FIGURES_DIR / "fig5" / "b")
 _parser.add_argument("--run-dir", type=Path, default=bs_putils.Paths.EXPERIMENTS_DIR / "mf_visualize", help="visualisation run directory")
 ARGS = bs_putils.FigureStyle.parse_script_args(_parser)
 

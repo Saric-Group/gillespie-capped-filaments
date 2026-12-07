@@ -1,7 +1,8 @@
 {
     "experiments_dir": "experiments",
     "raw_data_dir": "experiments",
-    "experimental_data_dir": "notebooks/experimental_data",
+    "experimental_data_dir": "experimental_data",
+    "figures_dir": "figures",
     "texlive_bin": "/usr/bin",
     "texmfvar": null,
     "texmfconfig": null

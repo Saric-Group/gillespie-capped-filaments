@@ -17,7 +17,8 @@ Everything below the "Quickstart" heading describes the simulation code and appl
 2. Download the data from Zenodo (DOI follows with the release): one zip archive per experiment plus `experimental_data.zip` and
    `figures.zip`, which unpack into `experiments/` (simulation runs), `experimental_data/` (lab measurements, see "Experimental data" below)
    and `figures/` (the plotted values of every figure as CSV, not needed by the scripts). Check the downloads with `sha256sum -c SHA256SUMS`,
-   unzip them all in one place (only the experiments of the figures you want are needed), then copy the contents of `experiments/` into `experiments/` and of `experimental_data/` into `notebooks/experimental_data/`.
+   unzip them all in one place (only the experiments of the figures you want are needed), then copy the contents of `experiments/` into `experiments/` and of `experimental_data/` into `experimental_data/` in the repository root
+   (the same layout as the deposit; `figures/` is where the scripts write their output).
    The binary output of every run is compressed file by file; unpack it and check it against the checksums of the original files:
    `find experiments -name '*.bin.zst' -exec zstd -d --rm {} +`, then `sha256sum -c SHA256SUMS` in each experiment directory.
    If you keep the data elsewhere, edit `local_settings.json` (below).
@@ -26,16 +27,17 @@ Everything below the "Quickstart" heading describes the simulation code and appl
 | Paper figure | Command | Data |
 |---|---|---|
 | Fig. 5b (snapshots) | `python notebooks/plot_filament_snapshots.py` | `experiments/mf_visualize` |
-| Fig. 5c–f | `python notebooks/plot_xing_data_main_figures.py` | `experiments/mf_ncappers_caprate_multitarget_{cap,capseq_highseq,highseq,split}`, `notebooks/experimental_data` |
+| Fig. 5c–f | `python notebooks/plot_xing_data_main_figures.py` | `experiments/mf_ncappers_caprate_multitarget_{cap,capseq_highseq,highseq,split}`, `experimental_data` |
 | Movie S7 | `python notebooks/make_movie_s7.py` | `experiments/mf_visualize` |
 | SI: observables | `python notebooks/plot_sifig_observables.py` | `experiments/mf_ncappers_caprate_multitarget_capseq_highseq` |
-| SI: normalised fluorescence | `python notebooks/plot_sifig_normalised_fluorescence.py` | `notebooks/experimental_data/FtsZ_L272E` |
-| SI: optimisation, table of optimised parameters | `python notebooks/plot_sifig_optimisation.py` | `experiments/optimise_mf_experimental_multitarget` (incl. `optimum/`), `notebooks/experimental_data` |
-| SI: hyperparameter scan | `python notebooks/plot_sifig_hyperparam_scan.py` | `experiments/mf_pmfrac_onrate_meashyds_sonuc_setoff`, `notebooks/experimental_data` |
+| SI: normalised fluorescence | `python notebooks/plot_sifig_normalised_fluorescence.py` | `experimental_data/FtsZ_L272E` |
+| SI: optimisation, table of optimised parameters | `python notebooks/plot_sifig_optimisation.py` | `experiments/optimise_mf_experimental_multitarget` (incl. `optimum/`), `experimental_data` |
+| SI: hyperparameter scan | `python notebooks/plot_sifig_hyperparam_scan.py` | `experiments/mf_pmfrac_onrate_meashyds_sonuc_setoff`, `experimental_data` |
 
-Figures are written to `notebooks/main_figures/` (hyperparameter scan: `notebooks/param_scan_outputs/`; `--outdir` changes it).
+Figures are written to `figures/<figure>/`, the folder names of the deposited `figures/` (`fig5/`, `fig5/b/`, `movie_s7/`, `sifig_observables/`,
+`sifig_normalised_fluorescence/`, `sifig_optimisation/`, `sifig_hyperparam_scan/`); `--outdir` changes it. The notebooks write to `figures/notebooks/<notebook>/`.
 Every script uses the paper's LaTeX style by default; `--no-prettyfig` draws the same figures with plain matplotlib and needs no LaTeX installation.
-`--export-data DIR` also writes the plotted values of every saved figure to `DIR/<figure name>.csv` (`plotting_utils.PlottedData`;
+`--export-data` also writes the plotted values of every saved figure to `<figure name>.csv` next to it, or to `DIR/` with `--export-data DIR` (`plotting_utils.PlottedData`;
 the `figures/` folder of the deposited data was made this way).
 Schematics, experimental figures and the final panel layout were made outside this repository.
 
@@ -45,7 +47,7 @@ with this version gives statistically equivalent, not bit-identical, trajectorie
 
 ### Experimental data
 
-`notebooks/experimental_data/` holds the fluorescence measurements of the Loose lab, one pair of directories per protein variant and
+`experimental_data/` holds the fluorescence measurements of the Loose lab, one pair of directories per protein variant and
 condition (`FtsZ_L272E`, `SlmA{WT,R73D,BIS,R73DBIS}{Plus,Minus}DNA`):
 
 | Path | Content | Made by |
@@ -72,7 +74,8 @@ Machine-specific paths are set in `local_settings.json` in the repository root. 
 |---|---|---|
 | `experiments_dir` | `"experiments"` | experiment directories with the runs (`cgc_input.json`, `extra_parameters.json`, `evaluations/`) |
 | `raw_data_dir` | `"experiments"` | a copy of `experiments_dir` with the raw `.bin` files, for runs that do not keep them next to their evaluations |
-| `experimental_data_dir` | `"notebooks/experimental_data"` | lab measurements |
+| `experimental_data_dir` | `"experimental_data"` | lab measurements |
+| `figures_dir` | `"figures"` | output of the figure scripts and notebooks |
 | `texlive_bin` | `"/usr/bin"` | directory with `lualatex`, put first on `PATH`; only used by the LaTeX style |
 | `texmfvar`, `texmfconfig` | `null` | `TEXMFVAR` / `TEXMFCONFIG` of that TeX installation, if it needs them |
 
@@ -82,7 +85,8 @@ For example, with the evaluations in the repository, the raw files on a network 
 {
     "experiments_dir": "experiments",
     "raw_data_dir": "/mnt/storage/capped_filaments/experiments",
-    "experimental_data_dir": "notebooks/experimental_data",
+    "experimental_data_dir": "experimental_data",
+    "figures_dir": "figures",
     "texlive_bin": "~/texlive/2026/bin/x86_64-linux",
     "texmfvar": null,
     "texmfconfig": null

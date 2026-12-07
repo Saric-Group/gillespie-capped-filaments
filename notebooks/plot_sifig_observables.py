@@ -9,8 +9,8 @@ The SI figure was assembled from these two PNGs (axis labels were polished after
 
 Usage (inside the ``capped_filaments`` conda env, from anywhere):
 
-    python notebooks/plot_sifig_observables.py                      # writes to notebooks/main_figures/
-    python notebooks/plot_sifig_observables.py --outdir notebooks   # next to the notebook
+    python notebooks/plot_sifig_observables.py                      # writes to figures/sifig_observables/
+    python notebooks/plot_sifig_observables.py --export-data        # also the plotted values as CSV, next to the PNGs
     python notebooks/plot_sifig_observables.py --no-prettyfig       # plain matplotlib, no LaTeX
 
 Command line options and figure setup are shared with ``plot_xing_data_main_figures.py``, loaders come from ``plotting_utils.py``.
@@ -20,6 +20,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import plotting_utils as bs_putils
+bs_putils.FigureStyle.figure_name = "sifig_observables"  # default --outdir of the shared parser: figures/sifig_observables
 # parses --outdir/--no-prettyfig/--font and sets up prettyfig before pyplot is imported
 import plot_xing_data_main_figures as mf
 
@@ -29,8 +31,6 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 from matplotlib.lines import Line2D
-
-import plotting_utils as bs_putils
 
 page_width = mf.page_width
 fontsize = mf.fontsize
