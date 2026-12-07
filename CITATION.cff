@@ -9,7 +9,7 @@ authors:
     affiliation: "Institute of Science and Technology Austria"
 version: 1.0.0
 license: Apache-2.0
-repository-code: "https://github.com/FelixWodaczek/capped_filaments"
+repository-code: "https://github.com/Saric-Group/gillespie-capped-filaments"
 preferred-citation:
   type: article
   status: preprint

@@ -1,5 +1,5 @@
 site_name: capped_filaments
-repo_url: https://github.com/FelixWodaczek/capped_filaments
+repo_url: https://github.com/Saric-Group/gillespie-capped-filaments
 theme:
   name: material
   features:
