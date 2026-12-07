@@ -14,10 +14,10 @@ Everything below the "Quickstart" heading describes the simulation code and appl
 
 1. Set up the environment and the package (Quickstart steps 1–2). No figure needs the solver: the SI optimisation figure reuses the
    deposited run of the optimum (`experiments/optimise_mf_experimental_multitarget/optimum`); only `--rerun` simulates it again (step 3). LaTeX is optional (see `--no-prettyfig`).
-2. Download the data from the ISTA Research Explorer (link follows with the release): zip archives that unpack into two folders,
-   `experiments/` (simulation runs) and `experimental_data/` (lab measurements, see "Experimental data" below), plus `figures/` (the plotted
-   values of every figure as CSV, not needed by the scripts). Unzip them all in one
-   place, then copy the contents of `experiments/` into `experiments/` and of `experimental_data/` into `notebooks/experimental_data/`.
+2. Download the data from Zenodo (DOI follows with the release): one zip archive per experiment plus `experimental_data.zip` and
+   `figures.zip`, which unpack into `experiments/` (simulation runs), `experimental_data/` (lab measurements, see "Experimental data" below)
+   and `figures/` (the plotted values of every figure as CSV, not needed by the scripts). Check the downloads with `sha256sum -c SHA256SUMS`,
+   unzip them all in one place (only the experiments of the figures you want are needed), then copy the contents of `experiments/` into `experiments/` and of `experimental_data/` into `notebooks/experimental_data/`.
    The binary output of every run is compressed file by file; unpack it and check it against the checksums of the original files:
    `find experiments -name '*.bin.zst' -exec zstd -d --rm {} +`, then `sha256sum -c SHA256SUMS` in each experiment directory.
    If you keep the data elsewhere, edit `local_settings.json` (below).
